@@ -61,6 +61,9 @@ export function createApp() {
   app.use(withRequestContext);
   // Design Workbench elements carry force tables larger than the 100 kB default.
   app.use('/api/workbench', express.json({ limit: '8mb' }));
+  // Salesforce push batches (up to 900 records) are larger than the 100 kB default;
+  // keep the raw bytes for the HMAC check.
+  app.use('/api/integrations/salesforce/push', express.json({ limit: '10mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
   app.use(
     express.json({
       // The Salesforce push is authenticated by an HMAC over the exact bytes

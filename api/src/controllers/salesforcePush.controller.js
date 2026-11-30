@@ -13,7 +13,7 @@ import {
 } from '../services/salesforcePush.js';
 import { activeBranchNames } from '../utils/branches.js';
 
-const MAX_RECORDS_PER_PUSH = 200;
+const MAX_RECORDS_PER_PUSH = 900;
 
 function failure(res, httpStatus, code, message, extra = {}) {
   return res.status(httpStatus).json({ status: 'error', code, message, ...extra });

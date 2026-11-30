@@ -223,7 +223,7 @@ The secret is `SF_PUSH_SECRET` (32+ random bytes, hex). Requests more than five
 minutes old are refused. A bad, missing or stale signature returns `401`.
 
 Body: `{ "status": "success", "data": [ { "Id": "...", "Name": "...", ... } ] }`
-(up to 200 records; a single object in `data` is also accepted). Keys are
+(up to 900 records; a single object in `data` is also accepted). Keys are
 trimmed and matched without `__c`, so `Job_Number` and `Job_Numbers__c` both work.
 
 Response: `200 { "status": "success", "data": [ { "Id", "result", "projectCode", "warnings" } ] }`.
