@@ -90,9 +90,9 @@ export default function DtPeerReview() {
       ) : (<>
       <Panel>
         <div className="dtpr-pick">
-          <label className="form-label" htmlFor="dtpr-project">Project</label>
+          <label className="form-label" htmlFor="dtpr-project">Allotted project</label>
           <select id="dtpr-project" className="filter-select" value={selected} onChange={(e) => setSelected(e.target.value)}>
-            {!packages.length && <option value="">No peer review packages yet</option>}
+            {!packages.length && <option value="">{canAllot ? 'None allotted yet. Use Allot project to review team' : 'No project allotted yet'}</option>}
             {packages.map(({ item, summary }) => (
               <option key={id(item)} value={id(item)}>{projectLabel(item.project)} — {summary.status}</option>
             ))}

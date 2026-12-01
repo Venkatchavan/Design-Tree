@@ -7,6 +7,7 @@ import { DT_PR_ALLOTTER_EMAILS, DT_PR_VIEWER_EMAILS, DT_PR_REVIEWER_EMP_IDS } fr
 import { Project } from '../models/Project.js';
 import { User } from '../models/User.js';
 import { Employee } from '../models/Employee.js';
+import { Team } from '../models/Team.js';
 import { expandServices } from '../config/services.js';
 
 const id = (v) => String(v?._id ?? v ?? '');
@@ -23,6 +24,9 @@ const POP = [
 // Peer Review applies to Structural services; a project qualifies when its
 // saved services include Structural (incl. SMEP/SMEPF) or Peer Review.
 const eligible = (p) => expandServices(p.services ?? []).some((s) => s === 'Structural' || s === 'Peer Review');
+// 01 Dec 2026: Peer Review jobs set up only as a Peer Review / Structural team (no services
+// saved on the project, e.g. PRJ-00535, PRJ-00322) qualify too.
+const teamEligibleIds = async () => new Set((await Team.distinct('projects', { service: { $in: ['Peer Review', 'Structural'] } })).map(String));
 
 // Who may do what (07 Nov 2026): Admin allots the project and review team; the
 // allotted review team (and the Peer Review Head) work the package; Srinivasa
@@ -173,7 +177,8 @@ export const meta = handle(async (req, res) => {
   const a = await dtPrAccess(req.user);
   if (!a.read) throw denied();
   // Only Admin allots, so only Admin needs the project list and the reviewer list.
-  const projects = a.allot ? (await Project.find({}).select('name code jobNumber services status').sort({ name: 1 }).lean()).filter(eligible) : [];
+  const teamIds = a.allot ? await teamEligibleIds() : new Set();
+  const projects = a.allot ? (await Project.find({}).select('name code jobNumber services status').sort({ name: 1 }).lean()).filter((p) => eligible(p) || teamIds.has(String(p._id))) : [];
   const employees = a.allot ? await Employee.find({ empId: { $in: DT_PR_REVIEWER_EMP_IDS }, status: { $ne: 'Exited' } }).select('firstName middleName lastName empId designation').sort({ firstName: 1 }).lean() : [];
   res.json({
     stages: DT_PR_STAGES, deliverables: DT_PR_DELIVERABLES, itemStatus: DT_PR_ITEM_STATUS,
@@ -202,7 +207,7 @@ export const create = handle(async (req, res) => {
   const reviewTeam = await reviewTeamFrom(req.body?.reviewTeam);
   const p = await Project.findById(project).select('services').lean();
   if (!p) throw fail(404, 'Project not found.');
-  if (!eligible(p)) throw fail(400, 'Peer Review applies to Structural (STR) services only.');
+  if (!eligible(p) && !(await teamEligibleIds()).has(String(project))) throw fail(400, 'Peer Review applies to Structural (STR) services only.');
   if (await DtPeerReview.exists({ project })) throw fail(409, 'This project already has a DT Peer Review package.');
   const doc = await DtPeerReview.create({
     project, reviewTeam, allottedBy: stampOf(await actor(req)),
