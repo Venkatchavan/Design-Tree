@@ -698,10 +698,20 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
     ]) : workspaceTabs;
   // The Team Lead keeps the list of deliverables (with its log) under Assign work.
   const tabs = isTL && !projectWorkspace ? allTabs.filter((t) => t.key !== 'deliverables') : allTabs;
-  const activeProjects = useMemo(
-    () => teamProjects.filter((p) => String(p.status ?? '') !== 'Completed'),
-    [teamProjects],
-  );
+  // 01 Dec 2026: a lead with several teams (one per project) sees every running project here,
+  // not only the selected team's; clicking one switches the page to that project's team.
+  const activeProjects = useMemo(() => {
+    const seen = new Map();
+    for (const t of teams) {
+      for (const p of t.projects ?? []) {
+        const pid = idOf(p);
+        if (!pid || seen.has(pid) || String(p.status ?? '') === 'Completed') continue;
+        if (projectId && pid !== String(projectId)) continue;
+        seen.set(pid, { ...p, teamKey: String(t.scopeKey ?? t._id ?? t.id) });
+      }
+    }
+    return [...seen.values()];
+  }, [teams, projectId]);
   const openRevisionCount = openRevisions.length;
 
   function projectFlag(p) {
@@ -755,7 +765,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   ].filter(([key]) => key)).values()];
   const kpiCards = [
     { key: 'projects', label: 'Active projects', value: activeProjects.length, accent: 'blueprint', empty: 'No active projects',
-      rows: activeProjects.map((p) => ({ id: idOf(p), text: projLabel(p), tag: p.code ?? p.jobNumber ?? '' })) },
+      rows: activeProjects.map((p) => ({ id: idOf(p), text: projLabel(p), tag: p.code ?? p.jobNumber ?? '', teamKey: teams.length > 1 ? p.teamKey : undefined, current: p.teamKey === selectedKey })) },
     { key: 'members', label: 'Team members', value: teamMemberCount, accent: 'forest', empty: 'No team members', rows: teamMemberRows },
     { key: 'pending', label: 'Pending review', value: pendingEntries.length, accent: 'amber', empty: 'Nothing pending review',
       rows: pendingEntries.map((e) => ({ id: idOf(e), text: `${wuDisplay(e)} · ${empName(e.employee)}`, tag: projLabel(e.project) })) },
@@ -801,7 +811,11 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
             {card.rows.length ? (
               <div style={{ maxHeight: 260, overflowY: 'auto' }}>
                 {card.rows.map((row, i) => (
-                  <div key={`${row.id}-${i}`} className="kpi-drop-row">
+                  <div key={`${row.id}-${i}`} className="kpi-drop-row"
+                    {...(row.teamKey ? { role: 'button', tabIndex: 0, title: 'Show the team for this project',
+                      onClick: (event) => { event.stopPropagation(); setSelId(row.teamKey); setOpenKpi(''); },
+                      onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.stopPropagation(); setSelId(row.teamKey); setOpenKpi(''); } } } : {})}
+                    style={row.teamKey ? { cursor: 'pointer', fontWeight: row.current ? 600 : undefined } : undefined}>
                     <span>{row.text}</span>
                     {row.tag ? <b>{row.tag}</b> : null}
                   </div>
