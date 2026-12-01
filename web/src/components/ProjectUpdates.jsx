@@ -92,7 +92,7 @@ export function SpocContacts({ project }) {
 
 export function ProjectHold({ project }) {
   const qc = useQueryClient();
-  const [status, setStatus] = useState(project.status === 'On Hold' ? 'On Hold' : 'Active');
+  const [status, setStatus] = useState(['On Hold', 'GFC Issued'].includes(project.status) ? project.status : 'Active');
   const [reason, setReason] = useState('');
   const save = useMutation({
     meta: { success: 'Project status saved.' },
@@ -102,12 +102,12 @@ export function ProjectHold({ project }) {
       setReason('');
     },
   });
-  return <Panel title="Project hold status" sub="Set the project Active, On Hold or Completed. Stage completion and billing approvals are retained.">
+  return <Panel title="Project hold status" sub="Set the project Active, GFC Issued, On Hold or Completed. Stage completion and billing approvals are retained.">
     <p>Current status: <b>{project.status}</b></p>
     {project.hold?.reason && <p>Last status reason: {project.hold.reason}</p>}
-    {['Active', 'On Hold'].includes(project.status) ? <form onSubmit={e => { e.preventDefault(); save.mutate(); }}>
+    {['Active', 'GFC Issued', 'On Hold'].includes(project.status) ? <form onSubmit={e => { e.preventDefault(); save.mutate(); }}>
       <div className="field-grid">
-        <label className="form-label">Project status<select aria-label="Project hold status" className="filter-select" value={status} onChange={e => setStatus(e.target.value)}><option>Active</option><option>On Hold</option><option>Completed</option></select></label>
+        <label className="form-label">Project status<select aria-label="Project hold status" className="filter-select" value={status} onChange={e => setStatus(e.target.value)}><option>Active</option><option>GFC Issued</option><option>On Hold</option><option>Completed</option></select></label>
         <label className="form-label">Reason<textarea aria-label="Project status reason" className="form-input" required maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></label>
       </div>
       {errBox(save.error)}
@@ -308,7 +308,7 @@ const EDIT_FIELDS = [
   ['requirements', 'Requirements'],
   ['completion', 'Completion %', 'number'],
   ['currentStage', 'Current stage', ['CD', 'SD', 'DD', 'TD', 'GFC']],
-  ['status', 'Status', ['Active', 'On Hold', 'Completed', 'Other']],
+  ['status', 'Status', ['Active', 'GFC Issued', 'On Hold', 'Completed', 'Other']],
   ['category', 'Category', ['', 'Category A', 'Category B', 'Category C']],
 ];
 export function ProjectEdit({ project, onClose }) {

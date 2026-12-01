@@ -6,7 +6,9 @@ import { Employee } from '../models/Employee.js';
 import { User } from '../models/User.js';
 import { expandServices } from '../config/services.js';
 import {
+  OPEN_STATUSES,
   PROJECT_STATUSES,
+  RUNNING_STATUSES,
   Project,
   SERVICES,
   STAGES,
@@ -195,7 +197,8 @@ export async function listProjects(req, res, next) {
     if (scopeIds) filter._id = { $in: scopeIds };
     if (branch) filter.branch = branch;
     if (stage) filter.currentStage = stage;
-    if (status) filter.status = status;
+    // "Active" pickers (meetings, work logs, travel…) keep GFC-issued projects.
+    if (status) filter.status = status === 'Active' ? { $in: RUNNING_STATUSES } : status;
     if (service) filter.$or = [{ 'scope.service': service }, { services: service }];
     if (search) {
       const rx = new RegExp(escapeRegExp(search), 'i');
@@ -241,14 +244,15 @@ export async function projectStats(req, res, next) {
       scopeIds ? { _id: { $in: scopeIds } } : {},
       { status: 1, completion: 1, branch: 1, currentStage: 1, scope: 1, services: 1 },
     );
-    const counts = { active: 0, completed: 0, onHold: 0 };
+    const counts = { active: 0, completed: 0, onHold: 0, gfcIssued: 0 };
     const byBranch = new Map();
     const byStage = new Map();
     const byBranchStage = new Map();
     const byService = new Map();
     for (const p of projects) {
-      if (p.status === 'Active') counts.active += 1;
-      else if (p.status === 'Completed') counts.completed += 1;
+      if (RUNNING_STATUSES.includes(p.status)) counts.active += 1;
+      if (p.status === 'GFC Issued') counts.gfcIssued += 1;
+      if (p.status === 'Completed') counts.completed += 1;
       else if (p.status === 'On Hold') counts.onHold += 1;
       const b = byBranch.get(p.branch) ?? { projects: 0, completionSum: 0 };
       b.projects += 1;
@@ -589,8 +593,8 @@ export async function updateProjectHold(req, res, next) {
     if (!assigned) return res.status(404).json({ message: 'Project not found.' });
     const previous = await Project.findById(req.params.id).lean();
     if (!previous) return res.status(404).json({ message: 'Project not found.' });
-    if (!['Active', 'On Hold'].includes(previous.status)) {
-      return res.status(409).json({ message: 'Only active or held projects can use this action. Completed projects stay completed.' });
+    if (!OPEN_STATUSES.includes(previous.status)) {
+      return res.status(409).json({ message: 'Only active, GFC issued or held projects can use this action. Completed projects stay completed.' });
     }
     const at = new Date(), { status, reason } = parsed.data;
     const project = await Project.findOneAndUpdate(

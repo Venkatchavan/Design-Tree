@@ -28,7 +28,9 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
 const CREATOR_ROLES = new Set(['admin_billing']);
 
 const STATUS_KPIS = [
-  { key: 'Active', label: 'Active', accent: 'forest' },
+  // Active covers GFC-issued projects too (still running; the server's Active filter matches both).
+  { key: 'Active', label: 'Active', accent: 'forest', match: ['Active', 'GFC Issued'] },
+  { key: 'GFC Issued', label: 'GFC issued', accent: 'blueprint' },
   { key: 'On Hold', label: 'On hold', accent: 'amber' },
   { key: 'Completed', label: 'Completed', accent: 'violet' },
 ];
@@ -194,21 +196,21 @@ export default function DashboardPage({ bootstrap }) {
         </div>
       )}
 
-      <div className="kpi-grid cols-3">
+      <div className="kpi-grid cols-4">
         {STATUS_KPIS.map((k) => (
           <KpiCard
             key={k.key}
             label={k.label}
-            value={(summaryQuery.data?.items ?? []).filter(p => p.status === k.key).length}
+            value={(summaryQuery.data?.items ?? []).filter(p => (k.match ?? [k.key]).includes(p.status)).length}
             accent={k.accent}
             open={status === k.key}
             onClick={() => setStatus((s) => (s === k.key ? '' : k.key))}
           >
             {summaryQuery.isLoading ? <div className="kpi-drop-row">Loading projects…</div>
               : summaryQuery.isError ? <div className="kpi-drop-row" role="alert">{summaryQuery.error.message}</div>
-              : (summaryQuery.data?.items ?? []).filter(p => p.status === k.key).length === 0
+              : (summaryQuery.data?.items ?? []).filter(p => (k.match ?? [k.key]).includes(p.status)).length === 0
                 ? <div className="kpi-drop-row">No projects</div>
-                : summaryQuery.data.items.filter(p => p.status === k.key).map(p =>
+                : summaryQuery.data.items.filter(p => (k.match ?? [k.key]).includes(p.status)).map(p =>
                   <button key={p._id} type="button" className="kpi-drop-row approve-btn" style={{ width: '100%', textAlign: 'left' }}
                     onClick={event => { event.stopPropagation(); navigate(`/projects/${p._id}`); }}>
                     <span>{p.name}</span><b>{p.code}</b>

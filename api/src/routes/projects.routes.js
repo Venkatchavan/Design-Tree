@@ -1,5 +1,5 @@
 import { DIRECTOR_ROLES } from '../config/roles.js';
-import { Project } from '../models/Project.js';
+import { Project, RUNNING_STATUSES } from '../models/Project.js';
 import { ProjectAudit } from '../models/ProjectAudit.js';
 import { projectScopeIds } from '../utils/projectScope.js';
 import { PeerReview } from '../models/PeerReview.js';
@@ -70,7 +70,7 @@ router.get('/peer-dashboard', async(req,res,next)=>{
     const filter=ids?{_id:{$in:ids}}:{$or:[{services:{$in:['Peer Review','Peer review']}},{'scope.service':{$in:['Peer Review','Peer review']}},{_id:{$in:reviewIds}}]};
     const projects=await Project.find(filter).sort({updatedAt:-1}).lean();
     const items=projects.map(p=>({...p,pendingReviews:reviews.filter(r=>String(r.project)===String(p._id)&&!r.finalApproved).length}));
-    res.json({items,active:items.filter(p=>p.status==='Active').length});
+    res.json({items,active:items.filter(p=>RUNNING_STATUSES.includes(p.status)).length});
   }catch(e){next(e);}
 });
 router.get('/:id/history', requireRole('admin_billing',...DIRECTOR_ROLES), async(req,res,next)=>{

@@ -13,7 +13,7 @@ export async function companyDirectory(req,res,next) {
 import { applyMeetingAudience } from '../middlewares/meetingAccess.js';
 import { projectScopeIds } from '../utils/projectScope.js';
 import { Meeting } from '../models/Meeting.js';
-import { Project } from '../models/Project.js';
+import { OPEN_STATUSES, Project } from '../models/Project.js';
 import { Team } from '../models/Team.js';
 import { WorkEntry } from '../models/WorkEntry.js';
 import { requireActiveBranch } from '../utils/branches.js';
@@ -52,7 +52,7 @@ async function derivedTeamRows(user, role, employeeId, teams) {
   const links = (await derivedProjectLinks(user)).filter((l) => !covered.has(l.project));
   if (!links.length) return [];
   const [projects, employee] = await Promise.all([
-    Project.find({ _id: { $in: links.map((l) => l.project) }, status: { $in: ['Active', 'On Hold'] } })
+    Project.find({ _id: { $in: links.map((l) => l.project) }, status: { $in: OPEN_STATUSES } })
       .select('name jobNumber code branch currentStage status clientName description projectType completion expectedCompletion actualCompletion services hold').lean(),
     Employee.findById(employeeId).select('department').lean(),
   ]);

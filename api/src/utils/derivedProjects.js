@@ -1,12 +1,11 @@
 import { Employee } from '../models/Employee.js';
-import { Project } from '../models/Project.js';
+import { OPEN_STATUSES, Project } from '../models/Project.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
 import { expandServices } from '../config/services.js';
 import { employeeOwnership } from './directorTeams.js';
 
 const id = value => String(value?._id ?? value ?? '');
-const OPEN_STATUSES = ['Active', 'On Hold'];
 const HIERARCHY_ROLES = new Set(['team_lead', 'assoc_technical_director']);
 
 // Projects an employee works on without being a member of a Team document:

@@ -5,7 +5,7 @@ import { DrawingAck } from '../models/DrawingAck.js';
 import { Meeting } from '../models/Meeting.js';
 import { Payment } from '../models/Payment.js';
 import { PeerReview } from '../models/PeerReview.js';
-import { Project } from '../models/Project.js';
+import { Project, RUNNING_STATUSES } from '../models/Project.js';
 import { Revision } from '../models/Revision.js';
 import { Rfi } from '../models/Rfi.js';
 import { SiteVisit } from '../models/SiteVisit.js';
@@ -32,14 +32,14 @@ export async function managementOverview(req, res, next) {
     let active = 0, onHold = 0, completed = 0;
     for (const p of projects) {
       if (stage && p.currentStage !== stage) continue;
-      if (p.status === 'Active') active += 1;
+      if (RUNNING_STATUSES.includes(p.status)) active += 1;
       else if (p.status === 'On Hold') onHold += 1;
       else if (p.status === 'Completed') completed += 1;
       byStage[p.currentStage] = (byStage[p.currentStage] ?? 0) + 1;
       byBranch[p.branch] = (byBranch[p.branch] ?? 0) + 1;
       const bs = (byBranchStats[p.branch] ??= { projects: 0, active: 0, completed: 0 });
       bs.projects += 1;
-      if (p.status === 'Active') bs.active += 1;
+      if (RUNNING_STATUSES.includes(p.status)) bs.active += 1;
       if (p.status === 'Completed') bs.completed += 1;
       for (const s of p.scope ?? []) {
         if (service && s.service !== service) continue;

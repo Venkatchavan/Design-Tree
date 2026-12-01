@@ -19,7 +19,11 @@ export const LEGACY_SERVICES = [
   'Architecture',
 ];
 export const STAGES = ['CD', 'SD', 'DD', 'TD', 'GFC'];
-export const PROJECT_STATUSES = ['Active', 'On Hold', 'Completed', 'Other'];
+export const PROJECT_STATUSES = ['Active', 'GFC Issued', 'On Hold', 'Completed', 'Other'];
+// 01 Dec 2026: GFC Issued = drawings issued, site under construction. The project
+// is still running, so every "Active" list and count also covers it.
+export const RUNNING_STATUSES = ['Active', 'GFC Issued'];
+export const OPEN_STATUSES = [...RUNNING_STATUSES, 'On Hold'];
 export const PROJECT_COMPLEXITIES = ['Low', 'Medium', 'High'];
 export const ACTIVATION_STATUSES = ['Pending', 'Activated'];
 export const TEAM_CONFIRMATION_STATUSES = ['Pending', 'Confirmed'];
