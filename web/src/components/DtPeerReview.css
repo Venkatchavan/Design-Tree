@@ -80,5 +80,5 @@
 
 /* Design Workbench tab: the workbench page fills the rest of the screen. */
 .dtpr-wb-note { margin: 10px 0 8px; }
-.dtpr-wb { display: block; width: 100%; height: calc(100vh - 230px); min-height: 560px; border: 1px solid var(--line, #dde3ec); border-radius: 8px; background: #fff; }
+.dtpr-wb { display: block; width: 100%; height: calc(100vh - 230px); min-height: 560px; border: 1px solid var(--border, #e1e4eb); border-radius: 14px; background: var(--paper, #f5f6fa); }
 @media print { .dtpr-wb, .dtpr-wb-note { display: none; } }
