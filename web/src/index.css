@@ -4435,6 +4435,20 @@ table {
     font-size: 14px;
     font-weight: 600;
 }
+.panel-head-search {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.panel-search {
+    max-width: 260px;
+    flex: 1 1 200px;
+}
+@media (max-width: 600px) {
+    .panel-search { max-width: none; }
+}
 .panel-body {
     padding: 20px 22px;
 }

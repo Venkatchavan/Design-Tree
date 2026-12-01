@@ -21,8 +21,8 @@ export async function managementOverview(req, res, next) {
     if (branch) projectFilter.branch = branch;
     if (project) projectFilter._id = project;
     const projects = await Project.find(projectFilter, {
-      branch: 1, status: 1, completion: 1, currentStage: 1, scope: 1,
-    });
+      branch: 1, status: 1, completion: 1, currentStage: 1, scope: 1, name: 1, code: 1,
+    }).sort({ name: 1 });
     const projectIds = new Set(projects.map((p) => p._id.toString()));
 
     const byStage = {};
@@ -30,8 +30,11 @@ export async function managementOverview(req, res, next) {
     const byBranch = {};
     const byBranchStats = {};
     let active = 0, onHold = 0, completed = 0;
+    // 01 Dec 2026: light list behind the KPI cards so each card can drop down its projects.
+    const list = [];
     for (const p of projects) {
       if (stage && p.currentStage !== stage) continue;
+      list.push({ _id: p._id, name: p.name, code: p.code, status: p.status });
       if (RUNNING_STATUSES.includes(p.status)) active += 1;
       else if (p.status === 'On Hold') onHold += 1;
       else if (p.status === 'Completed') completed += 1;
@@ -102,6 +105,7 @@ export async function managementOverview(req, res, next) {
         active, onHold, completed,
         total: active + onHold + completed,
         byStage, byBranch, byService, byBranchStats,
+        list,
       },
       revisions: scopedRevisions.length,
       submissions,

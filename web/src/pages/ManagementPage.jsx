@@ -15,6 +15,8 @@ import { allowanceApi, travelApi } from '../lib/phase4bApi.js';
 import { revisionsApi } from '../lib/workApi.js';
 import Panel from '../components/Panel.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid, { projectDropRows } from '../components/KpiDropGrid.jsx';
+import { RUNNING_PROJECT_STATUSES } from '../lib/projectSearch.js';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
@@ -176,6 +178,11 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
 
   // GBS phase counts across the first 10 active projects (derived).
   const projectRows = arr(projects.data);
+  // Projects for KPI dropdowns, picked by id from the loaded directory.
+  const projectsById = (ids) => {
+    const want = new Set([...ids].map(String).filter(Boolean));
+    return projectRows.filter((p) => want.has(String(p._id ?? p.id)));
+  };
   const projectById = (pid) => projectRows.find((p) => String(p._id) === String(pid));
   const branchOf = (populated, pid) => populated?.branch ?? projectById(pid)?.branch ?? '—';
   const branchFilterOptions = useMemo(
@@ -721,12 +728,12 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
         </div>
       )}
 
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Active projects" value={mp.active ?? 0} accent="forest" />
-        <KpiCard label="Projects on hold" value={mp.onHold ?? 0} accent="amber" />
-        <KpiCard label="Completed projects" value={mp.completed ?? 0} accent="blueprint" />
-        <KpiCard label="Total (filtered)" value={mp.total ?? 0} accent="teal" />
-      </div>
+      <KpiDropGrid cards={[
+        { key: 'active', label: 'Active projects', value: mp.active ?? 0, accent: 'forest', rows: mp.list && projectDropRows(mp.list.filter((p) => RUNNING_PROJECT_STATUSES.includes(p.status))) },
+        { key: 'hold', label: 'Projects on hold', value: mp.onHold ?? 0, accent: 'amber', rows: mp.list && projectDropRows(mp.list.filter((p) => p.status === 'On Hold')) },
+        { key: 'completed', label: 'Completed projects', value: mp.completed ?? 0, accent: 'blueprint', rows: mp.list && projectDropRows(mp.list.filter((p) => p.status === 'Completed')) },
+        { key: 'total', label: 'Total (filtered)', value: mp.total ?? 0, accent: 'teal', rows: mp.list && projectDropRows(mp.list.filter((p) => [...RUNNING_PROJECT_STATUSES, 'On Hold', 'Completed'].includes(p.status))) },
+      ]} />
 
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
 
@@ -921,7 +928,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'finance' && !hideFinance && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiCard label="Total projects" value={revRows.length} accent="blueprint" />
+            <KpiDropGrid inline cards={[{ key: 'fin-total', label: 'Total projects', value: revRows.length, accent: 'blueprint', rows: projectDropRows(revRows) }]} />
             <KpiCard label="Total contract value" value={money(totalContract)} accent="teal" />
             <KpiCard label="Revenue till date" value={money(totalReceived)} accent="forest" />
             <KpiCard label="Outstanding" value={money(totalContract - totalReceived)} accent="amber" />
@@ -1147,7 +1154,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'ptl' && (
         <>
           <div className="kpi-grid cols-2" style={{ marginBottom: 12 }}>
-            <KpiCard label="Roster projects" value={ptlHoursFiltered.length} accent="blueprint" />
+            <KpiDropGrid inline cards={[{ key: 'ptl-roster', label: 'Roster projects', value: ptlHoursFiltered.length, accent: 'blueprint', rows: projectDropRows(projectsById(ptlHoursFiltered.map((r) => r.pid))) }]} />
             <KpiCard label="Hours logged" value={addHours(...ptlHoursFiltered.map(r => r.hours))} accent="teal" />
           </div>
           <Panel title="Hours spent on each project" sub="Saved project roster, including projects without work logs. Use the filters above.">
@@ -1207,7 +1214,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'bim' && (
         <>
           <div className="kpi-grid cols-2" style={{ marginBottom: 12 }}>
-            <KpiCard label="Assigned projects" value={bimScopeIds.length} accent="blueprint" />
+            <KpiDropGrid inline cards={[{ key: 'bim-assigned', label: 'Assigned projects', value: bimScopeIds.length, accent: 'blueprint', rows: projectDropRows(projectsById(bimScopeIds)) }]} />
             <KpiCard label="Hours logged" value={bimHoursTotal} accent="teal" />
           </div>
           <Panel title="Hours spent on each project" sub="Saved project roster, including projects without work logs. Use the filters above.">
@@ -1288,7 +1295,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'peer' && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiCard label="Total projects" value={peerProjectCount} accent="blueprint" />
+            <KpiDropGrid inline cards={[{ key: 'peer-total', label: 'Total projects', value: peerProjectCount, accent: 'blueprint', rows: projectDropRows(projectsById(peerRows.map((r) => r.project?._id ?? r.project))) }]} />
             <KpiCard label="Reviewed" value={peerReviewed} accent="forest" />
             <KpiCard label="Approvals given" value={peerApprovalsGiven} accent="teal" />
             <KpiCard label="Pending reviews" value={peerPendingCount} accent="amber" />

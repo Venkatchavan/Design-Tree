@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { filterProjects } from '../lib/projectSearch.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -956,6 +957,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState('overview');
+  const [projectSearch, setProjectSearch] = useState('');
   const [openKpi, setOpenKpi] = useState('');
   const [awaitProject, setAwaitProject] = useState('');
   const [awaitItem, setAwaitItem] = useState('');
@@ -1357,17 +1359,17 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
       )}
 
       {['projects', 'on-hold'].includes(tab) && (
-        <Panel title={tab === 'on-hold' ? 'Projects on Hold' : 'My Projects'}>
-          {projectSummaryRows.filter(row => (row.project.status === 'On Hold') === (tab === 'on-hold')).length === 0 ? (
+        <Panel title={tab === 'on-hold' ? 'Projects on Hold' : 'My Projects'} search={{ value: projectSearch, onChange: setProjectSearch }}>
+          {filterProjects(projectSummaryRows, projectSearch, row => row.project).filter(row => (row.project.status === 'On Hold') === (tab === 'on-hold')).length === 0 ? (
             <>
-              <EmptyState text={tab === 'on-hold' ? 'No assigned projects on hold.' : 'No assigned projects in this section.'} />
+              <EmptyState text={projectSearch.trim() ? 'No projects match your search.' : tab === 'on-hold' ? 'No assigned projects on hold.' : 'No assigned projects in this section.'} />
               <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: '8px 0' }}>
                 Active projects are not shown as assigned projects unless a team allocation exists.
               </p>
             </>
           ) : (
             <div className="teams-grid">
-              {projectSummaryRows.filter(row => (row.project.status === 'On Hold') === (tab === 'on-hold')).map((row) => {
+              {filterProjects(projectSummaryRows, projectSearch, row => row.project).filter(row => (row.project.status === 'On Hold') === (tab === 'on-hold')).map((row) => {
                 const { project } = row;
                 return (
                 <article className="team-card" key={row.projectId}>

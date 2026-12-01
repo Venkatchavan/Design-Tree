@@ -5,6 +5,7 @@ import { employeesApi, projectsApi, request, toQuery, workEntriesApi } from '../
 import { areaApi, bimApi, boqApi, discApi, peerApi, visitsApi, weeklyReportApi } from '../lib/functionsApi.js';
 import Panel from '../components/Panel.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid, { projectDropRows } from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
@@ -110,6 +111,11 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
   const projectRows = arr(projects.data);
   const projectName = (id) =>
     projectRows.find((p) => String(p._id) === String(id))?.name ?? '—';
+  // Projects for KPI dropdowns, picked by id from the loaded list.
+  const projectsById = (ids) => {
+    const want = new Set([...ids].map(String).filter(Boolean));
+    return projectRows.filter((p) => want.has(String(p._id)));
+  };
 
   const visits = useQuery({
     queryKey: ['function-visits'],
@@ -388,12 +394,13 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
 
       {active === 'qaqc-specs' && (
         <>
-          <div className="kpi-grid cols-4">
-            <KpiCard label="Site visits" value={visitRows.length} accent="blueprint" />
-            <KpiCard label="Open discrepancies" value={discRows.filter((d) => !['closed', 'resolved', 'completed'].includes(String(d.status ?? '').toLowerCase())).length} accent="rust" />
-            <KpiCard label="Projects visited" value={visitsByProject.length} accent="forest" />
-            <KpiCard label="Pending visit approval" value={visitRows.filter((v) => ['pending', 'submitted', 'open'].includes(String(v.status ?? '').toLowerCase())).length} accent="amber" />
-          </div>
+          <KpiDropGrid cards={[
+            { key: 'visits', label: 'Site visits', value: visitRows.length, accent: 'blueprint' },
+            { key: 'disc', label: 'Open discrepancies', value: discRows.filter((d) => !['closed', 'resolved', 'completed'].includes(String(d.status ?? '').toLowerCase())).length, accent: 'rust' },
+            { key: 'visited', label: 'Projects visited', value: visitsByProject.length, accent: 'forest',
+              rows: projectDropRows(projectsById(visitRows.map((v) => v.project?._id ?? v.project))) },
+            { key: 'pending', label: 'Pending visit approval', value: visitRows.filter((v) => ['pending', 'submitted', 'open'].includes(String(v.status ?? '').toLowerCase())).length, accent: 'amber' },
+          ]} />
           <Panel title="Project-wise visit summary">
             <DataTable
               columns={[
@@ -487,7 +494,7 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
           <div className="kpi-grid cols-4">
             <KpiCard label="BIM work orders" value={bimRows.length} accent="blueprint" />
             <KpiCard label="Open orders" value={bimRows.filter((b) => !['completed', 'closed', 'done'].includes(String(b.status ?? '').toLowerCase())).length} accent="amber" />
-            <KpiCard label="BIM-scope projects" value={bimScopeIds.length} accent="forest" />
+            <KpiDropGrid inline cards={[{ key: 'bim-scope', label: 'BIM-scope projects', value: bimScopeIds.length, accent: 'forest', rows: projectDropRows(projectsById(bimScopeIds)) }]} />
             <KpiCard label="Team log entries (derived)" value={bimLog.data?.length ?? 0} accent="teal" />
           </div>
           <Panel title="BIM work-order register">
@@ -524,9 +531,9 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
       {active === 'gbs-head' && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiCard label="Projects checked" value={gbs.data?.length ?? 0} accent="blueprint" />
+            <KpiDropGrid inline cards={[{ key: 'gbs-checked', label: 'Projects checked', value: gbs.data?.length ?? 0, accent: 'blueprint', rows: projectDropRows(projectsById((gbs.data ?? []).map((g) => g.projectId))) }]} />
             <KpiCard label="Team log entries (derived)" value={gbsLog.data?.length ?? 0} accent="teal" />
-            <KpiCard label="Active projects" value={activeProjects.length} accent="forest" />
+            <KpiDropGrid inline cards={[{ key: 'gbs-active', label: 'Active projects', value: activeProjects.length, accent: 'forest', rows: projectDropRows(activeProjects) }]} />
             <KpiCard label="Scope note" value="First 10 active" accent="neutral" />
           </div>
           <Panel title="GBS certification workflows (first 10 active projects)">

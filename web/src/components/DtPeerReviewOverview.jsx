@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { filterProjects } from '../lib/projectSearch.js';
 import { exportComments } from '../lib/dtPeerReviewExport.js';
 import Panel from './Panel.jsx';
 import KpiCard from './KpiCard.jsx';
@@ -60,6 +61,7 @@ export default function DtPeerReviewOverview({ mode = 'reviewer', packages, meta
   const has = (key) => (SECTIONS[mode] ?? SECTIONS.reviewer).includes(key);
   const [f, setF] = useState({ project: '', consultant: '', reviewer: '', severity: '', risk: '', days: '' });
   const [category, setCategory] = useState('Analysis');
+  const [projectSearch, setProjectSearch] = useState('');
   const [element, setElement] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   // Ages (overdue, escalations, trends) are measured from when the page opened.
@@ -269,9 +271,9 @@ export default function DtPeerReviewOverview({ mode = 'reviewer', packages, meta
       )}
 
       {has('projects') && (
-        <Panel title={mode === 'reviewer' ? 'My packages' : 'Projects'}>
+        <Panel title={mode === 'reviewer' ? 'My packages' : 'Projects'} search={{ value: projectSearch, onChange: setProjectSearch }}>
           <Table head={mode === 'allotment' ? ['Project', 'Status', 'Current stage', 'Risk', 'Review team', 'Approvals'] : ['Project', 'Status', 'Current stage', 'Open', 'Critical', 'Overdue', 'Checklist']} empty="No project matches the filters."
-            rows={view.pkgs.map((p) => {
+            rows={filterProjects(view.pkgs, projectSearch, (p) => ({ ...p.summary, name: projectName(p), status: p.summary?.status, currentStage: p.summary?.current })).map((p) => {
               const band = riskBand(p.item.likelihood, p.item.impact);
               const mine = view.comments.filter((c) => c.pkg === p && c.state.open);
               return mode === 'allotment' ? (

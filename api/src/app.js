@@ -40,6 +40,7 @@ import projectsRoutes from './routes/projects.routes.js';
 import functionsRoutes from './routes/functions.routes.js';
 import dtPeerReviewRoutes from './routes/dtPeerReview.routes.js';
 import workbenchRoutes from './routes/workbench.routes.js';
+import peerBoardRoutes from './routes/peerBoard.routes.js';
 import financeOccRoutes from './routes/financeOcc.routes.js';
 import transmittalsRoutes from './routes/transmittals.routes.js';
 import spocRoutes from './routes/spoc.routes.js';
@@ -61,6 +62,8 @@ export function createApp() {
   app.use(withRequestContext);
   // Design Workbench elements carry force tables larger than the 100 kB default.
   app.use('/api/workbench', express.json({ limit: '8mb' }));
+  // Peer Review dashboard checklists/registers grow with every comment.
+  app.use('/api/peer-board', express.json({ limit: '8mb' }));
   // Salesforce push batches (up to 900 records) are larger than the 100 kB default;
   // keep the raw bytes for the HMAC check.
   app.use('/api/integrations/salesforce/push', express.json({ limit: '10mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
@@ -94,6 +97,7 @@ export function createApp() {
   app.use('/api/functions', functionsRoutes);
   app.use('/api/dt-peer-review', dtPeerReviewRoutes);
   app.use('/api/workbench', workbenchRoutes);
+  app.use('/api/peer-board', peerBoardRoutes);
   app.use('/api/spoc', spocRoutes);
   app.use('/api/work-entries', workEntriesRoutes);
   app.use('/api/transmittals', transmittalsRoutes);

@@ -7,6 +7,7 @@ import { projectMembers } from '../lib/projectRoster.js';
 import { CoordinationPanel } from '../components/ProjectUpdates.jsx';
 import SpocMeetings from '../components/meetings/SpocMeetings.jsx';
 import { useEffect, useMemo, useState } from 'react';
+import { filterProjects } from '../lib/projectSearch.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -331,6 +332,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   const [allocOpen, setAllocOpen] = useState(false);
   const [decideEntry, setDecideEntry] = useState(null);
   const [openKpi, setOpenKpi] = useState('');
+  const [projectSearch, setProjectSearch] = useState('');
 
   const meQ = useQuery({ queryKey: ['me'], queryFn: meApi });
   const me = meQ.data?.user ?? meQ.data ?? null;
@@ -823,7 +825,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
       <>
           {tab === 'overview' && (
             <>
-              <Panel title="My projects">
+              <Panel title="My projects" search={teamProjects.length ? { value: projectSearch, onChange: setProjectSearch } : undefined}>
                 {teamProjects.length === 0 ? (
                   <EmptyState text="No projects linked to this team." />
                 ) : (
@@ -839,8 +841,8 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                       { key: 'completion', label: 'Completion', render: (p) => p.completion != null ? `${p.completion}%` : '—' },
                       { key: 'flag', label: 'Flag', render: (p) => projectFlag(p) },
                     ]}
-                    rows={teamProjects}
-                    emptyText="No projects linked to this team."
+                    rows={filterProjects(teamProjects, projectSearch)}
+                    emptyText={projectSearch.trim() ? 'No projects match your search.' : 'No projects linked to this team.'}
                   />
                 )}
               </Panel>

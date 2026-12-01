@@ -9,6 +9,7 @@ import { teamsMineApi } from '../lib/workApi.js';
 import { spocApi } from '../lib/spocApi.js';
 import Panel from '../components/Panel.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid, { uniqueProjectRows } from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
@@ -108,7 +109,7 @@ export default function TransmittalLogPage({ bootstrap }) {
       <div className="kpi-grid cols-4">
         <KpiCard label="Transmittals" value={summary.transmittals ?? 0} accent="blueprint" />
         <KpiCard label="Sheets issued" value={summary.sheets ?? 0} accent="copper" />
-        <KpiCard label="Projects" value={summary.projects ?? 0} accent="forest" />
+        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: summary.projects ?? 0, accent: 'forest', rows: uniqueProjectRows(items) }]} />
         <KpiCard label="Revisions issued" value={rows.filter((r) => /^R\s*\d+/i.test(r.rev ?? '')).length} accent="violet" />
       </div>
       <Tabs tabs={REG_TABS} active={tab} onChange={setTab} />
@@ -278,7 +279,7 @@ function AssignedRegisterView({ roleKey }) {
       <div className="kpi-grid cols-4">
         <KpiCard label="Transmittals" value={rows.length} accent="blueprint" />
         <KpiCard label="Sheets issued" value={sheets} accent="copper" />
-        <KpiCard label="Projects" value={projectCount} accent="forest" />
+        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: projectCount, accent: 'forest', rows: uniqueProjectRows(rows) }]} />
         <KpiCard label="Revisions issued (R1+)" value={revisions} accent="violet" />
       </div>
       <Panel title="Transmittal Log">
@@ -376,7 +377,7 @@ function DirectorRegisterView({ scoped = false }) {
       <div className="kpi-grid cols-4">
         <KpiCard label="Transmittals" value={rows.length} accent="blueprint" />
         <KpiCard label="Sheets issued" value={sheets} accent="copper" />
-        <KpiCard label="Projects" value={projects.size} accent="forest" />
+        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: projects.size, accent: 'forest', rows: uniqueProjectRows(rows) }]} />
         <KpiCard label="Revisions issued (R1+)" value={revisions} accent="violet" />
       </div>
       <Panel title="Transmittal Log">
@@ -487,7 +488,7 @@ function HrTransmittalView() {
       <div className="kpi-grid cols-4">
         <KpiCard label="Transmittals" value={rows.length} accent="blueprint" />
         <KpiCard label="Sheets issued" value={sheets} accent="copper" />
-        <KpiCard label="Projects" value={projectCount} accent="forest" />
+        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: projectCount, accent: 'forest', rows: uniqueProjectRows(rows) }]} />
         <KpiCard label="Revisions issued (R1+)" value={revisions} accent="violet" />
       </div>
       <Tabs tabs={HR_TABS} active={tab} onChange={setTab} />

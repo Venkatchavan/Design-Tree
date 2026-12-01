@@ -1,0 +1,1544 @@
+<!doctype html><html><head><script src="/peer-board/dt-bridge.js"></script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>DesignTree Peer Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: drawing-sheet title block header, vertical rail on the left, review sheet on the right. */
+:root{
+  --paper:#eef2f5; --sheet:#ffffff; --sheet-2:#f6f8fa; --ink:#14202c; --ink-2:#4b5b6b; --ink-3:#7a8896;
+  --line:#d6dee6; --line-2:#e6ecf1; --accent:#1e4f7a; --accent-ink:#ffffff; --accent-soft:#e3edf6;
+  --red:#c2362b; --amber:#c98508; --green:#2c8a55; --grey:#8b97a3;
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Barlow","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r:3px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0e141a; --sheet:#151e27; --sheet-2:#1a2530; --ink:#e2e9ef; --ink-2:#a7b4c0; --ink-3:#7d8b98;
+  --line:#2a3846; --line-2:#22303c; --accent:#7eaedb; --accent-ink:#0e141a; --accent-soft:#1d3044;
+  --red:#ec6a5e; --amber:#e3a83a; --green:#4cbb7c; --grey:#7f8b97; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0e141a; --sheet:#151e27; --sheet-2:#1a2530; --ink:#e2e9ef; --ink-2:#a7b4c0; --ink-3:#7d8b98;
+  --line:#2a3846; --line-2:#22303c; --accent:#7eaedb; --accent-ink:#0e141a; --accent-soft:#1d3044;
+  --red:#ec6a5e; --amber:#e3a83a; --green:#4cbb7c; --grey:#7f8b97; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-size:12px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* Title block */
+.tb{background:var(--sheet);border-bottom:1px solid var(--line)}
+.tb-in{display:grid;grid-template-columns:auto 1fr auto;gap:0;align-items:stretch;padding-block:0}
+.tb-cell{padding:10px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.tb-cell:first-child{border-left:0;padding-left:0}
+.lbl{font-family:var(--f-display);font-weight:600;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+.brand-name{font-family:var(--f-display);font-weight:700;font-size:22px;letter-spacing:.01em;line-height:1}
+.brand-sub{font-size:12px;color:var(--ink-2)}
+.tb-ctrls{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.fld{display:flex;flex-direction:column;gap:2px;min-width:0}
+select,input[type=text],input[type=date],input:not([type]),textarea{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:5px 8px;min-width:0}
+textarea{resize:vertical;width:100%}
+.tb select{max-width:100%}
+.acting{min-width:170px}
+
+/* Shell */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;padding-block:20px;align-items:start}
+.rail{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px}
+.rail-btn{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;text-align:left;border:1px solid transparent;background:none;border-radius:var(--r);padding:8px 10px;cursor:pointer}
+.rail-btn:hover{background:var(--sheet)}
+.rail-btn[aria-current="true"]{background:var(--sheet);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
+.rail-name{font-weight:600}
+.rail-meta{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ink-2)}
+.rail-sep{height:1px;background:var(--line);margin:8px 4px}
+.rail-code{font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
+main{min-width:0;display:flex;flex-direction:column;gap:18px}
+
+/* Generic */
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r)}
+.pad{padding:16px}
+.h1{font-family:var(--f-display);font-weight:700;font-size:28px;line-height:1.1;margin:0;text-wrap:balance}
+.h2{font-family:var(--f-display);font-weight:600;font-size:18px;margin:0;letter-spacing:.01em}
+.muted{color:var(--ink-2)}
+.small{font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--sheet);border-radius:var(--r);padding:6px 12px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--ink-3)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn.ghost{border-color:transparent;background:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.c-red{color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--sheet));border-color:color-mix(in srgb,var(--red) 35%,var(--sheet))}
+.c-amber{color:var(--amber);background:color-mix(in srgb,var(--amber) 11%,var(--sheet));border-color:color-mix(in srgb,var(--amber) 40%,var(--sheet))}
+.c-green{color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--sheet));border-color:color-mix(in srgb,var(--green) 35%,var(--sheet))}
+.c-grey{color:var(--grey);background:color-mix(in srgb,var(--grey) 10%,var(--sheet));border-color:color-mix(in srgb,var(--grey) 35%,var(--sheet))}
+.c-blue{color:var(--accent);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--sheet))}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.flag{display:flex;gap:10px;align-items:flex-start;border:1px solid color-mix(in srgb,var(--red) 40%,var(--sheet));background:color-mix(in srgb,var(--red) 8%,var(--sheet));color:var(--ink);border-radius:var(--r);padding:10px 12px}
+.flag b{color:var(--red)}
+.note{border:1px dashed var(--line);border-radius:var(--r);padding:10px 12px;color:var(--ink-2);background:var(--sheet-2)}
+
+/* Vertical head */
+.vhead{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.vhead .codes{font-size:12px;color:var(--ink-2)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);background:var(--sheet)}
+.kpi{padding:12px 14px;border-left:1px solid var(--line-2);display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi:first-child{border-left:0}
+.kpi-v{font-family:var(--f-display);font-weight:600;font-size:26px;line-height:1;font-variant-numeric:tabular-nums}
+.kpi-v small{font-size:14px;color:var(--ink-3);font-weight:500}
+.kpi-s{font-size:12px;color:var(--ink-2)}
+.sevchips{display:flex;gap:6px;flex-wrap:wrap}
+.sevchip{display:inline-flex;gap:4px;align-items:baseline;font-family:var(--f-display);font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}
+.sevchip i{font-style:normal;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-family:var(--f-display)}
+.meter{height:6px;background:var(--line-2);border-radius:3px;overflow:hidden}
+.meter>span{display:block;height:100%;background:var(--green)}
+
+/* Stage track */
+.track{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.seg{display:flex;flex-direction:column;gap:6px;min-width:0;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.seg-bar{height:10px;border-radius:2px;background:var(--line-2);position:relative;overflow:hidden}
+.seg-bar>span{position:absolute;inset:0 auto 0 0;background:var(--amber)}
+.seg.signed .seg-bar>span{background:var(--green)}
+.seg-l{font-size:12px;line-height:1.25;color:var(--ink-2);overflow-wrap:anywhere}
+.seg-l b{font-family:var(--f-mono);font-weight:500;color:var(--ink);margin-right:4px}
+.seg .crit{position:absolute;right:3px;top:2px;width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 0 1.5px var(--sheet)}
+
+/* Tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px;cursor:pointer;font-weight:600;color:var(--ink-2);white-space:nowrap;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab .cnt{font-family:var(--f-mono);font-size:11px;font-weight:400;color:var(--ink-3);margin-left:4px}
+.seg-toggle{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.seg-toggle button{border:0;background:var(--sheet);padding:5px 12px;cursor:pointer;font-weight:500}
+.seg-toggle button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
+/* Checklist */
+.stage{border:1px solid var(--line);border-radius:var(--r);background:var(--sheet)}
+.stage+.stage{margin-top:10px}
+.stage>summary{list-style:none;cursor:pointer;padding:10px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.stage>summary::-webkit-details-marker{display:none}
+.stage-no{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);border-radius:var(--r);padding:2px 6px;color:var(--ink-2)}
+.stage-t{font-weight:600;min-width:0}
+.stage-t .muted{font-weight:400;font-size:12px;margin-left:6px}
+.stage-body{border-top:1px solid var(--line-2);padding:4px 0 10px}
+.signbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line-2);background:var(--sheet-2);font-size:13px}
+.grp{font-family:var(--f-display);font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);padding:12px 14px 4px}
+.item{display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 14px;border-top:1px solid var(--line-2)}
+.grp+.item{border-top:0}
+.item-t{min-width:0}
+.item-stamp{font-size:11px;color:var(--ink-3);margin-top:1px}
+.item-stamp .warn{color:var(--red);font-weight:600}
+.item input{width:100%}
+.item-acts{display:flex;gap:2px}
+.stsel{font-weight:600;border-radius:var(--r);padding:4px 6px;width:100%}
+.st-Verified{color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,var(--sheet));background:color-mix(in srgb,var(--green) 9%,var(--sheet))}
+.st-In-Progress{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 50%,var(--sheet));background:color-mix(in srgb,var(--amber) 10%,var(--sheet))}
+.st-NA{color:var(--grey);border-color:color-mix(in srgb,var(--grey) 45%,var(--sheet));background:color-mix(in srgb,var(--grey) 9%,var(--sheet))}
+.st-Not-Started{color:var(--ink-2)}
+.ico{width:28px;height:28px;display:inline-grid;place-items:center;border:0;background:none;border-radius:var(--r);cursor:pointer;color:var(--ink-3)}
+.ico:hover{background:var(--sheet-2);color:var(--ink)}
+
+/* Tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--sheet)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{font-family:var(--f-display);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--sheet-2);white-space:nowrap;position:sticky;top:0}
+th button{all:unset;cursor:pointer}
+th button:focus-visible{outline:2px solid var(--accent)}
+td{padding:8px 10px;border-bottom:1px solid var(--line-2);vertical-align:top}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--sheet-2)}
+td.desc{min-width:260px;max-width:420px}
+td.sevcell{white-space:nowrap}
+.sevbar{display:inline-block;width:4px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:6px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filters input[type=text]{flex:1 1 200px}
+
+/* Team & approvals */
+.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--sheet)}
+.role{padding:12px 14px;border-left:1px solid var(--line-2);display:flex;flex-direction:column;gap:6px;min-width:0;position:relative}
+.role:first-child{border-left:0}
+.role:not(:first-child)::before{content:"";position:absolute;left:-6px;top:22px;width:10px;height:10px;border-top:1px solid var(--ink-3);border-right:1px solid var(--ink-3);transform:rotate(45deg);background:var(--sheet)}
+.role input{width:100%}
+.role.dup input{border-color:var(--red)}
+.gate{display:grid;grid-template-columns:minmax(0,1fr) 140px minmax(0,1fr);gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--line-2)}
+.gate:first-child{border-top:0}
+.banner{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r);border:1px solid}
+.banner .h2{font-size:20px}
+.banner ul{margin:4px 0 0;padding-left:18px;color:var(--ink-2);font-size:13px}
+
+/* Portfolio */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.heat{width:100%;border-collapse:separate;border-spacing:4px}
+.heat th{background:none;border:0;position:static;padding:4px;font-size:11px;text-align:center;white-space:normal;line-height:1.2}
+.heat th.rowh{text-align:left;font-family:var(--f-body);text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap}
+.heat td{border:0;padding:0;text-align:center}
+.hc{display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;border-radius:2px;font-family:var(--f-mono);font-size:12px;border:1px solid var(--line-2);position:relative;cursor:pointer;width:100%}
+.hc small{font-size:10px;color:var(--ink-2)}
+.hc .crit{position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--red)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-2);align-items:center}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:14px;height:10px;border-radius:2px;border:1px solid var(--line)}
+.hbar{display:grid;grid-template-columns:150px minmax(0,1fr) 36px;gap:10px;align-items:center;font-size:13px;padding:4px 0}
+.hbar-t{display:flex;height:14px;border-radius:2px;overflow:hidden;background:var(--line-2)}
+.hbar-t span{display:block;height:100%}
+.hbar-n{font-family:var(--f-mono);font-size:12px;text-align:right}
+.hbar-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart text{fill:var(--ink-2);font-family:var(--f-mono);font-size:10px}
+.chart .grid{stroke:var(--line-2)}
+.chart .ax{stroke:var(--line)}
+.bl{display:flex;flex-direction:column}
+.bl a,.bl button.lnk{all:unset;cursor:pointer}
+.blk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line-2);cursor:pointer}
+.blk:first-child{border-top:0}
+.empty{padding:28px;text-align:center;color:var(--ink-2)}
+
+/* Modal + toast */
+.ovl{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 40%,transparent);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:50}
+.modal{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);width:min(720px,100%);max-height:100%;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.modal-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.modal-b{padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.modal-b .full{grid-column:1/-1}
+.modal-b .fld input,.modal-b .fld select{width:100%}
+.modal-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--sheet);padding:8px 14px;border-radius:var(--r);z-index:60;font-size:13px;max-width:calc(100% - 32px)}
+
+/* Friendlier controls */
+.me-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--sheet);border-radius:999px;padding:4px 14px 4px 4px;cursor:pointer;font-weight:600;max-width:100%}
+.me-btn:hover{border-color:var(--ink-3)}
+.av{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.av.empty{background:var(--line-2);color:var(--ink-3)}
+.me-btn .chg{font-weight:400;color:var(--ink-3);font-size:12px}
+.badge{font-family:var(--f-mono);font-size:11px;background:var(--red);color:#fff;border-radius:999px;padding:1px 7px;font-weight:500}
+.badge.zero{background:var(--line-2);color:var(--ink-3)}
+.stbtns{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--sheet);max-width:100%}
+.sb{border:0;border-left:1px solid var(--line-2);background:none;padding:6px 10px;font-size:12px;font-weight:600;color:var(--ink-3);cursor:pointer;min-height:34px;white-space:nowrap}
+.sb:first-child{border-left:0}
+.sb:hover:not(:disabled){color:var(--ink);background:var(--sheet-2)}
+.sb[aria-pressed="true"]{color:var(--ink-2);background:var(--line-2);box-shadow:inset 0 -2px 0 var(--ink-3)}
+.sb.sb-ip[aria-pressed="true"]{color:var(--amber);background:color-mix(in srgb,var(--amber) 15%,var(--sheet));box-shadow:inset 0 -2px 0 var(--amber)}
+.sb.sb-v[aria-pressed="true"]{color:var(--green);background:color-mix(in srgb,var(--green) 15%,var(--sheet));box-shadow:inset 0 -2px 0 var(--green)}
+.sb.sb-na[aria-pressed="true"]{color:var(--grey);background:color-mix(in srgb,var(--grey) 15%,var(--sheet));box-shadow:inset 0 -2px 0 var(--grey)}
+.note-in{border-color:transparent!important;background:transparent!important}
+.note-in:hover{border-color:var(--line)!important}
+.note-in:focus{border-color:var(--accent)!important;background:var(--sheet)!important}
+.note-in:not(:placeholder-shown){color:var(--ink-2);font-style:italic}
+.next{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--sheet);box-shadow:inset 4px 0 0 var(--accent)}
+.next.t-red{box-shadow:inset 4px 0 0 var(--red)}.next.t-amber{box-shadow:inset 4px 0 0 var(--amber)}.next.t-green{box-shadow:inset 4px 0 0 var(--green)}
+.next-msg{flex:1 1 280px;min-width:0;font-size:15px}
+.dd{position:relative}
+.dd>summary{list-style:none}
+.dd>summary::-webkit-details-marker{display:none}
+.dd-m{position:absolute;right:0;top:calc(100% + 4px);background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 10px 30px rgba(0,0,0,.15);display:flex;flex-direction:column;min-width:240px;z-index:20;padding:4px}
+.dd-m button{text-align:left;border:0;background:none;padding:9px 10px;border-radius:var(--r);cursor:pointer}
+.dd-m button:hover{background:var(--sheet-2)}
+.dd-m button small{display:block;color:var(--ink-3)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--line);background:var(--sheet);border-radius:var(--r);padding:14px 16px;cursor:pointer}
+.tile:hover{border-color:var(--ink-3)}
+.tile b{font-family:var(--f-display);font-size:32px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.tile span{color:var(--ink-2);font-size:13px}
+.wk-sec{scroll-margin-top:12px}
+.wk{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:14px;padding:12px 16px;border-top:1px solid var(--line-2);align-items:center}
+.wk:first-of-type{border-top:0}
+.wk-bar{align-self:stretch;border-radius:2px}
+.wk-meta{font-family:var(--f-mono);font-size:11px;color:var(--ink-3)}
+.wk-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:2px 0}
+.wk-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.sec-h{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line-2)}
+.quote{border-left:3px solid var(--line);padding:6px 10px;background:var(--sheet-2);border-radius:0 var(--r) var(--r) 0}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.name-b{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--sheet);border-radius:var(--r);padding:8px 10px;cursor:pointer}
+.name-b:hover,.name-b[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.name-b small{display:block;color:var(--ink-3);font-size:11px;line-height:1.3}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0 0;padding:0;list-style:none;counter-reset:st}
+.steps li{counter-increment:st;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-2)}
+.steps li b{color:var(--ink)}
+.steps li::before{content:counter(st);font-family:var(--f-mono);font-size:11px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;margin-bottom:4px;color:var(--ink-2)}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+/* Comment dialogue log */
+.modal.wide{width:min(860px,100%)}
+.log{display:flex;flex-direction:column;gap:10px}
+.msg{max-width:86%;border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;background:var(--sheet)}
+.msg.dt{align-self:flex-start;box-shadow:inset 3px 0 0 var(--accent)}
+.msg.pc{align-self:flex-end;box-shadow:inset -3px 0 0 var(--amber);background:var(--sheet-2)}
+.msg-h{font-size:11px;color:var(--ink-3);display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:3px}
+.msg-h b{color:var(--ink-2);font-weight:600}
+.msg-t{white-space:pre-wrap;overflow-wrap:anywhere}
+.rnd{display:flex;align-items:center;gap:10px;font-family:var(--f-mono);font-size:11px;color:var(--ink-3);margin:4px 0}
+.rnd::before,.rnd::after{content:"";flex:1;height:1px;background:var(--line)}
+.compose{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--sheet-2)}
+.compose .who{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.party{display:inline-flex;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.party button{border:0;background:var(--sheet);padding:8px 14px;cursor:pointer;font-weight:600}
+.party button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.with{font-size:11px;color:var(--ink-3);margin-top:4px;white-space:nowrap}
+/* Reference-log register */
+.cl table{font-size:13px;border-collapse:collapse}
+.cl th{position:static;text-align:center;white-space:normal;border:1px solid var(--line);vertical-align:middle;line-height:1.25}
+.cl th.rnd-h{background:var(--accent-soft);color:var(--accent)}
+.cl th.dtc-h{background:color-mix(in srgb,var(--accent) 10%,var(--sheet-2))}
+.cl th.rsc-h{background:color-mix(in srgb,var(--green) 10%,var(--sheet-2))}
+.cl td{border:1px solid var(--line-2);vertical-align:top}
+.cl td.dtc{background:color-mix(in srgb,var(--accent) 5%,var(--sheet))}
+.cl td.rsc{background:color-mix(in srgb,var(--green) 5%,var(--sheet))}
+.cl td.dte{white-space:nowrap;font-family:var(--f-mono);font-size:12px;min-width:92px}
+.cl td.txt{min-width:260px;max-width:340px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cl td.addr{background:color-mix(in srgb,var(--amber) 16%,var(--sheet));box-shadow:inset 0 0 0 1.5px var(--amber)}
+.cl td.addr-dt{background:color-mix(in srgb,var(--accent) 14%,var(--sheet));box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cl td.addr textarea,.cl td.addr-dt textarea{width:100%;margin:4px 0 6px;white-space:normal}
+.cl td.numc{white-space:nowrap;min-width:96px}
+.v-open{color:var(--red)} .v-closed{color:var(--green)}
+.xl-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--sheet)}
+.imp{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line-2)}
+.imp:first-child{border-top:0}
+@media (max-width:1100px){
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpi:nth-child(4){border-left:0}
+  .kpi:nth-child(n+4){border-top:1px solid var(--line-2)}
+}
+@media (max-width:900px){
+  .tb-in{grid-template-columns:1fr}
+  .tb-cell{border-left:0;padding-left:0;padding-right:0}
+  .tb-cell+.tb-cell{border-top:1px solid var(--line-2)}
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static;flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:2px}
+  .rail-btn{flex:none;min-width:150px}
+  .rail-sep{display:none}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .item{grid-template-columns:minmax(0,1fr) auto;}
+  .item>.item-rm{grid-column:1/-1}
+  .item>.item-acts{grid-row:1;grid-column:2}
+  .item>.stbtns{grid-column:1/-1;justify-self:start}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chain{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .role:nth-child(3){border-left:0}
+  .role:nth-child(n+3){border-top:1px solid var(--line-2)}
+  .role:nth-child(3)::before{display:none}
+}
+@media (max-width:600px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi{border-left:0!important;border-top:1px solid var(--line-2)}
+  .kpi:nth-child(-n+2){border-top:0}
+  .kpi:nth-child(even){border-left:1px solid var(--line-2)!important}
+  .track{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .seg-l span{display:none}
+  .sb{padding:6px 8px}
+  .wk{grid-template-columns:4px minmax(0,1fr)}
+  .wk-acts{grid-column:2;justify-content:flex-start}
+  .gate{grid-template-columns:minmax(0,1fr)}
+  .modal-b{grid-template-columns:minmax(0,1fr)}
+  .hbar{grid-template-columns:100px minmax(0,1fr) 30px}
+  .chain{grid-template-columns:minmax(0,1fr)}
+  .role{border-left:0!important;border-top:1px solid var(--line-2)}
+  .role:first-child{border-top:0}
+  .role::before{display:none}
+}
+@media (prefers-reduced-motion:no-preference){.meter>span,.seg-bar>span{transition:width .3s ease}}
+</style>
+
+<header class="tb">
+  <div class="tb-in wrap">
+    <div class="tb-cell">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="3" fill="none" stroke="var(--accent)" stroke-width="2"/><path d="M17 7 L26 20 H8 Z" fill="var(--accent)"/><path d="M17 13 L24 24 H10 Z" fill="none" stroke="var(--accent)" stroke-width="1.6"/><path d="M17 24 V28" stroke="var(--accent)" stroke-width="2"/></svg>
+        <div>
+          <div class="brand-name">DesignTree</div>
+          <div class="brand-sub">Service Consultants Pvt. Ltd. · Structural Peer Review</div>
+        </div>
+      </div>
+    </div>
+    <div class="tb-cell">
+      <div class="tb-ctrls">
+        <label class="fld"><span class="lbl">Project review</span><select id="sel-review" aria-label="Project review"></select></label>
+        <label class="fld"><span class="lbl">Deliverable stage</span><select id="sel-dstage" aria-label="Filter by deliverable stage"><option value="all">All stages</option><option>Concept</option><option>Tender</option><option>GFC</option><option>IFC</option></select></label>
+        <button class="btn" id="btn-new-review" data-act="new-review" type="button">New review</button>
+        <button class="btn" id="btn-snap" data-act="snapshot" type="button" title="Save a read-only copy of this dashboard with its current data">Download dashboard</button>
+      </div>
+    </div>
+    <div class="tb-cell">
+      <span class="lbl">You are</span><button class="me-btn" id="me-btn" type="button" data-act="pick-me"></button>
+    </div>
+  </div>
+</header>
+
+<div class="shell wrap">
+  <nav class="rail" id="rail" aria-label="Verticals"></nav>
+  <main id="main"><div class="empty">Loading review data…</div></main>
+</div>
+<div id="modal-root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+const T = {"stages": ["Design Input Review", "Analysis / Design Model Review", "Loading / Design Parameters Review", "Analysis Results Review", "Design Review & Code Compliance", "Drawing Review", "Final Verification"], "verticals": [{"key": "str", "name": "Structural", "code": "STR", "points": [[["Inputs", "Approved architectural backgrounds"], ["Inputs", "Structural DBR"], ["Inputs", "Soil Investigation Report"], ["Inputs", "Wind Tunnel Report (where applicable)"], ["Inputs", "Client Design Criteria"], ["Inputs", "Applicable IS codes"], ["Inputs", "Material specifications"]], [["Geometry", "Building dimensions"], ["Geometry", "Grid layout"], ["Geometry", "Storey elevations"], ["Geometry", "Transfer levels"], ["Geometry", "Setbacks"], ["Geometry", "Basement configuration"], ["Structural modelling", "Slabs"], ["Structural modelling", "Beams"], ["Structural modelling", "Columns"], ["Structural modelling", "Shear walls"], ["Structural modelling", "Core walls"], ["Structural modelling", "Coupling beams"], ["Structural modelling", "Transfer girders"], ["Structural modelling", "Transfer slabs"], ["Structural modelling", "Foundation elements"], ["Modelling parameters", "Material and section properties"], ["Modelling parameters", "Cracked section modifiers"], ["Modelling parameters", "Boundary conditions"], ["Modelling parameters", "Diaphragm assignments"], ["Modelling parameters", "Mesh quality"], ["Modelling parameters", "Mass source"], ["Modelling parameters", "Load combinations"], ["Modelling parameters", "P-Delta settings"]], [["Gravity loads", "Dead load (DL)"], ["Gravity loads", "Superimposed dead load (SDL)"], ["Gravity loads", "Live load (LL)"], ["Gravity loads", "Wall loads"], ["Gravity loads", "Floor finish"], ["Gravity loads", "Equipment loads"], ["Lateral loads", "Wind"], ["Lateral loads", "Earthquake"], ["Lateral loads", "Accidental eccentricity"], ["Long-term effects (where applicable)", "Creep"], ["Long-term effects (where applicable)", "Shrinkage"], ["Long-term effects (where applicable)", "Differential shortening"]], [["Results", "Modal analysis"], ["Results", "Fundamental time period"], ["Results", "Modal participation"], ["Results", "Base shear"], ["Results", "Drift limits"], ["Results", "Storey displacement"], ["Results", "Torsional irregularity"], ["Results", "Vertical irregularity"], ["Results", "Stability"], ["Results", "Foundation reactions"]], [["Member design", "Slabs"], ["Member design", "Beams"], ["Member design", "Columns"], ["Member design", "Shear walls"], ["Member design", "Core walls"], ["Member design", "Coupling beams"], ["Member design", "Transfer structures"], ["Member design", "Foundations"], ["Member design", "Basement walls"], ["Code compliance", "IS 456"], ["Code compliance", "IS 875"], ["Code compliance", "IS 1893"], ["Code compliance", "IS 13920"], ["Code compliance", "IS 16700"], ["Code compliance", "Project specifications"]], [["Drawings", "Structural layouts"], ["Drawings", "Member sizes"], ["Drawings", "Reinforcement details"], ["Drawings", "Sections and elevations"], ["Drawings", "General notes"], ["Drawings", "Revision history"], ["Drawings", "Consistency with approved calculations"]], [["Final verification", "All comments addressed"], ["Final verification", "Calculations complete"], ["Final verification", "Models approved"], ["Final verification", "Drawings coordinated with calculations"], ["Final verification", "Code requirements satisfied"], ["Final verification", "Final approval obtained"]]], "master": [["DBR approved", 1], ["Soil Investigation Report reviewed", 1], ["Material grades verified", 1], ["Structural geometry verified", 2], ["Storey levels verified", 2], ["ETABS model checked", 2], ["SAFE model checked", 2], ["Load cases verified", 3], ["Load combinations verified", 3], ["Gravity analysis verified", 4], ["Wind analysis verified", 4], ["Seismic analysis verified", 4], ["P-Delta analysis verified", 4], ["Drift limits satisfied", 4], ["Stability verified", 4], ["Slab design verified", 5], ["Beam design verified", 5], ["Column design verified", 5], ["Shear wall design verified", 5], ["Foundation design verified", 5], ["Ductile detailing verified", 5], ["Structural drawings checked", 6], ["Drawing revisions updated", 6], ["Calculations cross-checked with drawings", 6], ["Final technical review completed", 7]]}]};
+const LIVE_URL = location.origin + '/peer-review/dt'; /* DesignTree: the live dashboard is DT Peer Review → Peer Review dashboard */
+const SCOPE = 'str'; /* Peer Review applies to Structural (STR) services only */
+const VERT = T.verticals.filter(v => v.key === SCOPE), VMAP = Object.fromEntries(VERT.map(v => [v.key, v])), STAGES = T.stages;
+const STATUS = ['Not Started', 'In Progress', 'Verified', 'N.A.'];
+const CTYPES = ['Comment', 'Suggestion / Recommendation', 'Details / drawings / information required', 'Calculations required'];
+const SEV = ['Critical', 'Major', 'Minor'], CST = ['Open', 'Responded', 'Closed'], DST = ['Concept', 'Tender', 'GFC', 'IFC'];
+const SLA = { Critical: 3, Major: 7, Minor: 14 };
+const APPROVALS = [['dbr', 'Design Basis Report'], ['models', 'Analysis / design models'], ['calcs', 'Design calculations'], ['drawings', 'Drawings'], ['reviewChk', 'Design Review Checklist'], ['verifyChk', 'Design Verification Checklist'], ['closure', 'Comment Closure Register']];
+const APST = ['Pending', 'Submitted', 'Approved', 'N.A.'];
+const ROLES = [['designer', 'Design Engineer', 'Prepares and self-checks'], ['checker', 'Checker / Senior Engineer', 'Independent review'], ['lead', 'Lead Engineer', 'Technical review and comment closure'], ['principal', 'Principal Engineer', 'Final verification and approval for issue']];
+const SEVCLR = { Critical: 'var(--red)', Major: 'var(--amber)', Minor: 'var(--grey)' };
+
+const S = { reviews: {}, checklists: {}, registers: {}, packages: {}, loaded: 0, db: null, dl: null, canWrite: true, noDb: false };
+const U = { party: 'DT', onlyOpen: false, view: 'mywork', sub: 'checklist', rid: null, dstage: 'all', acting: '', clMode: 'points', open: {}, f: { q: '', stage: '', sev: '', status: '', overdue: false }, sort: { k: 'no', dir: 1 } };
+const LS = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+U.acting = LS.get('dt-acting') || '';
+U.party = LS.get('dt-party') === 'PC' ? 'PC' : 'DT';
+U.dstage = LS.get('dt-dstage') || 'all';
+U.rid = LS.get('dt-rid') || null;
+
+const $ = s => document.querySelector(s);
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n, w = 3) => String(n).padStart(w, '0');
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2); }
+const dn = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+const fromDn = n => { const d = new Date(n * 864e5); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1, 2) + '-' + pad(d.getUTCDate(), 2); };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtD = s => { if (!s) return ''; const [y, m, d] = s.split('-'); return `${+d} ${MON[+m - 1]} ${y.slice(2)}`; };
+const key = (rid, v) => rid + '__' + v;
+const isClosedSt = s => s === 'Verified' || s === 'N.A.';
+const stCls = s => 'st-' + (s === 'N.A.' ? 'NA' : s.replace(' ', '-'));
+const norm = s => String(s || '').trim().toLowerCase();
+
+/* ---------- data access ---------- */
+function bundle(v, rid = U.rid) { const k = key(rid, v); return { cl: S.checklists[k], reg: S.registers[k], pkg: S.packages[k] }; }
+function items(cl, kind) { if (!cl || !cl[kind]) return []; return Object.entries(cl[kind]).filter(([, x]) => x && !x.deleted).map(([id, x]) => ({ id, kind, ...x })).sort((a, b) => (a.stage - b.stage) || ((a.order || 0) - (b.order || 0))); }
+function comments(reg) { if (!reg || !reg.comments) return []; return Object.entries(reg.comments).filter(([, x]) => x && !x.deleted).map(([id, x]) => ({ id, ...x })); }
+function isOverdue(c, t = dn(todayStr())) { return c.status !== 'Closed' && c.raised && (t - dn(c.raised)) > (SLA[c.sev] || 14); }
+
+function metrics(v, rid = U.rid) {
+  const { cl, reg, pkg } = bundle(v, rid);
+  const m = items(cl, 'master'), p = items(cl, 'points'), cs = comments(reg);
+  const team = (pkg && pkg.team) || {};
+  const stages = [];
+  for (let s = 1; s <= 7; s++) {
+    const it = m.concat(p).filter(x => x.stage === s);
+    const closed = it.filter(x => isClosedSt(x.status)).length;
+    const started = it.filter(x => x.status !== 'Not Started').length;
+    const oc = cs.filter(c => c.stage === s && c.status !== 'Closed');
+    const isClosed = closed === it.length && oc.length === 0;
+    const so = pkg && pkg.signoffs && pkg.signoffs[s];
+    stages.push({ s, total: it.length, closed, started, open: oc.length, crit: oc.filter(c => c.sev === 'Critical').length, isClosed, so, signed: !!so && isClosed, voided: !!so && !isClosed });
+  }
+  const signedCount = stages.filter(x => x.signed).length;
+  const open = cs.filter(c => c.status !== 'Closed');
+  const sevOpen = Object.fromEntries(SEV.map(s => [s, open.filter(c => c.sev === s).length]));
+  const closedC = cs.filter(c => c.status === 'Closed' && c.raised && c.closed);
+  const avgClose = closedC.length ? closedC.reduce((a, c) => a + (dn(c.closed) - dn(c.raised)), 0) / closedC.length : null;
+  const overdue = cs.filter(c => isOverdue(c)).length;
+  const appr = (pkg && pkg.approvals) || {};
+  const apprDone = APPROVALS.filter(([k]) => appr[k] && (appr[k].status === 'Approved' || appr[k].status === 'N.A.')).length;
+  const masterPct = m.length ? Math.round(100 * m.filter(x => isClosedSt(x.status)).length / m.length) : 0;
+  const pointsPct = p.length ? Math.round(100 * p.filter(x => isClosedSt(x.status)).length / p.length) : 0;
+  const dupRoles = ['checker', 'lead', 'principal'].filter(r => team[r] && team.designer && norm(team[r]) === norm(team.designer));
+  const selfVer = cs.filter(c => c.verifiedBy && c.resp && norm(c.verifiedBy) === norm(c.resp));
+  const selfItems = m.concat(p).filter(x => x.status === 'Verified' && x.by && team.designer && norm(x.by) === norm(team.designer));
+  let status;
+  const reasons = [];
+  if (open.length) reasons.push(`${open.length} review comment${open.length > 1 ? 's' : ''} not closed`);
+  if (signedCount < 7) reasons.push(`${7 - signedCount} of 7 stages not signed off`);
+  if (apprDone < APPROVALS.length) reasons.push(`${APPROVALS.length - apprDone} of ${APPROVALS.length} approvals outstanding`);
+  if (dupRoles.length) reasons.push('Designer also named as verifier');
+  if (open.length) status = { code: 'blocked', label: 'Blocked – not ready for issue', cls: 'c-red', note: pkg && pkg.released ? 'Release withdrawn: comments reopened after release' : '' };
+  else if (pkg && pkg.released) status = { code: 'released', label: 'Released for Issue', cls: 'c-green' };
+  else if (!reasons.length) status = { code: 'ready', label: 'Ready – awaiting Principal release', cls: 'c-blue' };
+  else status = { code: 'progress', label: 'Review in progress', cls: 'c-amber' };
+  return { m, p, cs, team, stages, signedCount, open, sevOpen, avgClose, overdue, appr, apprDone, masterPct, pointsPct, dupRoles, selfVer, selfItems, status, reasons, exists: !!cl };
+}
+
+/* ---------- writes ---------- */
+const queues = {};
+function write(col, id, data, mode = 'update') {
+  if (!S.db || !S.canWrite) { toast('Changes cannot be saved in this view.'); return Promise.resolve(false); }
+  const k = col + '/' + id;
+  const run = () => S.db.collection(col).doc(id)[mode](data).then(() => true, e => {
+    if (e && e.code === 'quota_exceeded') toast('The shared database is full. Remove old reviews to free space.');
+    else if (e && /denied|not_granted|forbidden|unauth|permission|not_writer/i.test((e.code || '') + ' ' + (e.message || ''))) toast('You can view this dashboard but not save changes. Ask the owner to give you Contributor (or Editor) access from the Share menu.');
+    else toast('Could not save: ' + ((e && e.message) || 'unknown error'));
+    return false;
+  });
+  queues[k] = (queues[k] || Promise.resolve()).then(run);
+  return queues[k];
+}
+function needActing() {
+  if (U.acting) return false;
+  openActingModal(); return true;
+}
+const stamp = () => ({ by: U.acting, at: todayStr() });
+
+/* ---------- render scheduling ---------- */
+let pendingRender = false;
+function requestRender() {
+  const a = document.activeElement;
+  if (a && a.matches && a.matches('main input:not([type=checkbox]), main textarea') && !$('#modal-root').firstChild) { pendingRender = true; return; }
+  render();
+}
+document.addEventListener('focusout', () => { if (pendingRender) { pendingRender = false; setTimeout(render, 0); } });
+
+/* ---------- top-level render ---------- */
+function visibleReviews() {
+  return Object.entries(S.reviews).map(([id, r]) => ({ id, ...r })).filter(r => U.dstage === 'all' || r.stage === U.dstage)
+    .sort((a, b) => (a.project || '').localeCompare(b.project || '') || DST.indexOf(a.stage) - DST.indexOf(b.stage));
+}
+function render() {
+  const vr = visibleReviews();
+  if (!vr.find(r => r.id === U.rid)) U.rid = vr.length ? vr[0].id : null;
+  const sel = $('#sel-review');
+  sel.innerHTML = vr.length ? vr.map(r => `<option value="${h(r.id)}"${r.id === U.rid ? ' selected' : ''}>${h(r.project)} · ${h(r.stage)}</option>`).join('') : '<option value="">No reviews for this stage</option>';
+  sel.disabled = !vr.length;
+  $('#sel-dstage').value = U.dstage;
+  $('#btn-new-review').disabled = !S.db;
+  renderActing();
+  renderRail();
+  const main = $('#main');
+  if (S.noDb) { main.innerHTML = `<div class="sheet pad"><h1 class="h1">Shared review data is unavailable</h1><p class="muted">This dashboard keeps its checklists and registers in a shared store. Sign in to DesignTree with a DT Peer Review login, then open DT Peer Review → Peer Review dashboard.</p></div>`; return; }
+  if (S.loaded < 4) { main.innerHTML = '<div class="empty">Loading review data…</div>'; return; }
+  if (!U.rid) { main.innerHTML = emptyState(); return; }
+  main.innerHTML = (S.snapshot ? `<div class="note"><b>Read-only copy</b> of the DesignTree Structural Peer Review dashboard, saved ${h(fmtD(S.snapshot.at.slice(0, 10)))} at ${h(S.snapshot.at.slice(11, 16))} UTC${S.snapshot.by ? ' by ' + h(S.snapshot.by) : ''}. Changes can only be made in the <a href="${LIVE_URL}" target="_blank" rel="noopener">live dashboard</a>. Excel and PDF downloads work in this copy.</div>` : '')
+    + (U.view === 'mywork' ? renderMyWork() : U.view === 'portfolio' ? renderPortfolio() : renderVertical(U.view));
+  const sb = $('#btn-snap'); if (sb) sb.hidden = !!S.snapshot || !S.dl || S.loaded < 4;
+}
+function emptyState() {
+  const any = Object.keys(S.reviews).length;
+  return `<div class="sheet pad" style="max-width:640px"><h1 class="h1">${any ? 'No reviews at this deliverable stage' : 'No project reviews yet'}</h1>
+  <p class="muted">${any ? 'Choose another deliverable stage above, or start a review for this stage.' : 'Peer Review applies to Structural (STR) services only. A review loads the DesignTree Structural checklist, comment log and approval gate.'}</p>
+  <div class="row"><button class="btn pri" data-act="new-review" type="button"${S.db ? '' : ' disabled'}>Start a review</button></div></div>`;
+}
+function renderActing() {
+  const b = $('#me-btn');
+  const ini = U.acting ? U.acting.replace(/^(dr|mr|ms|er)\.?\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() : '?';
+  b.innerHTML = `<span class="av${U.acting ? '' : ' empty'}">${h(ini)}</span><span>${U.acting ? h(U.acting) : 'Choose your name'}</span><span class="chg">${U.acting ? (U.party === 'PC' ? 'Principal Consultant' : 'DesignTree') + ' · change' : ''}</span>`;
+  return;
+  const names = new Set();
+  Object.values(S.packages).forEach(p => p && VMAP[p.v] && p.team && Object.values(p.team).forEach(n => n && names.add(n)));
+  if (U.acting) names.add(U.acting);
+  const list = [...names].sort();
+  $('#sel-acting').innerHTML = `<option value="">Select your name…</option>` + list.map(n => `<option${n === U.acting ? ' selected' : ''}>${h(n)}</option>`).join('') + `<option value="__other">Someone else…</option>`;
+}
+function renderRail() {
+  const r = S.reviews[U.rid];
+  const W = collectWork(), wn = W.respond.length + W.verify.length + W.signoff.length + W.release.length;
+  let html = `<button class="rail-btn" type="button" data-act="view" data-v="mywork" aria-current="${U.view === 'mywork'}"><span class="rail-name">My work</span><span class="badge${wn ? '' : ' zero'}">${wn}</span><span class="rail-meta">${U.acting ? h(U.acting) : 'Choose your name to see your tasks'}</span></button>
+  <button class="rail-btn" type="button" data-act="view" data-v="portfolio" aria-current="${U.view === 'portfolio'}"><span class="rail-name">Portfolio Overview</span><span class="rail-code">STR</span><span class="rail-meta">All Structural reviews${U.dstage !== 'all' ? ' · ' + h(U.dstage) : ''}</span></button><div class="rail-sep"></div>`;
+  VERT.forEach(vt => {
+    const M = U.rid ? metrics(vt.key) : null;
+    const pill = M && M.exists ? `<span class="dot" style="background:${M.status.code === 'blocked' ? 'var(--red)' : M.status.code === 'released' ? 'var(--green)' : M.status.code === 'ready' ? 'var(--accent)' : 'var(--amber)'}"></span>${M.status.code === 'blocked' ? 'Blocked' : M.status.code === 'released' ? 'Released' : M.status.code === 'ready' ? 'Ready' : 'In progress'} · ${M.masterPct}%` : '—';
+    html += `<button class="rail-btn" type="button" data-act="view" data-v="${vt.key}" aria-current="${U.view === vt.key}"><span class="rail-name">${h(vt.name)}</span><span class="rail-code">${vt.code}</span><span class="rail-meta">${pill}</span></button>`;
+  });
+  $('#rail').innerHTML = html;
+}
+
+/* ---------- vertical view ---------- */
+function renderVertical(v) {
+  const vt = VMAP[v], M = metrics(v), R = S.reviews[U.rid];
+  if (!M.exists) return `<div class="sheet pad"><h1 class="h1">${h(vt.name)}</h1><p class="muted">This review has no ${h(vt.name)} checklist yet.</p><button class="btn pri" type="button" data-act="add-vertical" data-v="${v}">Load the ${h(vt.name)} checklist</button></div>`;
+  const exp = S.dl ? '' : ' disabled title="File downloads are not available in this view"';
+  const sub = U.sub;
+  return `
+  <section class="vhead">
+    <div style="min-width:0">
+      <div class="lbl">${h(R.project)} · ${h(R.stage)} · ${vt.code}</div>
+      <h1 class="h1">${h(vt.name)}</h1>
+    </div>
+    <span class="pill ${M.status.cls}" title="${h(M.reasons.join('; '))}">${h(M.status.label)}</span>
+    <span class="spacer"></span>
+    ${S.dl ? `<details class="dd"><summary class="btn">Download ▾</summary><div class="dd-m">
+      <button type="button" data-act="export" data-what="checklist" data-fmt="xlsx">Checklist – Excel<small>All items with status, stamps and notes</small></button>
+      <button type="button" data-act="export" data-what="checklist" data-fmt="pdf">Checklist – PDF<small>Printable A4 landscape</small></button>
+      <button type="button" data-act="export" data-what="register" data-fmt="xlsx">Comments log – Excel<small>Reference-log format with yellow cells for responses</small></button>
+      <button type="button" data-act="export" data-what="register" data-fmt="pdf">Comment register – PDF</button></div></details>` : ''}
+  </section>
+  ${M.dupRoles.length ? `<div class="flag"><b>Independence check</b><span>${h(M.team.designer)} is the Design Engineer and is also named as ${M.dupRoles.map(r => ROLES.find(x => x[0] === r)[1]).join(' and ')}. The verifier must be different from the original designer.</span></div>` : ''}
+  ${nextStepBanner(v, M)}
+  ${kpiStrip(M)}
+  <section class="sheet pad">
+    <div class="row" style="margin-bottom:10px"><h2 class="h2">Review stages</h2><span class="muted small">${M.signedCount} of 7 signed off · green = signed off, amber = in review, red dot = open critical comment</span></div>
+    ${stageTrack(M)}
+  </section>
+  <div class="tabs" role="tablist">
+    ${[['checklist', 'Checklist', M.m.length + M.p.length], ['register', 'Comments', M.open.length + ' open'], ['approval', 'Team & sign-off', ''], ['trends', 'Charts', '']].map(([k, l, c]) => `<button class="tab" role="tab" type="button" data-act="sub" data-sub="${k}" aria-selected="${sub === k}">${l}${c !== '' ? `<span class="cnt">${c}</span>` : ''}</button>`).join('')}
+  </div>
+  ${sub === 'checklist' ? checklistView(v, M) : sub === 'register' ? registerView(v, M) : sub === 'approval' ? approvalView(v, M) : trendsView(M.cs)}`;
+}
+function kpiStrip(M) {
+  const ap = M.status;
+  return `<section class="kpis">
+    <div class="kpi"><span class="lbl">Master checklist</span><span class="kpi-v">${M.masterPct}<small>%</small></span><div class="meter"><span style="width:${M.masterPct}%"></span></div><span class="kpi-s">${M.m.filter(x => isClosedSt(x.status)).length} of ${M.m.length} closed · review points ${M.pointsPct}%</span></div>
+    <div class="kpi"><span class="lbl">Stage progress</span><span class="kpi-v">${M.signedCount}<small> / 7</small></span><span class="kpi-s">${M.signedCount < 7 ? 'Current: Stage ' + (M.signedCount + 1) + ' – ' + h(STAGES[M.signedCount]) : 'All stages signed off'}</span></div>
+    <div class="kpi"><span class="lbl">Open comments</span><div class="sevchips">${SEV.map(s => `<span class="sevchip" style="color:${M.sevOpen[s] ? SEVCLR[s] : 'var(--ink-3)'}">${M.sevOpen[s]}<i>${s === 'Critical' ? 'Crit' : s === 'Major' ? 'Maj' : 'Min'}</i></span>`).join('')}</div><span class="kpi-s">${M.open.length} not closed of ${M.cs.length} raised</span></div>
+    <div class="kpi"><span class="lbl">Avg closure time</span><span class="kpi-v">${M.avgClose == null ? '–' : M.avgClose.toFixed(1)}<small> days</small></span><span class="kpi-s">Across ${M.cs.filter(c => c.status === 'Closed').length} closed comments</span></div>
+    <div class="kpi"><span class="lbl">Overdue</span><span class="kpi-v" style="color:${M.overdue ? 'var(--red)' : 'inherit'}">${M.overdue}</span><span class="kpi-s">SLA: Critical 3 d · Major 7 d · Minor 14 d</span></div>
+    <div class="kpi"><span class="lbl">Approval status</span><span class="kpi-v">${M.apprDone}<small> / ${APPROVALS.length}</small></span><span class="kpi-s"><span class="pill ${ap.cls}" style="margin-top:2px">${ap.code === 'blocked' ? 'Blocked' : ap.code === 'released' ? 'Released' : ap.code === 'ready' ? 'Ready' : 'In progress'}</span></span></div>
+  </section>`;
+}
+function stageTrack(M) {
+  return `<div class="track">${M.stages.map(st => {
+    const pct = st.total ? Math.round(100 * st.closed / st.total) : 0;
+    return `<button type="button" class="seg${st.signed ? ' signed' : ''}" data-act="goto-stage" data-s="${st.s}" title="Stage ${st.s}: ${h(STAGES[st.s - 1])} – ${st.closed}/${st.total} items closed, ${st.open} open comments${st.signed ? ', signed off' : ''}">
+      <span class="seg-bar"><span style="width:${st.signed ? 100 : pct}%"></span>${st.crit ? '<i class="crit"></i>' : ''}</span>
+      <span class="seg-l"><b>S${st.s}</b><span>${h(STAGES[st.s - 1])}</span></span></button>`;
+  }).join('')}</div>`;
+}
+
+const SBL = { 'Not Started': 'To do', 'In Progress': 'In progress', 'Verified': '✓ Verified', 'N.A.': 'N.A.' };
+const SBC = { 'Not Started': 'sb-ns', 'In Progress': 'sb-ip', 'Verified': 'sb-v', 'N.A.': 'sb-na' };
+const vis = x => !U.onlyOpen || !isClosedSt(x.status);
+function itemRow(x, team) {
+  const self = x.status === 'Verified' && x.by && team.designer && norm(x.by) === norm(team.designer);
+  const ro = S.canWrite ? '' : ' disabled';
+  return `<div class="item">
+    <div class="item-t"><div>${h(x.text)}</div>${x.by ? `<div class="item-stamp">${h(x.status)} · ${h(x.by)} · ${fmtD(x.at)}${self ? ' · <span class="warn">verified by designer</span>' : ''}</div>` : ''}</div>
+    <div class="stbtns" role="group" aria-label="Status of ${h(x.text)}">${STATUS.map(s => `<button type="button" class="sb ${SBC[s]}" aria-pressed="${s === x.status}" data-act="set-status" data-kind="${x.kind}" data-id="${x.id}" data-st="${s}"${ro}>${SBL[s]}</button>`).join('')}</div>
+    <input class="item-rm note-in" type="text" id="rm-${x.kind}-${x.id}" placeholder="+ Add a note" value="${h(x.remarks)}" aria-label="Remarks for ${h(x.text)}" data-chg="item-remark" data-kind="${x.kind}" data-id="${x.id}"${ro}>
+    <div class="item-acts"><button class="ico" type="button" title="Edit item" aria-label="Edit item" data-act="edit-item" data-kind="${x.kind}" data-id="${x.id}"${ro}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 2l3 3-8 8H3v-3z"/></svg></button></div>
+  </div>`;
+}
+function checklistView(v, M) {
+  const mode = U.clMode;
+  const toggle = `<div class="row" style="margin-bottom:12px"><div class="seg-toggle" role="group" aria-label="Checklist view"><button type="button" data-act="clmode" data-m="points" aria-pressed="${mode === 'points'}">Stage review points</button><button type="button" data-act="clmode" data-m="master" aria-pressed="${mode === 'master'}">Master checklist</button></div><label class="chk"><input type="checkbox" id="f-onlyopen"${U.onlyOpen ? ' checked' : ''}> Show only items still to check</label><span class="muted small">Tap a status to update it. Your name and today's date are added automatically.</span></div>`;
+  if (mode === 'master') {
+    const rows = M.m;
+    let html = toggle + '<div class="stage"><div class="stage-body" style="border-top:0">';
+    for (let s = 1; s <= 7; s++) {
+      const it = rows.filter(x => x.stage === s).filter(vis);
+      if (!it.length) continue;
+      html += `<div class="grp">Stage ${s} · ${h(STAGES[s - 1])}</div>` + it.map(x => itemRow(x, M.team)).join('');
+    }
+    html += `<div style="padding:10px 14px"><button class="btn sm" type="button" data-act="add-item" data-kind="master"${S.canWrite ? '' : ' disabled'}>Add checklist item</button></div></div></div>`;
+    return html;
+  }
+  let html = toggle;
+  M.stages.forEach(st => {
+    const it = M.p.filter(x => x.stage === st.s);
+    const mi = M.m.filter(x => x.stage === st.s);
+    const prevOk = st.s === 1 || M.stages[st.s - 2].signed;
+    const isLeadish = U.acting && (norm(U.acting) === norm(M.team.lead) || norm(U.acting) === norm(M.team.principal));
+    const open = U.open[v + st.s] ?? (!st.signed && st.started > 0 || (st.s === M.signedCount + 1));
+    let sign;
+    if (st.signed) sign = `<span class="pill c-green">Signed off</span><span class="muted">${h(st.so.by)} · ${fmtD(st.so.at)}</span><span class="spacer"></span><button class="btn sm" type="button" data-act="unsign" data-s="${st.s}"${isLeadish && S.canWrite ? '' : ' disabled'}>Withdraw sign-off</button>`;
+    else {
+      const why = !st.isClosed ? `${st.total - st.closed} item${st.total - st.closed === 1 ? '' : 's'} not closed${st.open ? `, ${st.open} open comment${st.open > 1 ? 's' : ''}` : ''}` : !prevOk ? 'Previous stage not signed off' : !isLeadish ? 'Only the Lead or Principal Engineer can sign off' : 'Ready for sign-off';
+      sign = `${st.voided ? '<span class="pill c-red">Sign-off void – items reopened</span>' : `<span class="pill ${st.isClosed ? 'c-blue' : st.started ? 'c-amber' : 'c-grey'}">${st.isClosed ? 'All items closed' : st.started ? 'In review' : 'Not started'}</span>`}<span class="muted">${why}</span><span class="spacer"></span><button class="btn sm pri" type="button" data-act="sign" data-s="${st.s}"${st.isClosed && prevOk && isLeadish && S.canWrite ? '' : ' disabled'}>Mark stage complete</button>`;
+    }
+    let groups = '', last = null;
+    it.filter(vis).forEach(x => { if (x.group !== last) { groups += `<div class="grp">${h(x.group || 'Review points')}</div>`; last = x.group; } groups += itemRow(x, M.team); });
+    if (mi.filter(vis).length) groups += `<div class="grp">Master checklist items at this stage</div>` + mi.filter(vis).map(x => itemRow(x, M.team)).join('');
+    html += `<details class="stage" id="stage-${st.s}" data-tog="${v + st.s}"${open ? ' open' : ''}>
+      <summary><span class="stage-no">S${st.s}</span><span class="stage-t">${h(STAGES[st.s - 1])}<span class="muted num">${st.closed}/${st.total} closed${st.open ? ` · ${st.open} open comment${st.open > 1 ? 's' : ''}` : ''}</span></span>
+      <span class="pill ${st.signed ? 'c-green' : st.crit ? 'c-red' : st.started ? 'c-amber' : 'c-grey'}">${st.signed ? 'Complete' : st.crit ? 'Critical open' : st.started ? 'In review' : 'Not started'}</span></summary>
+      <div class="stage-body" style="padding-top:0"><div class="signbar">${sign}</div>${groups}
+      <div style="padding:10px 14px"><button class="btn sm" type="button" data-act="add-item" data-kind="points" data-s="${st.s}"${S.canWrite ? '' : ' disabled'}>Add review point</button></div></div></details>`;
+  });
+  return html;
+}
+
+function registerView(v, M) {
+  const vt = VMAP[v], f = U.f, q = norm(f.q), t = dn(todayStr()), pc = pcName(U.rid), ro = !S.canWrite;
+  const rows = M.cs.filter(c => (!f.stage || c.stage === +f.stage) && (!f.status || c.status === f.status) && (!f.overdue || isOverdue(c, t))
+    && (!q || [c.doc, c.desc, c.topic, c.page, latestResp(c)].some(x => norm(x).includes(q))))
+    .sort((a, b) => (a.no - b.no) * (U.sort.k === 'no' ? U.sort.dir : 1));
+  const RS = Object.fromEntries(rows.map(c => [c.id, roundsOf(c)]));
+  const nR = Math.max(1, ...rows.map(c => RS[c.id].length + (c.status === 'Responded' ? 1 : 0)));
+  const team = M.team || {};
+  const verdict = x => x.verdict ? `<b class="${x.verdict === 'closed' ? 'v-closed' : 'v-open'}">${x.verdict === 'closed' ? 'COMMENT IS CLOSED' : 'COMMENT IS OPEN'}</b>${x.dText.indexOf('\n') > 0 ? '<br>' + h(x.dText.slice(x.dText.indexOf('\n') + 1)) : ''}` : h(x.dText);
+  const sc = st => st === 'Closed' ? 'c-green' : st === 'Responded' ? 'c-amber' : 'c-red';
+  let head1 = `<th rowspan="2" scope="col"><button type="button" data-act="sort" data-k="no">#${U.sort.k === 'no' && U.sort.dir < 0 ? ' ▼' : ' ▲'}</button></th><th rowspan="2" scope="col">Document</th><th rowspan="2" scope="col">Topic</th><th rowspan="2" scope="col">Page/<br>Detail</th>`, head2 = '';
+  for (let r = 0; r < nR; r++) { head1 += `<th colspan="4" class="rnd-h" scope="colgroup">Round ${r + 1}</th>`; head2 += `<th class="dtc-h">Comment<br>Date</th><th class="dtc-h">DT Comment/Question</th><th class="rsc-h">Response<br>Date</th><th class="rsc-h">Response to Comment/Question</th>`; }
+  const body = rows.map(c => {
+    const rs = RS[c.id], od = isOverdue(c, t);
+    const selfClose = U.acting && (norm(U.acting) === norm(c.resp) || (team.designer && norm(U.acting) === norm(team.designer)));
+    let cells = '';
+    for (let r = 0; r < nR; r++) {
+      const x = rs[r];
+      if (x) {
+        cells += `<td class="dtc dte">${dmy(x.dDate)}</td><td class="dtc txt">${verdict(x)}</td>`;
+        if (x.rText) cells += `<td class="rsc dte">${dmy(x.rDate)}</td><td class="rsc txt">${h(x.rText)}</td>`;
+        else if (c.status === 'Open' && r === rs.length - 1) cells += ro ? `<td class="rsc addr dte"></td><td class="rsc addr txt"><span class="muted small">Awaiting response from ${h(pc)}</span></td>`
+          : `<td class="rsc addr dte"><span class="small muted">${dmy(todayStr())}</span></td><td class="rsc addr txt"><label class="lbl" for="ir-${c.id}">Address this comment</label><textarea id="ir-${c.id}" rows="3" placeholder="Response to comment / question"></textarea><button class="btn sm pri" type="button" data-act="inline-respond" data-id="${c.id}">Submit response</button></td>`;
+        else cells += `<td class="rsc"></td><td class="rsc"></td>`;
+      } else if (c.status === 'Responded' && r === rs.length) {
+        cells += U.party === 'DT' && !ro
+          ? `<td class="dtc addr-dt dte"><span class="small muted">${dmy(todayStr())}</span></td><td class="dtc addr-dt txt"><label class="lbl" for="id-${c.id}">DesignTree review</label><textarea id="id-${c.id}" rows="2" placeholder="Remark (needed to keep open)"></textarea><div class="row" style="gap:6px"><button class="btn sm" type="button" data-act="inline-keep" data-id="${c.id}">Keep open</button><button class="btn sm pri" type="button" data-act="inline-close" data-id="${c.id}"${selfClose ? ' disabled title="You prepared this design or response; someone else must close it"' : ''}>Close</button></div></td><td class="rsc"></td><td class="rsc"></td>`
+          : `<td class="dtc"></td><td class="dtc txt"><span class="muted small">Awaiting DesignTree review</span></td><td class="rsc"></td><td class="rsc"></td>`;
+      } else cells += `<td class="dtc"></td><td class="dtc"></td><td class="rsc"></td><td class="rsc"></td>`;
+    }
+    return `<tr><td class="numc"><div class="mono">${c.no}</div><span class="pill ${sc(c.status)}" style="margin-top:6px">${c.status === 'Open' ? 'Open' : c.status === 'Responded' ? 'Responded' : 'Closed'}</span>${od ? '<div class="small" style="color:var(--red);font-weight:600;margin-top:4px">Overdue</div>' : ''}<button class="btn sm ghost" type="button" data-act="thread" data-id="${c.id}" style="margin-top:4px;padding-left:0">View log</button></td>
+      <td class="mono" style="min-width:120px">${h(c.doc)}</td><td style="min-width:120px">${h(c.topic || STAGES[c.stage - 1])}</td><td class="small" style="min-width:110px">${h(c.page)}</td>${cells}</tr>`;
+  }).join('');
+  const dl = S.dl ? '' : ' disabled title="Downloads are not available in this view"';
+  return `<div class="filters">
+    <input type="text" id="f-q" placeholder="Search document, topic, comment or response…" value="${h(f.q)}" data-chg="f" data-f="q" aria-label="Search comments">
+    <select id="f-stage" data-chg="f" data-f="stage" aria-label="Filter by stage"><option value="">All stages</option>${STAGES.map((st, i) => `<option value="${i + 1}"${+f.stage === i + 1 ? ' selected' : ''}>S${i + 1} ${h(st)}</option>`).join('')}</select>
+    <select id="f-status" data-chg="f" data-f="status" aria-label="Filter by status"><option value="">All statuses</option>${CST.map(st => `<option${f.status === st ? ' selected' : ''}>${st}</option>`).join('')}</select>
+    <label class="row small" style="gap:6px"><input type="checkbox" id="f-overdue" data-chg="f" data-f="overdue"${f.overdue ? ' checked' : ''}> Overdue only</label>
+    <span class="spacer"></span>
+    <button class="btn pri" type="button" data-act="new-comment">+ Add comment</button>
+  </div>
+  <section class="xl-bar">
+    <div style="flex:1 1 320px;min-width:0"><b>Address comments in Excel</b><div class="small muted">1. Download the comments log and send it to ${h(pc)}. 2. They type their responses in the yellow cells. 3. Upload the returned file here to add their responses to this log.</div></div>
+    <button class="btn" type="button" data-act="export" data-what="register" data-fmt="xlsx"${dl}>Download comments log (Excel)</button>
+    <button class="btn" type="button" data-act="upload-log"${ro ? ' disabled' : ''}>Upload addressed log</button>
+    <input type="file" id="up-file" accept=".xlsx" hidden>
+  </section>
+  <div class="tw cl" style="margin-top:10px"><table>
+    <thead><tr>${head1}</tr><tr>${head2}</tr></thead>
+    <tbody>${rows.length ? body : `<tr><td colspan="${4 + nR * 4}" class="empty">${M.cs.length ? 'No comments match these filters.' : 'No comments raised yet. Use Add comment to log the first observation.'}</td></tr>`}</tbody>
+  </table></div>
+  <p class="muted small">${rows.length} of ${M.cs.length} comments shown. Yellow cells are waiting for the consultant's response; blue cells are waiting for DesignTree's review.</p>`;
+}
+function approvalView(v, M) {
+  const pkg = bundle(v).pkg || {}, team = pkg.team || {};
+  const isPrincipal = U.acting && team.principal && norm(U.acting) === norm(team.principal);
+  const ro = S.canWrite ? '' : ' disabled';
+  const canRelease = isPrincipal && M.status.code === 'ready' && S.canWrite;
+  let relNote = !team.principal ? 'Name a Principal Engineer to enable release.' : !isPrincipal ? `Only ${h(team.principal)} (Principal Engineer) can release this package.` : M.status.code === 'blocked' ? 'Close every review comment first.' : M.status.code === 'released' ? `Released by ${h(pkg.released.by)} on ${fmtD(pkg.released.at)}.` : M.reasons.length ? 'Clear the items listed above first.' : 'All conditions met.';
+  return `
+  <section class="banner ${M.status.cls}">
+    <div style="flex:1 1 300px;min-width:0"><div class="h2">${h(M.status.label)}</div>${M.status.note ? `<div class="small" style="font-weight:600">${h(M.status.note)}</div>` : ''}${M.reasons.length && M.status.code !== 'released' ? `<ul>${M.reasons.map(r => `<li>${h(r)}</li>`).join('')}</ul>` : ''}</div>
+    <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:340px">
+      ${M.status.code === 'released' && isPrincipal ? `<button class="btn" type="button" data-act="unrelease"${ro}>Withdraw release</button>` : `<button class="btn pri" type="button" data-act="release"${canRelease ? '' : ' disabled'}>Mark Released for Issue</button>`}
+      <span class="small" style="color:var(--ink-2)">${relNote}</span>
+    </div>
+  </section>
+  <section>
+    <div class="row" style="margin-bottom:8px"><h2 class="h2">Review hierarchy</h2><span class="muted small">Names here drive sign-off and release rights.</span></div>
+    <div class="chain">${ROLES.map(([k, l, d]) => `<div class="role${M.dupRoles.includes(k) || (k === 'designer' && M.dupRoles.length) ? ' dup' : ''}"><span class="lbl">${l}</span><input type="text" id="team-${k}" value="${h(team[k])}" placeholder="Name" data-chg="team" data-role="${k}" aria-label="${l}" list="dl-names"${ro}><span class="small muted">${d}</span></div>`).join('')}</div>
+    ${M.dupRoles.length ? `<div class="flag" style="margin-top:10px"><b>Same name in two roles</b><span>${h(team.designer)} cannot verify their own design. Assign a different ${M.dupRoles.map(r => ROLES.find(x => x[0] === r)[1]).join(' / ')}.</span></div>` : ''}
+    ${M.selfVer.length || M.selfItems.length ? `<div class="flag" style="margin-top:10px"><b>Self-verification</b><span>${M.selfVer.length ? `${M.selfVer.length} comment${M.selfVer.length > 1 ? 's' : ''} verified by the responsible engineer (${M.selfVer.map(c => VMAP[v].code + '-' + pad(c.no)).join(', ')}). ` : ''}${M.selfItems.length ? `${M.selfItems.length} checklist item${M.selfItems.length > 1 ? 's' : ''} verified by the Design Engineer.` : ''}</span></div>` : ''}
+  </section>
+  <section>
+    <div class="row" style="margin-bottom:8px"><h2 class="h2">Approval gate</h2><span class="muted small">${M.apprDone} of ${APPROVALS.length} approved</span></div>
+    <div class="sheet">${APPROVALS.map(([k, l]) => { const a = (pkg.approvals || {})[k] || { status: 'Pending' };
+      const cls = a.status === 'Approved' ? 'st-Verified' : a.status === 'Submitted' ? 'st-In-Progress' : a.status === 'N.A.' ? 'st-NA' : 'st-Not-Started';
+      return `<div class="gate"><div>${l}</div><select class="stsel ${cls}" id="appr-${k}" data-chg="appr" data-k="${k}" aria-label="${l} approval"${ro}>${APST.map(s => `<option${s === a.status ? ' selected' : ''}>${s}</option>`).join('')}</select><div class="small muted">${a.by ? `${h(a.status)} · ${h(a.by)} · ${fmtD(a.at)}` : 'Not yet submitted'}</div></div>`; }).join('')}</div>
+  </section>`;
+}
+
+/* ---------- charts ---------- */
+function niceMax(n) { if (n <= 5) return 5; const p = Math.pow(10, Math.floor(Math.log10(n))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= n) return m * p; return 10 * p; }
+function raisedClosedChart(cs) {
+  const ds = cs.map(c => c.raised).filter(Boolean).sort();
+  if (!ds.length) return '<div class="empty">No comments yet.</div>';
+  const t = dn(todayStr()); let start = dn(ds[0]); const wd = (new Date(start * 864e5).getUTCDay() + 6) % 7; start -= wd;
+  const weeks = []; for (let d = start; d <= t + 6; d += 7) weeks.push(Math.min(d + 6, t));
+  const R = weeks.map(e => cs.filter(c => c.raised && dn(c.raised) <= e).length);
+  const C = weeks.map(e => cs.filter(c => c.status === 'Closed' && c.closed && dn(c.closed) <= e).length);
+  const W = 640, H = 230, L = 34, Rr = 70, Tp = 14, B = 26, iw = W - L - Rr, ih = H - Tp - B, ym = niceMax(Math.max(...R));
+  const x = i => L + (weeks.length === 1 ? iw / 2 : iw * i / (weeks.length - 1)), y = n => Tp + ih - ih * n / ym;
+  const line = a => a.map((n, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(n).toFixed(1)}`).join('');
+  const area = line(R) + C.map((n, i) => `L${x(C.length - 1 - i).toFixed(1)},${y(C[C.length - 1 - i]).toFixed(1)}`).join('') + 'Z';
+  let ticks = ''; for (let k = 0; k <= 4; k++) { const v = ym * k / 4; ticks += `<line class="grid" x1="${L}" x2="${L + iw}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${v % 1 ? v.toFixed(1) : v}</text>`; }
+  let xt = '', lastM = -1; weeks.forEach((e, i) => { const m = new Date(e * 864e5).getUTCMonth(); if (m !== lastM) { xt += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${MON[m]}</text>`; lastM = m; } });
+  const li = weeks.length - 1;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Cumulative comments raised and closed by week">${ticks}<line class="ax" x1="${L}" x2="${L + iw}" y1="${Tp + ih}" y2="${Tp + ih}"/>${xt}
+    <path d="${area}" fill="var(--red)" fill-opacity=".09"/>
+    <path d="${line(R)}" fill="none" stroke="var(--red)" stroke-width="2"/><path d="${line(C)}" fill="none" stroke="var(--green)" stroke-width="2"/>
+    <circle cx="${x(li)}" cy="${y(R[li])}" r="3.5" fill="var(--red)"/><circle cx="${x(li)}" cy="${y(C[li])}" r="3.5" fill="var(--green)"/>
+    <text x="${x(li) + 8}" y="${y(R[li]) + (R[li] - C[li] < ym * .08 ? -4 : 4)}" style="fill:var(--red)">Raised ${R[li]}</text>
+    <text x="${x(li) + 8}" y="${y(C[li]) + (R[li] - C[li] < ym * .08 ? 12 : 4)}" style="fill:var(--green)">Closed ${C[li]}</text></svg>
+    <div class="legend"><span><i class="sw" style="background:var(--red)"></i>Raised (cumulative)</span><span><i class="sw" style="background:var(--green)"></i>Closed (cumulative)</span><span><i class="sw" style="background:color-mix(in srgb,var(--red) 12%,var(--sheet))"></i>Gap = open backlog</span></div>`;
+}
+function severityBars(cs) {
+  if (!cs.length) return '<div class="empty">No comments yet.</div>';
+  const max = Math.max(...SEV.map(s => cs.filter(c => c.sev === s).length), 1);
+  return SEV.map(s => { const a = cs.filter(c => c.sev === s), o = a.filter(c => c.status === 'Open').length, r = a.filter(c => c.status === 'Responded').length, cl = a.filter(c => c.status === 'Closed').length;
+    return `<div class="hbar"><span class="hbar-l"><span class="sevbar" style="background:${SEVCLR[s]}"></span>${s}</span><span class="hbar-t" style="width:${100 * a.length / max}%" title="${o} open, ${r} responded, ${cl} closed"><span style="width:${a.length ? 100 * o / a.length : 0}%;background:var(--red)"></span><span style="width:${a.length ? 100 * r / a.length : 0}%;background:var(--amber)"></span><span style="width:${a.length ? 100 * cl / a.length : 0}%;background:var(--green)"></span></span><span class="hbar-n">${a.length}</span></div>`; }).join('') +
+    `<div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--red)"></i>Open</span><span><i class="sw" style="background:var(--amber)"></i>Responded</span><span><i class="sw" style="background:var(--green)"></i>Closed</span></div>`;
+}
+function trendsView(cs) {
+  return `<div class="grid2"><section class="sheet pad"><h2 class="h2" style="margin-bottom:10px">Comments raised vs closed</h2>${raisedClosedChart(cs)}</section><section class="sheet pad"><h2 class="h2" style="margin-bottom:10px">Severity breakdown</h2>${severityBars(cs)}</section></div>`;
+}
+
+/* ---------- portfolio ---------- */
+function renderPortfolio() {
+  const R = S.reviews[U.rid], vt0 = VMAP[SCOPE];
+  const all = visibleReviews().map(r => ({ r, vt: vt0, M: metrics(SCOPE, r.id) })).filter(x => x.M.exists);
+  const cs = all.flatMap(x => x.M.cs.map(c => ({ ...c, v: SCOPE, rid: x.r.id })));
+  const open = cs.filter(c => c.status !== 'Closed');
+  const blockedHere = all.filter(x => x.M.status.code === 'blocked').length;
+  const closedC = cs.filter(c => c.status === 'Closed' && c.closed && c.raised);
+  const avg = closedC.length ? closedC.reduce((a, c) => a + dn(c.closed) - dn(c.raised), 0) / closedC.length : null;
+  const masterAll = all.flatMap(x => x.M.m);
+  const pct = masterAll.length ? Math.round(100 * masterAll.filter(x => isClosedSt(x.status)).length / masterAll.length) : 0;
+  const lab = r => `${r.project} · ${r.stage}`;
+  const heat = `<table class="heat"><thead><tr><th></th>${STAGES.map((s, i) => `<th title="${h(s)}">S${i + 1}<br><span style="font-weight:500;letter-spacing:0;text-transform:none;font-family:var(--f-body);font-size:10px;color:var(--ink-3)">${h(s.split(' ')[0])}</span></th>`).join('')}</tr></thead><tbody>${all.map(({ r, M }) => `<tr><th class="rowh" scope="row" title="${h(lab(r))}">${h(lab(r))}</th>${M.stages.map(st => {
+    const p = st.total ? st.closed / st.total : 0;
+    const bg = st.signed ? 'color-mix(in srgb,var(--green) 55%,var(--sheet))' : st.started ? `color-mix(in srgb,var(--amber) ${Math.round(15 + 55 * p)}%,var(--sheet))` : 'var(--sheet-2)';
+    return `<td><button type="button" class="hc" data-act="heat" data-rid="${h(r.id)}" data-v="${SCOPE}" data-s="${st.s}" style="background:${bg}" title="${h(lab(r))} · Stage ${st.s}: ${st.closed}/${st.total} closed, ${st.open} open comments${st.signed ? ', signed off' : ''}">${st.signed ? '✓' : Math.round(100 * p) + '%'}<small>${st.closed}/${st.total}</small>${st.crit ? '<i class="crit"></i>' : ''}</button></td>`;
+  }).join('')}</tr>`).join('')}</tbody></table>
+  <div class="legend"><span><i class="sw" style="background:color-mix(in srgb,var(--green) 55%,var(--sheet))"></i>Signed off</span><span><i class="sw" style="background:color-mix(in srgb,var(--amber) 45%,var(--sheet))"></i>In review (darker = more closed)</span><span><i class="sw" style="background:var(--sheet-2)"></i>Not started</span><span><i class="dot" style="background:var(--red)"></i>Open critical comment</span></div>`;
+  const maxV = Math.max(1, ...all.map(x => x.M.open.length));
+  const byV = all.map(({ r, M }) => `<div class="hbar"><span class="hbar-l" title="${h(lab(r))}">${h(lab(r))}</span><span class="hbar-t" style="width:${100 * M.open.length / maxV}%">${SEV.map(s => `<span style="width:${M.open.length ? 100 * M.sevOpen[s] / M.open.length : 0}%;background:${SEVCLR[s]}" title="${M.sevOpen[s]} ${s}"></span>`).join('')}</span><span class="hbar-n">${M.open.length}</span></div>`).join('') + `<div class="legend" style="margin-top:8px">${SEV.map(s => `<span><i class="sw" style="background:${SEVCLR[s]}"></i>${s}</span>`).join('')}</div>`;
+  // workload
+  const wl = {};
+  const add = (n, k) => { if (!n) return; wl[n] = wl[n] || { respond: 0, verify: 0, items: 0 }; wl[n][k]++; };
+  open.forEach(c => { if (c.status === 'Open') add(c.resp, 'respond'); else add(c.reviewer, 'verify'); });
+  all.forEach(({ M }) => M.m.concat(M.p).filter(x => x.status === 'In Progress').forEach(x => add(x.by, 'items')));
+  const people = Object.entries(wl).map(([n, w]) => ({ n, ...w, t: w.respond + w.verify + w.items })).sort((a, b) => b.t - a.t).slice(0, 8);
+  const maxW = Math.max(1, ...people.map(p => p.t));
+  const work = people.length ? people.map(p => `<div class="hbar"><span class="hbar-l" title="${h(p.n)}">${h(p.n)}</span><span class="hbar-t" style="width:${100 * p.t / maxW}%"><span style="width:${100 * p.respond / p.t}%;background:var(--red)" title="${p.respond} comments to respond"></span><span style="width:${100 * p.verify / p.t}%;background:var(--amber)" title="${p.verify} responses to verify"></span><span style="width:${100 * p.items / p.t}%;background:var(--accent)" title="${p.items} checklist items in progress"></span></span><span class="hbar-n">${p.t}</span></div>`).join('') + `<div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--red)"></i>Comments to respond</span><span><i class="sw" style="background:var(--amber)"></i>Responses to verify</span><span><i class="sw" style="background:var(--accent)"></i>Items in progress</span></div>` : '<div class="empty">No open work assigned.</div>';
+  // blocked packages across reviews in filter
+  const blocked = [];
+  all.forEach(x => { if (x.M.status.code === 'blocked') blocked.push(x); });
+  const bl = blocked.length ? blocked.map(({ r, vt, M }) => `<div class="blk" role="button" tabindex="0" data-act="goto" data-rid="${h(r.id)}" data-v="${vt.key}"><div style="min-width:0"><b>${h(vt.name)}</b> <span class="muted small">${h(r.project)} · ${h(r.stage)}</span><div class="small muted">${M.open.length} open (${M.sevOpen.Critical} critical) · ${M.signedCount}/7 stages · ${M.apprDone}/7 approvals</div></div><span class="pill c-red">Blocked</span></div>`).join('') : '<div class="empty">No packages are blocked.</div>';
+  return `
+  <section class="vhead"><div style="min-width:0"><div class="lbl">Structural (STR) · ${U.dstage === 'all' ? 'all deliverable stages' : h(U.dstage)}</div><h1 class="h1">Portfolio Overview</h1><div class="codes">${all.length} Structural review${all.length === 1 ? '' : 's'} · Peer Review applies to Structural services only</div></div></section>
+  <section class="kpis">
+    <div class="kpi"><span class="lbl">Master checklists</span><span class="kpi-v">${pct}<small>%</small></span><div class="meter"><span style="width:${pct}%"></span></div><span class="kpi-s">All Structural reviews</span></div>
+    <div class="kpi"><span class="lbl">Stages signed off</span><span class="kpi-v">${all.reduce((a, x) => a + x.M.signedCount, 0)}<small> / ${all.length * 7}</small></span><span class="kpi-s">7 stages × ${all.length} review${all.length === 1 ? '' : 's'}</span></div>
+    <div class="kpi"><span class="lbl">Open comments</span><div class="sevchips">${SEV.map(s => { const n = open.filter(c => c.sev === s).length; return `<span class="sevchip" style="color:${n ? SEVCLR[s] : 'var(--ink-3)'}">${n}<i>${s === 'Critical' ? 'Crit' : s === 'Major' ? 'Maj' : 'Min'}</i></span>`; }).join('')}</div><span class="kpi-s">${open.length} of ${cs.length} raised</span></div>
+    <div class="kpi"><span class="lbl">Avg closure time</span><span class="kpi-v">${avg == null ? '–' : avg.toFixed(1)}<small> days</small></span><span class="kpi-s">${closedC.length} closed comments</span></div>
+    <div class="kpi"><span class="lbl">Overdue</span><span class="kpi-v" style="color:${cs.filter(c => isOverdue(c)).length ? 'var(--red)' : 'inherit'}">${cs.filter(c => isOverdue(c)).length}</span><span class="kpi-s">Past severity SLA</span></div>
+    <div class="kpi"><span class="lbl">Packages blocked</span><span class="kpi-v" style="color:${blockedHere ? 'var(--red)' : 'inherit'}">${blockedHere}<small> / ${all.length}</small></span><span class="kpi-s">${all.filter(x => x.M.status.code === 'released').length} released for issue</span></div>
+  </section>
+  <section class="sheet pad"><div class="row" style="margin-bottom:6px"><h2 class="h2">Review progress by project and stage</h2><span class="muted small">Select a cell to open that stage</span></div><div style="overflow-x:auto">${heat}</div></section>
+  <div class="grid2">
+    <section class="sheet pad"><h2 class="h2" style="margin-bottom:10px">Open comments by project</h2>${byV}</section>
+    <section class="sheet pad"><h2 class="h2" style="margin-bottom:10px">Top reviewers' workload</h2>${work}</section>
+    <section class="sheet pad"><h2 class="h2" style="margin-bottom:10px">Comments raised vs closed</h2>${raisedClosedChart(cs)}</section>
+    <section class="sheet pad"><h2 class="h2" style="margin-bottom:10px">Severity breakdown</h2>${severityBars(cs)}</section>
+  </div>
+  <section class="sheet pad"><div class="row" style="margin-bottom:4px"><h2 class="h2">Packages blocked from issue</h2><span class="muted small">${U.dstage === 'all' ? 'All reviews' : U.dstage + ' reviews'}</span></div><div class="bl">${bl}</div></section>`;
+}
+
+/* ---------- my work ---------- */
+const ROLESHORT = { designer: 'Designer', checker: 'Checker', lead: 'Lead', principal: 'Principal' };
+function collectWork() {
+  const me = norm(U.acting), W = { respond: [], verify: [], items: [], signoff: [], release: [] };
+  if (!me) return W;
+  if (U.party === 'PC') {
+    visibleReviews().forEach(r => VERT.forEach(vt => { const M = metrics(vt.key, r.id); if (M.exists) M.cs.filter(c => c.status === 'Open').forEach(c => W.respond.push({ r, vt, M, c })); }));
+    W.respond.sort((a, b) => SEV.indexOf(a.c.sev) - SEV.indexOf(b.c.sev) || String(a.c.raised).localeCompare(String(b.c.raised)));
+    return W;
+  }
+  visibleReviews().forEach(r => VERT.forEach(vt => {
+    const M = metrics(vt.key, r.id); if (!M.exists) return;
+    const ctx = { r, vt, M };
+    M.cs.forEach(c => {
+      if (c.status === 'Open' && norm(c.resp) === me) W.respond.push({ ...ctx, c });
+      else if (c.status === 'Responded' && norm(c.reviewer) === me) W.verify.push({ ...ctx, c });
+    });
+    M.m.concat(M.p).forEach(x => { if (x.status === 'In Progress' && norm(x.by) === me) W.items.push({ ...ctx, x }); });
+    if ([M.team.lead, M.team.principal].some(n => n && norm(n) === me)) {
+      const st = M.stages.find(z => !z.signed);
+      if (st && st.isClosed && (st.s === 1 || M.stages[st.s - 2].signed)) W.signoff.push({ ...ctx, st });
+    }
+    if (M.team.principal && norm(M.team.principal) === me && M.status.code === 'ready') W.release.push(ctx);
+  }));
+  const ord = (a, b) => SEV.indexOf(a.c.sev) - SEV.indexOf(b.c.sev) || String(a.c.raised).localeCompare(String(b.c.raised));
+  W.respond.sort(ord); W.verify.sort(ord);
+  return W;
+}
+function ago(d) { const n = dn(todayStr()) - dn(d); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; }
+function wkComment({ r, vt, c }, kind) {
+  const od = isOverdue(c);
+  const multi = visibleReviews().length > 1;
+  return `<div class="wk"><span class="wk-bar" style="background:${SEVCLR[c.sev]}"></span>
+    <div style="min-width:0"><div class="wk-meta">${vt.code}-${pad(c.no)} · ${h(vt.name)} · Stage ${c.stage}${multi ? ' · ' + h(r.project) + ' ' + h(r.stage) : ''}</div>
+      <div class="wk-desc">${h(c.desc)}</div>
+      <div class="small muted">${h(c.sev)} · ${kind === 'respond' ? 'raised by ' + h(c.reviewer) : 'response from ' + h(c.resp)} · ${ago(c.raised)}${od ? ' · <b style="color:var(--red)">Overdue</b>' : ''}</div></div>
+    <div class="wk-acts">${kind === 'respond'
+      ? `<button class="btn pri" type="button" data-act="thread" data-rid="${h(r.id)}" data-v="${vt.key}" data-id="${c.id}">Respond</button>`
+      : `<button class="btn pri" type="button" data-act="thread" data-rid="${h(r.id)}" data-v="${vt.key}" data-id="${c.id}">Review response</button>`}</div></div>`;
+}
+function renderMyWork() {
+  const R0 = S.reviews[U.rid];
+  if (!U.acting) {
+    const rm = roleMap(), names = Object.keys(rm).sort();
+    return `<section class="sheet pad"><div class="lbl">Welcome</div><h1 class="h1">Who's reviewing today?</h1>
+      <p class="muted" style="max-width:60ch">Pick your name. The dashboard then lists the comments you need to answer or check, and stamps your name on every update you make.</p>
+      <div class="names" style="margin-top:12px">${names.map(n => `<button type="button" class="name-b" data-act="pick-name" data-n="${h(n)}"><span class="av">${h(n.replace(/^(dr|mr|ms|er)\.?\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span><b>${h(n)}</b><small>${h(rm[n].slice(0, 2).join(', '))}${rm[n].length > 2 ? ' +' + (rm[n].length - 2) : ''}</small></span></button>`).join('')}
+      <button type="button" class="name-b" data-act="pick-me"><span class="av empty">+</span><span><b>Someone else</b><small>Type your name</small></span></button></div></section>${howItWorks()}`;
+  }
+  const W = collectWork(), rm = U.party === 'PC' ? ['Principal Consultant'] : (roleMap()[U.acting] || []);
+  const first = U.acting.replace(/^(dr|mr|ms|er)\.?\s+/i, '').split(/\s+/)[0];
+  const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  const total = W.respond.length + W.verify.length + W.signoff.length + W.release.length;
+  const tile = (id, n, l, col) => `<button type="button" class="tile" data-act="jump" data-to="${id}"><b style="color:${n ? col : 'var(--ink-3)'}">${n}</b><span>${l}</span></button>`;
+  const sec = (id, title, sub, body) => `<section class="sheet wk-sec" id="${id}"><div class="sec-h"><h2 class="h2">${title}</h2><span class="muted small">${sub}</span></div>${body}</section>`;
+  let html = `<section class="vhead"><div style="min-width:0"><div class="lbl">My work · ${U.dstage === 'all' ? 'all reviews' : U.dstage + ' reviews'}</div><h1 class="h1">${greet}, ${h(first)}</h1>
+    <div class="codes">${rm.length ? 'On ' + h(R0 ? R0.project : 'this review') + ' you are ' + h(rm.join(', ')) : 'You are not named on this review\'s team. Ask your Lead Engineer to add you under Team & sign-off.'}</div></div></section>
+  <div class="tiles">${tile('wk-respond', W.respond.length, 'Comments for you to answer', 'var(--red)')}${tile('wk-verify', W.verify.length, 'Responses for you to check', 'var(--amber)')}${tile('wk-items', W.items.length, 'Checklist items you started', 'var(--accent)')}${tile('wk-sign', W.signoff.length + W.release.length, 'Stages / packages to sign off', 'var(--green)')}</div>`;
+  if (!total && !W.items.length) html += `<section class="sheet pad"><h2 class="h2">You're all caught up</h2><p class="muted" style="margin:6px 0 10px">Nothing is waiting on you right now. Open a vertical to continue checking, or see how the project stands overall.</p><div class="row"><button class="btn pri" type="button" data-act="view" data-v="portfolio">Open Portfolio Overview</button></div></section>`;
+  if (W.respond.length) html += sec('wk-respond', 'Comments for you to answer', 'Most severe first. Explain what you changed and send it back for checking.', W.respond.map(x => wkComment(x, 'respond')).join(''));
+  if (W.verify.length) html += sec('wk-verify', 'Responses for you to check', 'Confirm the fix and close the comment, or send it back.', W.verify.map(x => wkComment(x, 'verify')).join(''));
+  if (W.signoff.length || W.release.length) html += sec('wk-sign', 'Ready for your sign-off', 'Everything in these stages is checked and every comment closed.',
+    W.signoff.map(({ r, vt, st }) => `<div class="wk"><span class="wk-bar" style="background:var(--green)"></span><div style="min-width:0"><div class="wk-meta">${h(vt.name)} · ${h(r.project)} ${h(r.stage)}</div><div><b>Stage ${st.s}: ${h(STAGES[st.s - 1])}</b></div><div class="small muted">${st.total} items checked · no open comments</div></div><div class="wk-acts"><button class="btn" type="button" data-act="wk-open" data-rid="${h(r.id)}" data-v="${vt.key}" data-s="${st.s}">Review</button><button class="btn pri" type="button" data-act="wk-sign" data-rid="${h(r.id)}" data-v="${vt.key}" data-s="${st.s}">Mark stage complete</button></div></div>`).join('') +
+    W.release.map(({ r, vt }) => `<div class="wk"><span class="wk-bar" style="background:var(--accent)"></span><div style="min-width:0"><div class="wk-meta">${h(vt.name)} · ${h(r.project)} ${h(r.stage)}</div><div><b>Package ready to release for issue</b></div><div class="small muted">All 7 stages complete, all approvals in, no open comments</div></div><div class="wk-acts"><button class="btn pri" type="button" data-act="wk-open" data-rid="${h(r.id)}" data-v="${vt.key}" data-sub="approval">Review and release</button></div></div>`).join(''));
+  if (W.items.length) html += sec('wk-items', 'Checklist items you started', 'Marked "In progress" by you.',
+    W.items.slice(0, 30).map(({ r, vt, x }) => `<div class="wk"><span class="wk-bar" style="background:var(--amber)"></span><div style="min-width:0"><div class="wk-meta">${h(vt.name)} · Stage ${x.stage}${x.group ? ' · ' + h(x.group) : ''}</div><div>${h(x.text)}</div><div class="small muted">Started ${fmtD(x.at)}${x.remarks ? ' · ' + h(x.remarks) : ''}</div></div><div class="wk-acts"><button class="btn" type="button" data-act="wk-open" data-rid="${h(r.id)}" data-v="${vt.key}" data-s="${x.stage}">Open in checklist</button></div></div>`).join(''));
+  return html + howItWorks();
+}
+function howItWorks() {
+  return `<details class="sheet pad"><summary style="cursor:pointer;font-weight:600">How a review works</summary>
+    <ol class="steps"><li><b>Design Engineer</b>Prepares the design and self-checks. Answers review comments.</li><li><b>Checker</b>Reviews independently, ticks checklist items and raises comments.</li><li><b>Lead Engineer</b>Confirms responses, closes comments and marks each of the 7 stages complete.</li><li><b>Principal Engineer</b>Gives final approval and releases the package for issue.</li></ol>
+    <p class="small muted" style="margin:12px 0 0">A package stays blocked while any comment is open. The person who designed something can't be the one who verifies it.</p></details>`;
+}
+function nextStepBanner(v, M) {
+  const t = M.team; let n;
+  const btn = (label, act, extra = '') => `<button class="btn pri" type="button" data-act="${act}" ${extra}>${label}</button>`;
+  const missing = ROLES.filter(([k]) => !t[k]).map(([, l]) => l);
+  const st = M.stages.find(z => !z.signed);
+  if (missing.length) n = { tone: 'amber', msg: `Add the review team first: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} not named yet.`, b: btn('Add team', 'sub', 'data-sub="approval"') };
+  else if (M.dupRoles.length) n = { tone: 'red', msg: `${h(t.designer)} is named as designer and as verifier. Assign someone independent.`, b: btn('Fix team', 'sub', 'data-sub="approval"') };
+  else if (st && st.open) n = { tone: st.crit ? 'red' : 'amber', msg: `<b>Stage ${st.s} – ${h(STAGES[st.s - 1])}</b> has ${st.open} open comment${st.open > 1 ? 's' : ''}${st.crit ? `, ${st.crit} critical` : ''}. Close ${st.open > 1 ? 'them' : 'it'} before the stage can be completed.`, b: btn('See these comments', 'filter-comments', `data-s="${st.s}"`) };
+  else if (st && st.total - st.closed) n = { tone: 'amber', msg: `<b>Stage ${st.s} – ${h(STAGES[st.s - 1])}</b>: ${st.total - st.closed} of ${st.total} items still to check.`, b: btn('Continue checking', 'goto-stage', `data-s="${st.s}"`) };
+  else if (st) n = { tone: 'blue', msg: `<b>Stage ${st.s}</b> is fully checked. ${h(t.lead)} (Lead Engineer) can mark it complete.`, b: btn('Go to stage', 'goto-stage', `data-s="${st.s}"`) };
+  else if (M.open.length) n = { tone: 'red', msg: `All stages are done, but ${M.open.length} comment${M.open.length > 1 ? 's are' : ' is'} still open.`, b: btn('See open comments', 'filter-comments') };
+  else if (M.apprDone < APPROVALS.length) n = { tone: 'amber', msg: `All 7 stages complete. ${APPROVALS.length - M.apprDone} approval${APPROVALS.length - M.apprDone > 1 ? 's' : ''} still outstanding.`, b: btn('Open approvals', 'sub', 'data-sub="approval"') };
+  else if (M.status.code === 'ready') n = { tone: 'green', msg: `Everything is in place. ${h(t.principal)} can release this package for issue.`, b: btn('Go to release', 'sub', 'data-sub="approval"') };
+  else n = { tone: 'green', msg: `Released for issue by ${h(bundle(v).pkg.released.by)} on ${fmtD(bundle(v).pkg.released.at)}. Nothing left to do.`, b: '' };
+  return `<section class="next t-${n.tone}"><div class="next-msg"><div class="lbl">Next step</div>${n.msg}</div>${n.b}</section>`;
+}
+function openRespondModal(rid, v, id) {
+  const c = S.registers[key(rid, v)].comments[id], vt = VMAP[v];
+  modal(`Answer ${vt.code}-${pad(c.no)}`, `<div class="full quote">${h(c.desc)}</div>
+    <div class="full small muted">${h(c.sev)} · raised by ${h(c.reviewer)} on ${fmtD(c.raised)} · ${h(c.doc)}</div>
+    <label class="fld full"><span class="lbl">What did you change or check?</span><textarea id="m-action" rows="4" required placeholder="e.g. Raft depth increased to 2.4 m at C14; punching ratio now 0.86. Revised calc DT-...-R02.">${h(c.action)}</textarea></label>`,
+    `<button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">Send for checking</button>`);
+  $('#mform').onsubmit = async e => { e.preventDefault(); const a = $('#m-action').value.trim(); if (!a) { $('#m-action').focus(); return; } closeModal(); if (await write('registers', key(rid, v), { comments: { [id]: { action: a, status: 'Responded' } } })) toast(`Sent to ${c.reviewer} for checking`); };
+}
+function openVerifyModal(rid, v, id) {
+  const c = S.registers[key(rid, v)].comments[id], vt = VMAP[v], team = (S.packages[key(rid, v)] || {}).team || {};
+  const self = norm(U.acting) === norm(c.resp) || (team.designer && norm(U.acting) === norm(team.designer));
+  modal(`Check ${vt.code}-${pad(c.no)}`, `<div class="full"><div class="lbl">Observation</div><div class="quote">${h(c.desc)}</div></div>
+    <div class="full"><div class="lbl">Response from ${h(c.resp)}</div><div class="quote">${h(c.action) || '<i>No response written</i>'}</div></div>
+    ${self ? `<div class="full flag"><b>Independent check needed</b><span>You prepared this design or response, so someone else must verify it.</span></div>` : ''}
+    <label class="fld full"><span class="lbl">Note if sending back (optional)</span><textarea id="m-note" rows="2" placeholder="What still needs to change?"></textarea></label>`,
+    `<button class="btn" type="button" data-act="close">Cancel</button><button class="btn" type="button" id="m-back">Send back</button><button class="btn pri" type="submit"${self ? ' disabled' : ''}>Verify and close</button>`);
+  $('#m-back').onclick = async () => { const note = $('#m-note').value.trim(); closeModal(); const a = (c.action || '') + (note ? `\n[Sent back ${todayStr()} by ${U.acting}] ${note}` : ''); if (await write('registers', key(rid, v), { comments: { [id]: { status: 'Open', action: a } } })) toast(`Sent back to ${c.resp}`); };
+  $('#mform').onsubmit = async e => { e.preventDefault(); if (self) return; closeModal(); if (await write('registers', key(rid, v), { comments: { [id]: { status: 'Closed', closed: todayStr(), verifiedBy: U.acting } } })) toast('Comment closed'); };
+}
+
+/* ---------- comment dialogue log ---------- */
+const KINDL = { comment: 'Comment raised', response: 'Consultant response', followup: 'Kept open – further comment', close: 'Closed', reopen: 'Reopened' };
+function legacyEntries(c) {
+  const L = [];
+  if (c.action) L.push({ seq: 1, party: 'PC', kind: 'response', by: c.resp || '', at: c.respondedAt || '', text: c.action, after: 'Responded' });
+  if (c.status === 'Closed') L.push({ seq: 2, party: 'DT', kind: 'close', by: c.verifiedBy || '', at: c.closed || '', text: '', after: 'Closed' });
+  return L;
+}
+function threadOf(c) {
+  const out = [{ id: 't0', seq: 0, party: 'DT', kind: 'comment', by: c.reviewer, at: c.raised, text: c.desc, after: 'Open' }];
+  if (c.thread) out.push(...Object.entries(c.thread).filter(([, e]) => e).map(([id, e]) => ({ id, ...e })).sort((a, b) => a.seq - b.seq));
+  else out.push(...legacyEntries(c).map((e, i) => ({ id: 'l' + i, ...e })));
+  let r = 1; out.forEach(e => { if (e.kind === 'followup' || e.kind === 'reopen') r++; e.round = r; });
+  return out;
+}
+const roundOf = c => { const t = threadOf(c); return t[t.length - 1].round; };
+const latestResp = c => { const r = threadOf(c).filter(e => e.kind === 'response'); return r.length ? r[r.length - 1].text : ''; };
+const pcName = rid => (S.reviews[rid] && S.reviews[rid].consultant) || 'Principal Consultant';
+function addEntry(rid, v, id, entry, patch) {
+  const c = S.registers[key(rid, v)].comments[id], th = {};
+  if (!c.thread) legacyEntries(c).forEach((e, i) => { th['l' + i] = e; });
+  th['t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)] = { seq: Date.now(), at: todayStr(), recordedBy: U.acting, ...entry };
+  return write('registers', key(rid, v), { comments: { [id]: { thread: th, ...patch } } });
+}
+function openThread(rid, v, id) {
+  const reg = S.registers[key(rid, v)]; if (!reg || !reg.comments[id]) return;
+  const c = reg.comments[id], vt = VMAP[v], team = (S.packages[key(rid, v)] || {}).team || {};
+  const t = threadOf({ ...c }), rnd = t[t.length - 1].round, pc = pcName(rid);
+  let lastR = 0;
+  const log = t.map(e => {
+    let sep = '';
+    if (e.round !== lastR) { sep = `<div class="rnd">Round ${e.round}</div>`; lastR = e.round; }
+    const cls = e.party === 'PC' ? 'pc' : 'dt';
+    const chip = e.kind === 'close' ? '<span class="pill c-green">Closed</span>' : e.kind === 'followup' ? '<span class="pill c-red">Kept open</span>' : e.kind === 'reopen' ? '<span class="pill c-red">Reopened</span>' : e.kind === 'response' ? '<span class="pill c-amber">Response</span>' : '<span class="pill c-blue">Comment</span>';
+    return sep + `<div class="msg ${cls}"><div class="msg-h"><b>${e.party === 'PC' ? h(pc) : 'DesignTree'}</b>${e.by ? '· ' + h(e.by) : ''}<span>· ${e.at ? fmtD(e.at) : 'date not recorded'}</span>${chip}${e.recordedBy && e.party === 'PC' && norm(e.recordedBy) !== norm(e.by) ? `<span>· recorded by ${h(e.recordedBy)}</span>` : ''}</div>${e.text ? `<div class="msg-t">${h(e.text)}</div>` : ''}</div>`;
+  }).join('');
+  const ro = !S.canWrite;
+  const selfClose = U.acting && (norm(U.acting) === norm(c.resp) || (team.designer && norm(U.acting) === norm(team.designer)));
+  let compose = '';
+  if (ro) compose = '<div class="note">You can view this log but not add to it.</div>';
+  else if (c.status === 'Open') compose = `<div class="compose"><div class="lbl">Round ${rnd} · Response from ${h(pc)}</div>
+      ${U.party === 'DT' ? '<div class="small muted">Recording a reply received from the consultant by email or in a meeting? Enter it here with their name.</div>' : ''}
+      <textarea id="m-text" rows="4" placeholder="How has the comment been addressed? Reference revised drawings or calculations."></textarea>
+      <div class="who"><label class="fld" style="flex:1 1 200px"><span class="lbl">Responded by</span><input type="text" id="m-by" list="dl-names" value="${h(U.party === 'PC' ? U.acting : c.resp)}"></label>
+      <button class="btn pri" type="submit" style="align-self:flex-end">Submit response</button></div></div>`;
+  else if (c.status === 'Responded') compose = `<div class="compose"><div class="lbl">Round ${rnd} · DesignTree review of the response</div>
+      ${U.party === 'PC' ? `<div class="note">Waiting for DesignTree to review your response.</div>` : `
+      <textarea id="m-text" rows="3" placeholder="Remark. Required if keeping the comment open; optional when closing."></textarea>
+      ${selfClose ? '<div class="flag"><b>Independent check needed</b><span>You prepared this design or response, so someone else must close it.</span></div>' : ''}
+      <div class="row"><button class="btn" type="button" id="m-keep">Keep open – send further comment</button><span class="spacer"></span><button class="btn pri" type="submit"${selfClose ? ' disabled' : ''}>Close comment</button></div>`}</div>`;
+  else compose = U.party === 'PC' ? `<div class="note">This comment was closed by DesignTree${c.verifiedBy ? ' (' + h(c.verifiedBy) + ')' : ''}${c.closed ? ' on ' + fmtD(c.closed) : ''}.</div>`
+    : `<div class="compose"><div class="lbl">Closed${c.verifiedBy ? ' by ' + h(c.verifiedBy) : ''}${c.closed ? ' on ' + fmtD(c.closed) : ''}</div><textarea id="m-text" rows="2" placeholder="Reason for reopening (starts round ${rnd + 1})"></textarea><div class="row"><span class="spacer"></span><button class="btn" type="submit">Reopen comment</button></div></div>`;
+  modal(`${vt.code}-${pad(c.no)} · Comment log`, `
+    <div class="full row"><span class="pill ${c.status === 'Closed' ? 'c-green' : c.status === 'Responded' ? 'c-amber' : 'c-red'}">${h(c.status)}</span><span class="muted small">${c.status === 'Open' ? 'Waiting for ' + h(pc) : c.status === 'Responded' ? 'Waiting for DesignTree review' : 'No action needed'} · Round ${rnd}</span><span class="spacer"></span><span class="small" style="display:inline-flex;gap:6px;align-items:center"><span class="sevbar" style="background:${SEVCLR[c.sev]}"></span>${h(c.sev)} · Stage ${c.stage} · <span class="mono">${h(c.doc)}</span></span></div>
+    <div class="full log">${log}</div>
+    <div class="full">${compose}</div>${namesDL()}`,
+    `${ro || U.party === 'PC' ? '' : `<button class="btn" type="button" data-act="edit-details" data-rid="${h(rid)}" data-vv="${v}" data-id="${id}" style="margin-right:auto">Edit details</button>`}<button class="btn" type="button" data-act="close">Close window</button>`);
+  $('.modal').classList.add('wide');
+  const txt = () => ($('#m-text') ? $('#m-text').value.trim() : '');
+  const done = msg => ok => { if (ok) toast(msg); };
+  if ($('#m-keep')) $('#m-keep').onclick = () => {
+    if (!txt()) { $('#m-text').focus(); toast('Write the further comment before keeping it open.'); return; }
+    if (needActing()) return;
+    const tx = txt(); closeModal();
+    addEntry(rid, v, id, { party: 'DT', kind: 'followup', by: U.acting, text: tx, after: 'Open' }, { status: 'Open' }).then(done(`Kept open – round ${rnd + 1} sent to ${pc}`));
+  };
+  $('#mform').onsubmit = e => {
+    e.preventDefault();
+    const tx = txt();
+    if (c.status === 'Open') {
+      const by = $('#m-by').value.trim();
+      if (!tx) { $('#m-text').focus(); return; }
+      if (!by) { $('#m-by').focus(); return; }
+      if (needActing()) return;
+      closeModal();
+      addEntry(rid, v, id, { party: 'PC', kind: 'response', by, text: tx, after: 'Responded' }, { status: 'Responded', action: tx, resp: c.resp || by, respondedAt: todayStr() }).then(done('Response submitted to DesignTree'));
+    } else if (c.status === 'Responded') {
+      if (selfClose || U.party === 'PC') return;
+      if (needActing()) return;
+      closeModal();
+      addEntry(rid, v, id, { party: 'DT', kind: 'close', by: U.acting, text: tx, after: 'Closed' }, { status: 'Closed', closed: todayStr(), verifiedBy: U.acting }).then(done('Comment closed'));
+    } else {
+      if (!tx) { $('#m-text').focus(); return; }
+      if (needActing()) return;
+      closeModal();
+      addEntry(rid, v, id, { party: 'DT', kind: 'reopen', by: U.acting, text: tx, after: 'Open' }, { status: 'Open', closed: '', verifiedBy: '' }).then(done(`Reopened – round ${rnd + 1}`));
+    }
+  };
+}
+
+/* ---------- Excel comment response sheet (ExcelJS, loaded on demand) ---------- */
+function loadScript(src) { return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) { const t = setInterval(() => { if (window.ExcelJS) { clearInterval(t); res(); } }, 50); setTimeout(() => { clearInterval(t); window.ExcelJS ? res() : rej(new Error('Excel library did not load')); }, 15000); return; } const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('Excel library did not load')); document.head.appendChild(el); }); }
+const latestDT = c => { const d = threadOf(c).filter(e => e.party === 'DT' && e.text); return d[d.length - 1]; };
+const DT_LOGO = 'iVBORw0KGgoAAAANSUhEUgAAAMgAAABgCAMAAABvyc0vAAAAA3NCSVQICAjb4U/gAAACo1BMVEX////e8fzO7vzH7/zG7frI6vm25vit3/h71PVhy/VTxfJJxPNGw/IzvfAatPAhsO4Yre4Qre0IrO4Are8Ape0AnOwAmugAlOcAjOf////3/////fb3/frv////+u32+v739/fv+P7i/P/m9v/v9ffw8fTe9v3/7+jn8/nv7/DZ9f/m8e3e8fz/6d7W8Pzh7ufr6enO7vzH7/zm5ubG7fr/38zV6t7I6vng5Ojz39rE6Pvg4eO+5/n52c/f3uDz2tG25vi45vzE5dfX3N/w18+p5vn908Pl1tHe19W549Cj5P/V2NzW1tat3/j9zLzzzcGi4P2l3vfjzsrN0tWd3vfW0M+v3MfM0NSU3PfE0NbMzMyL2vyT1vfkxLzHysyN1/e4zdjRx8fGyMye1Luk0reD1fasy9vUwry7x8/FxMR71PWa0LOkyNy+wcR9z/WVz7Nx0vycx97Hvr11z/aow9WMyuSTxd5qzvW8u7uowMuGy6yJw+Bhy/W2t7qTv9PirJ58wuCFxqVjx/O1tLSNvNFTyPRZxfR2v9+vsbOXtsVTxfJEyP9JxPNGw/Ksq6pcvOVSv+tsudp3u5dIvfFDvPFdt947vvCjpaczvfAsvPBCt+g4t++foaNktYqhn55Js+Eytu9ZtIhJsNxUrNIrte4Ru/+ZmZkgs+8atPCWmJwhsO4zreARs++VlJQYre4Qre1HqHkIrO6MjpEAre+Mi4s8pnAXpd8Ape01o22DhIkAnOwAmugonF98fIIAlOd9ensAk9cSl1UAjOd0cXIAhOcAkk5xbnAAjkgAfeVsaWsAjENmZmYAhTkAgTEAeydcWloAdCAAcRpUUVEAaw8AaApLS0oAYwRFQkI8OTkATgAzMzMtKSoiHx8ZFRYUEBEJBggAAABISP3EAAAA4XRSTlMAEREiIiIzM2aImZmZqszMzMzd3d3d3d3d//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+4iFdRAAAACXBIWXMAAAsSAAALEgHS3X78AAAAFnRFWHRDcmVhdGlvbiBUaW1lADA5LzI2LzE2JJY6ewAAABx0RVh0U29mdHdhcmUAQWRvYmUgRmlyZXdvcmtzIENTNAay06AAABGmSURBVHic7ZyPXxNnmsB7t7d3e3u/t3fbfQKapDRoKo3YXKpnANOiQsuwPRzo4JwXNG3sxTN02fSEttDt4i16KWK7WoRiLd2yQi1IEdc5Z+p4HVEQEdRgoaIyf8o97zuTXyRIUCz4+ezz0cm870wmz/d9nud9n/d9Ex577I+yZOWHP/7J4//4yMnjP/mbeIwfPSG3eMsfRXkijuOn4hp4ROWfYjl+VrvY6ty//DSWw4sVDY2VxRmLrdV9SAzIP7SQCmNWceWhtsP1pbbFVm1+EgX5E5lWGOjRmOMNtrXVl5gXU7d5SRTk8V20wkxFO3VVN7cHyx8NR4uCPEHL6WYjEUpDjbM+0NYRLFlUHVOSCMifC7Rs1MWsyzJS6arvaA9kLaqec0oE5C+badlonImSkWHE+gxv+4mGtYur6z0lAvLX1bRsTCQhLNTNSttOBpZswERA/koHMSRFQRZqmA6ps9q4uBrPIokghqQgFAWe7gNjdW9n8SIrnUySgMxiEzN6lbAG0B457UL1IqudKDNBDIbZSaAjABnEMGCsF5qXWLQkBUmKkgHl3UAcTAsXr9C5pJKYmSBhFNJ/ofYxJOhY2AubNZRMLJYK7UvIKrOAgK5ijGtBZznl0I1CPEwQO5dMMpYIQlGgPBDwlrq00ZzSQGmXloeFSTKhvBm8YvNDVO6387g3GYieApvXlngRp1gPBcGsJ5Q6iRkEYrZGqWLBFJ8hz43P4+bkIGgUo5bPg63Y+4tflOdAwIscywzLKAkdVGqDkImxkiEIhgXUPkY+WRAQveMihRVcTnlALs7EM/vKsFGMGPtGdDC0SqW8a0EBwjJ8fR43zwKi2YTQwFMe1ooz4JeerP/4o3d3vLxlleZc0FAP4ag3iv0LSqBLaHQeN88KAloCiRxPAaRl/B425G7Z+eHHB5/FC4Zly2BFP75oUY9GOSAvfJa/6tuFAUknBwM8xQHk//zMf+V6WKYgd+POj748uPWZZ1at+PyD5VkrM5ah0FGlVCldOARNXv32mqbIC6+8+srq+wRxsm4fX+Q04ek697otXH9uGcuwLGEp2PPll//98mahbIdnB5/vLOJXUvfKUhY6//qMuNZrX4+Gxsfx3/XBX98HiN3v4Vme95ksHh/H846P9zlYhghh2eDYevDjDz5wkAKPN4WHR6VhQfR/4+ur169fG/4E/jA68tVoaHRkeJDI8Gjo269TBsn20UqTz2fP5jg7OH0cKs9s7N9YqIFQFLbA4RBOvLMhFwsMw0cGeuXB1/dWj3z33fWrw8Mj174bvzo8EhofHRnUZPhqKHSvATIehMmmlW53EXBoCo4n6rO5733sYMMglKWQOeE42LvHUcByaBE9/UIS7wOTvPjbb0avh0Kha39YNTI8+sIb36BnYREPI/ce55O5Vl4dguRbWE15lnWc3L4xhgOrHAcPOjbv+PIM58DQCedeGWAbSGnpuMQ1x6qMdRUJztBgiLzAC6++/ev/fGGuhyaAOPE5VoYFaz7HalLI9MYZhKD1/seWfFPas8I+gGXmKIl3IBUQRZFTuOvF8Yvjr6TyuFlA8ovQJFZL3o4tBSiFxLP2fepg41yrkO17xmBYZlj+7ydaASIcOKD0Cyl8pixLKdz1duhi6NX7BkmvSa9LB4+bf/OdPVVVu3du38oyjo6tjkJGs44GgkHzTP4ys2Hd61AtxJIADLjm/szWttYUNPvs+sXQG/cNAhaw2DketS1kuK3bd+6u2rNnd//2ndvZwoKNBToN62iv2lKDGYx5Jeb7YhxJdSpek5L877WLoXsPHfcEQb/ycxzDcjhE7CgsKyjYkru9Y8Puqnfee2fPzq0IU4ggub1lZasMq33rDDhPqSAk4TgxQnSEz4rLWsy2lUk+PisxswlXfTN68fonDwJi9XsY3sLzRZikMBxnzd130FGI4cJur3pv33tVWws2bGD6Xl5lfmrVKgOdcQX7IGa2FdT83ysoAwOyGE6L2yVSFDTI/t4+rbZNRumATQK9UCoILjhJqoLk4sjVi9c/w9e1Nhyiig/Q4DPuaulr2RWZNZgDrX0t3uQg2X4/9lvZjNXvzGacDMdYN7dVbaDRQZyL273v4D7Pm5+mgZ8Hg77ULVagc5nDmTDtuLoVRWjtFGWlmz5VUuT+li4s0iEzHOyCLEiiNNRaISsE2KvIXmFIEkWBZjujIxevfYXzoaGBIAiKTB7bIA8MKAOKrLd5UIkpJljEbydWcYKf9fNujuXAcZIrYJlwsBdsKNhZcqYZ0n5pNoRXV2wymZmESeQAhrMsVWqGoK1bK4t02VgQFTLBEQXavK2yIOKAUi4L/XI5kJN+UcK+IigKBPTayOA1zEmMkhBoHZBEjL1mRW7MgPXdkpbWtSrybzIgp09SAkldy+72c4QFLFYMeo7Z2LuRic1P2C1Q3/Dp5yuiCxMgbCNRopFAhwA2RdKn8oJAgr9P0uYr5crArgiIUe6XKZ5LjoBI4Tdh/3d9eHD0G3qboNQSfpdC2og8jlBBCRpQ81RaTBxHfBjn+dm8M9vKuFmW21HWmxs/rHvg/SKHt88AZqNukkA/WV+hKJk4X8TZiai3Sqkoo/t3i2JlTFxqIAFZ0PwOBx8dROii5WZRXg/pIQS5SEEkXWFZn74ZJULUL+mRliGRGepMEM5D3Ih3826332T1cHkr2DObPRwB4LRhhPNDK4bfuxKdeVGLZEnRBRZsONRM8NYSCRwQxFri/YIotlRkxYF0irqCUCvqIJKmwwECYg0NDl4dJiCCPshK4gGDDSXzaUHsIsVGrWgTxM6ZIOked7Tp3XZwY9/15Ptg4UiW6yQgrMe9DjrR0sv/79/ArJFg+Op+hiSwVkHfEJQhKhikpBlbZFkU8f9hYxSkT5D0wbNCCoMEoiCrCchVAiLSTVowYwgNUFEktHhsURFmglj8MT7E+SDbw2/5n/cxHeYYtwfI+MLn4W0d1JNLQF9SxQ8LBwxaZD0FcW0q0aScamuu7pMkDGI5GuzdYhjEmwzkOQQZGSV+JAZ1EKG7tlGTw8H4YsNMEJMvNho8aBLfljcRBH2MwfDxsG4Lmf4S56zuC+8KmSFHhOgKcYlCdIREWYPdkdwQAWkWdU8iiieCvDgeBpEaw64Vtxgoi42xxRkgsRZhOA+Y8tOeJG/n/eRmf5HPQ0DaUY32yO6WGRpbY0AaJIxjSR8JDWtdNnCJgqahTaRuooGURpxfEGYBIetBUZB+MdyFrMzIIn15uJhBijOCnfdwMV0U57bnwTLiSHkecpXLtq8jrx2BQ64YDpDWxIAIraTxRG3xWFSG8E5F1lUWYywCkqApHox0vwkgoViQUkU3Sa0yFCR9uXSAFoPKUIJr4RzR53ZHYVg/elRXxHyWHWnYHC+VCjkQ3dsyYzoSHVMMoDxP+nhRCrqe3SWIdEBsVMRufEtOv6hkREG2KYLU4nJ1Kt2aRUqlKMg/wwsREPE3+sd3yXJ3SWZOi6S1S7csd22ixf4E19LEynI6CM9jsTdyocC/86XKz3dD7dNAKQzaWqRsjjGIi6YoxaJCRdYWJFoVTCVIka4TKwOy3rKSrAwMlbu0GAkMDWlN3D0wVEJ7LTJFtA0NdYY//4CsPVXXqFkvnoRZQKDIrWckfjLX1J5jzHr+X7d9uMdQ9vqKFb8rTyNV2kokCJUQ3UYBoUN3hOa+/u7a8K5DVn1Xf39XtZbu5azN0WptzYLQkhPufs05OZo/2ta7DLCKgqzGAT0nmiGbAx193Y3ro8VOLGqb5klBrD7iW4UFZStIqc1lc5WUluTYjJD2epop35D7UvDnfi7PCNQeXc0Q7oeRwzwE85ZqSd6UWIsj++D4nFP1iCRf18rmGZZMq559vrjY1lhvjGznWPw8GimjdXk+X8cDWbHvaouGvdkIQmeSD0kuLe3tWt+GaXGSLW9MGgdDLz4gCLz1TlXVzp1v0bmQLa6/NhFvo0kSXeIQamO+ZGCG4pRWHzTpHpDocOOSpGRr4MNXEeS1BwTJ4+nKwy/T0siKXd/MNy0/89ZyJ0mRi4VNcRwwMJ8VYFnELOlAH86kkm3gfTY+eDH09gOCsG4S6phs1bBY6pwxHy16+aOPNnO+5XCY+FH0KwbYsXbBPCSjVya9mdyVdCMyffzb0HdfPSCIlaYqfjDtJ0uPFfWx78j2eAq2n3Tk5n74+9LwHrDO0ZLKMk+crC8tnf2bOqufe+1Bg51kiYwHB0M73Vzojb3k51nW0bmx6uTv/oUUwxtCyFGvRG7i7XN9MJOyiqnJLCB5bm0w1CTuqwEerjDX0d6/j3Hs0CrCG/PVEQ5GnVKn4z/n8rG44iV1Wr2RTJ9LNyA7tmyNnN3FtxyJqZy6Qo4Wcjg/OSuIqcbni5ZcsWnn8pfdn7d/dMJR4KN5l8UE2rjYELXH3QsAt3l9r0iTurLYx7tVPKiFSUAu3AA11poqE36MmgdlKj3z3aEgl/HQdJucHpsdBKx2U0wptt/a/eWBl7DfencjzSPBzgMdTzpj4qNHnXADlE3dnICxqduTZ+Hc+R4/TN9R4fgklgBu3aT31ah3J+DKlHoLxm5Mu4+MwS1rz2VQp2BiYmo/3J1Qa0C9Ta4RSyBfkXr+Apwau6DSZ2BrwYTaBOrE3bF77yFGxRvUT9YEGgP024FrzmzWG46jRzG+j76iqnD3NKjZtybR0UBNv7n/8g0461TtjIrpzdRYuLlVyyTeBmodA6dvgeo8NgbTJjhuGruNtfvvwLQdVJxbAHGtu6qf3MpYqBluXcJDHbbBJNy4mSoI0HRzfeCDQKSP6crUXvNryBU5bo/nFlGSv3vacxpuocFuN92BSd8ENqtF9flP48VTxEemnXi87bnhQ+2YS9M+ZLhjOYauhUp70FtU8BMa8F2a7iG3U1+/3XQX+Cn6IaSybhLQxMcnUgYpDa6pbvDGxvx6LRdx7ncCHJbj90VuqOeuqHD5pgfbGIN8LwbpneNlao+aPdVzZILcMa2OTaswOdWDhjuG2t51TowVqk2q/Ry+5YZFdd6cxtpj2P6TaJTJSdIypMXQG48Dr+7Fsyn15p0mp8rw6jH1HjESK5klldukhL2ZLqo8X4DzvoT8ynflPB6PjfmApGaAKjBWrMzHDuaK1ik1XTmKx57LJnJHDdgvo6FOHWPAkg++y2gEOwM4jPHAXMFrp+gztZgnOOeb8JC9d+/xQriwF+rOO7PnBDHnbAtUky/L2xK+PJOhR0WL9PysTfA9yqwgRpurIhCoLA07TUeCSQ6RRTevGJxZvzgyC8i26JecwpK4F9ULzyd61WJJisGOUpKgc0CZmU4uoqQOAm3xm88lve2ZD02t+cs8QECIaX+vcGJJfTdzXiDmcJiYg0JjzOTUudCZ7P3IfEBgE+1xS070xjvZOc9DUW1+Mi8QKGnIDPYejvMpexNzrC7vIWk3D5kXSMY2qS1+OOHt/qNg4h6ScvOR1EFs9Sc6yuNqTD7o+WK//+EpNx9JEaQ4eKI5ZoHESpIdOGrKu5ztcz5cBVOVFEBslW0dDTnRcvo5YH15qP8prm4pOJUmc4BkVRzuOFQeu1zDZFtuQJ37rD0drEvEq6jcAySn8nD7oYqZScj+Iv4cHLF+4bZ8TxqmKMlB1lY0tDUn/zllDbPffv4IOLOTXFtMmQmSVVwZbI7+wFWbzFhjApo764dzc65aff8yA8R2KP4nx6foWoplPx5MVkplvbnEfEqTjDmCPY/O+E1gPc/3nOqh7rTUfEqTXX87G0i+9tIEeeA/WlRzju0Bdul0tgki/EVSkLMAp+nJkaN5lzC++S9qmCXpUWExR/9SQhSkjjXdBM5vr8ME/YJ1r89ylMcz92LqOaeIP0oCctTUdBZ6LGdxlsFdAQslgiNLMzR0qY35iw9RkCa33/3FfviCt0Qju6ZpkVRMSbw/i3KEf3SMcvYcsQRZZo+KKcnbl4x0xP0pkR9HfvP1K8diajVfMQeVv38sDmRAEKkI/f3iIyPSE0/83WMz5Ic/+DNNfhA+eQTkT2dS/FGWmPw/F4/XA+hSVEoAAAAASUVORK5CYII=';
+const dmy = d => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${dd}.${m}.${y}`; };
+function roundsOf(c) {
+  const rs = [];
+  threadOf(c).forEach(e => {
+    if (e.party === 'DT') {
+      const text = e.kind === 'comment' ? (e.text || '') : e.kind === 'close' ? 'COMMENT IS CLOSED' + (e.text ? '\n' + e.text : '') : 'COMMENT IS OPEN' + (e.text ? '\n' + e.text : '');
+      rs.push({ dDate: e.at, dText: text, verdict: e.kind === 'comment' ? '' : e.kind === 'close' ? 'closed' : 'open', rDate: '', rText: '' });
+    } else {
+      if (!rs.length) rs.push({ dDate: c.raised, dText: c.desc, verdict: '', rDate: '', rText: '' });
+      const r = rs[rs.length - 1];
+      if (r.rText) rs.push({ dDate: '', dText: '', verdict: '', rDate: e.at, rText: e.text });
+      else { r.rDate = e.at; r.rText = e.text; }
+    }
+  });
+  return rs;
+}
+const abbr = n => { const w = String(n || '').replace(/\(.*?\)/g, '').replace(/\b(m\/s|pvt|ltd|private|limited|llp|the|and|&)\b\.?/gi, ' ').split(/[^A-Za-z0-9]+/).filter(Boolean); return w.length ? (w.length === 1 ? w[0].slice(0, 6) : w.map(x => x[0]).join('')).toUpperCase() : 'PC'; };
+async function responseWorkbook(v) {
+  if (!window.ExcelJS) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const R = S.reviews[U.rid], vt = VMAP[v], M = metrics(v), pc = pcName(U.rid), pcs = abbr(R.consultant);
+  const FONT = 'Bookman Old Style', ORANGE = 'FFF79646', AQUA = 'FF93CDDD', DTF = 'FFDBEEF4', RSF = 'FFEBF1DE', TODO = 'FFFFF2CC', RED = 'FFC00000', GREEN = 'FF00803C';
+  const thin = { style: 'thin', color: { argb: 'FF000000' } }, B = { top: thin, left: thin, bottom: thin, right: thin };
+  const fill = a => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: a } });
+  const wb = new ExcelJS.Workbook(); wb.creator = 'DesignTree Service Consultants Pvt. Ltd.'; wb.created = new Date();
+  const logoId = wb.addImage({ base64: DT_LOGO, extension: 'png' });
+  const cs = M.cs.slice().sort((a, b) => a.no - b.no);
+  const allRounds = cs.map(c => ({ c, rs: roundsOf(c) }));
+  const nR = Math.max(4, ...allRounds.map(x => x.rs.length + (x.c.status === 'Closed' ? 0 : 1)));
+
+  /* ---- Sheet 1: DT Log History ---- */
+  const lh = wb.addWorksheet('DT Log History', { views: [{ showGridLines: false, zoomScale: 80 }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  lh.columns = [2.6, 24.9, 60, 9.1, 30, 16, 16, 15.9, 17.7, 18].map(width => ({ width }));
+  const put = (ws, addr, val, o = {}) => { const c = ws.getCell(addr); c.value = val; c.font = { name: FONT, size: o.size || 12, bold: !!o.bold, color: o.color ? { argb: o.color } : undefined }; c.alignment = { horizontal: o.h || 'center', vertical: 'middle', wrapText: true }; if (o.fill) c.fill = fill(o.fill); if (o.border !== false) c.border = B; return c; };
+  lh.mergeCells('B2:J6'); put(lh, 'B2', 'DESIGN REVIEW – COMMENTS LOG', { size: 18, bold: true, h: 'right' }); lh.getCell('B2').alignment = { horizontal: 'right', vertical: 'middle', indent: 2 };
+  lh.addImage(logoId, { tl: { col: 1.1, row: 1.2 }, ext: { width: 200, height: 96 } });
+  for (let r = 2; r <= 6; r++) lh.getRow(r).height = 18;
+  lh.mergeCells('B7:E7'); put(lh, 'B7', 'PROJECT INFORMATION', { size: 14, bold: true, fill: AQUA });
+  lh.mergeCells('F7:J7'); put(lh, 'F7', 'STATUS OF PEER REVIEW', { size: 14, bold: true, fill: AQUA });
+  const info = [['Project:', R.project], ['Location:', R.location || ''], ['Project Number:', R.number || ''], ['Client:', R.client || ''], ['Architect:', R.architect || ''], ['Principal Consultant:', R.consultant || ''], ['Discipline:', `${vt.name} (${vt.code}) – ${R.stage}`], ['Peer Review:', 'DESIGNTREE SERVICE CONSULTANTS Pvt Ltd']];
+  const lastIssue = cs.map(c => c.raised).filter(Boolean).sort().pop();
+  const stat = [['New', cs.filter(c => c.raised === lastIssue).length], ['Open', cs.filter(c => c.status !== 'Closed').length], ['Closed', cs.filter(c => c.status === 'Closed').length],
+    ...CTYPES.map(t => [t === 'Comment' ? 'Comments' : t, cs.filter(c => (c.ctype || 'Comment') === t).length]), ['Total', cs.length]];
+  info.forEach(([k, val], i) => { const r = 8 + i; lh.getRow(r).height = 24; put(lh, 'B' + r, k, { bold: true, h: 'left', size: 13 }); lh.mergeCells(`C${r}:E${r}`); put(lh, 'C' + r, val, { h: 'left', size: 13 }); });
+  stat.forEach(([k, val], i) => { const r = 8 + i; lh.mergeCells(`F${r}:I${r}`); put(lh, 'F' + r, k, { bold: true, h: 'right', size: 13 }); put(lh, 'J' + r, val, { size: 13, bold: k === 'Total' || k === 'Open', color: k === 'Open' && val ? RED : undefined }); });
+  const hr0 = 8 + Math.max(info.length, stat.length) + 1;
+  lh.mergeCells(`B${hr0}:J${hr0}`); put(lh, 'B' + hr0, 'COMMENTS LOG HISTORY', { size: 14, bold: true, fill: AQUA }); lh.getRow(hr0).height = 24;
+  ['Date', 'From', 'To', 'Notes', 'Revision', 'Previous \nUnresolved', 'Total \nOpen', 'Closed/\nRef', 'Total \nComments'].forEach((t, i) => put(lh, String.fromCharCode(66 + i) + (hr0 + 1), t, { bold: true, fill: ORANGE, size: 12 }));
+  lh.getRow(hr0 + 1).height = 36;
+  const ev = {};
+  cs.forEach(c => threadOf(c).forEach(e => { if (!e.at) return; const k = e.at + '|' + e.party; const o = ev[k] = ev[k] || { at: e.at, party: e.party, n: 0, fu: 0, cl: 0, rsp: 0 }; if (e.kind === 'comment') o.n++; else if (e.kind === 'followup' || e.kind === 'reopen') o.fu++; else if (e.kind === 'close') o.cl++; else if (e.kind === 'response') o.rsp++; }));
+  let rn = hr0 + 2, rev = 0;
+  Object.values(ev).sort((a, b) => a.at.localeCompare(b.at) || (a.party === 'DT' ? -1 : 1)).forEach(o => {
+    const dt = o.party === 'DT'; if (dt) rev++;
+    const notes = dt ? [o.n && `${o.n} new comment${o.n > 1 ? 's' : ''}`, o.fu && `${o.fu} kept open`, o.cl && `${o.cl} closed`].filter(Boolean).join(', ') : `Response to ${o.rsp} comment${o.rsp > 1 ? 's' : ''}`;
+    [dmy(o.at), dt ? 'DT' : pcs, dt ? pcs : 'DT', notes, dt ? `CMT-LOG-${rev}` : '', dt ? (o.fu || '') : '', dt ? (o.n + o.fu || '') : '', dt ? (o.cl || '') : '', dt ? o.n + o.fu + o.cl : o.rsp]
+      .forEach((val, i) => put(lh, String.fromCharCode(66 + i) + rn, val === 0 ? '' : val, { size: 12, h: i === 3 ? 'left' : 'center' }));
+    lh.getRow(rn).height = 20; rn++;
+  });
+  put(lh, 'B' + (rn + 1), `${dt2(todayStr())} – exported by ${U.acting || 'DesignTree'}. DT = DesignTree Service Consultants; ${pcs} = ${pc}.`, { size: 9, h: 'left', border: false, color: 'FF595959' }); lh.mergeCells(`B${rn + 1}:J${rn + 1}`);
+
+  /* ---- Sheet 2: CMT LOG ---- */
+  const ws = wb.addWorksheet('CMT LOG', { views: [{ state: 'frozen', xSplit: 4, ySplit: 6, zoomScale: 70 }], pageSetup: { orientation: 'landscape', paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '5:6' } });
+  const widths = [7, 18, 22, 20]; for (let r = 0; r < nR; r++) widths.push(13, r === 0 ? 62 : 48, 13, r === 0 ? 58 : 48);
+  ws.columns = widths.map(width => ({ width }));
+  const col = i => { let n = i + 1, s = ''; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  ws.mergeCells('A1:B3'); ws.addImage(logoId, { tl: { col: 0.05, row: 0.1 }, ext: { width: 160, height: 77 } });
+  ws.mergeCells('C1:F2'); put(ws, 'C1', 'COMMENTS LOG', { bold: true, fill: AQUA, size: 14 });
+  ws.mergeCells('C3:F3'); put(ws, 'C3', `${R.project} – ${vt.name} (${R.stage})`, { bold: true, size: 12 });
+  ws.mergeCells('G1:L1'); put(ws, 'G1', `Principal Consultant: ${pc}`, { size: 11, h: 'left', border: false });
+  ws.mergeCells('G2:L3'); const lg = put(ws, 'G2', `Yellow cells = response required from ${pcs}. Enter the response date and your response in the next empty yellow cell of each row. DT records COMMENT IS OPEN / CLOSED in the following round.`, { size: 9, h: 'left', border: false, color: 'FF595959' }); lg.fill = fill(TODO);
+  for (let r = 1; r <= 3; r++) ws.getRow(r).height = 26; ws.getRow(4).height = 18;
+  const hdr = ['#', 'Document', 'Topic', 'Page/\nDetail'];
+  for (let r = 0; r < nR; r++) hdr.push('Comment\nDate', 'DT Comment/Question', 'Response\nDate', 'Response to Comment/Question');
+  hdr.forEach((t, i) => { ws.mergeCells(`${col(i)}5:${col(i)}6`); put(ws, col(i) + '5', t, { fill: ORANGE, size: 12, bold: true }); });
+  for (let r = 0; r < nR; r++) { const a = col(4 + r * 4), b = col(7 + r * 4); ws.mergeCells(`${a}4:${b}4`); put(ws, a + '4', `ROUND ${r + 1}`, { bold: true, size: 10, fill: r % 2 ? 'FFFDE9D9' : 'FFFCD5B4' }); }
+  ws.mergeCells('A4:D4'); put(ws, 'A4', `${vt.code} · ${cs.length} comments · ${cs.filter(c => c.status !== 'Closed').length} open`, { size: 10, bold: true });
+  ws.getRow(5).height = 22; ws.getRow(6).height = 22;
+  let row = 7;
+  allRounds.forEach(({ c, rs }) => {
+    const base = [c.no, c.doc, c.topic || STAGES[c.stage - 1], c.page || ''];
+    base.forEach((val, i) => put(ws, col(i) + row, val, { size: 11 }));
+    let maxLen = 0;
+    for (let r = 0; r < nR; r++) {
+      const x = rs[r], i0 = 4 + r * 4;
+      const cells = [x ? dmy(x.dDate) : '', x ? x.dText : '', x ? dmy(x.rDate) : '', x ? x.rText : ''];
+      cells.forEach((val, j) => {
+        const cell = put(ws, col(i0 + j) + row, val, { size: 11, h: j % 2 ? 'left' : 'center', fill: j < 2 ? DTF : RSF });
+        if (j === 1 && x && x.verdict) { cell.value = { richText: [{ text: x.verdict === 'closed' ? 'COMMENT IS CLOSED' : 'COMMENT IS OPEN', font: { name: FONT, size: 11, bold: true, color: { argb: x.verdict === 'closed' ? GREEN : RED } } }, ...(val.indexOf('\n') > 0 ? [{ text: val.slice(val.indexOf('\n')), font: { name: FONT, size: 11 } }] : [])] }; }
+        maxLen = Math.max(maxLen, Math.ceil(String(val).length / (widths[i0 + j] * 1.1)) + (String(val).match(/\n/g) || []).length);
+      });
+    }
+    // response space: the slot where the consultant should write next
+    if (c.status === 'Open') {
+      let slot = rs.length - 1; if (rs[slot] && rs[slot].rText) slot = rs.length;
+      if (slot < nR) [2, 3].forEach(j => { const cell = ws.getCell(col(4 + slot * 4 + j) + row); cell.fill = fill(TODO); cell.border = { top: { style: 'medium', color: { argb: 'FFBF9000' } }, left: { style: 'medium', color: { argb: 'FFBF9000' } }, bottom: { style: 'medium', color: { argb: 'FFBF9000' } }, right: { style: 'medium', color: { argb: 'FFBF9000' } } }; });
+    }
+    ws.getRow(row).height = Math.min(400, Math.max(c.status === 'Open' ? 90 : 45, maxLen * 15 + 8));
+    row++;
+  });
+  ws.autoFilter = { from: 'A6', to: col(hdr.length - 1) + '6' };
+
+  const buf = await wb.xlsx.writeBuffer();
+  return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const dt2 = d => dmy(d);
+
+/* ---------- upload addressed Excel ---------- */
+function cellText(val) {
+  if (val == null) return '';
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  if (typeof val === 'object') { if (val.richText) return val.richText.map(x => x.text).join(''); if ('result' in val) return cellText(val.result); if (val.text != null) return cellText(val.text); return ''; }
+  return String(val);
+}
+function parseXDate(val) {
+  if (val instanceof Date) return `${val.getUTCFullYear()}-${pad(val.getUTCMonth() + 1, 2)}-${pad(val.getUTCDate(), 2)}`;
+  if (typeof val === 'number' && val > 20000 && val < 80000) return fromDn(Math.round(val) - 25569);
+  const m = cellText(val).match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);
+  if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${pad(+m[2], 2)}-${pad(+m[1], 2)}`; }
+  return '';
+}
+let IMPORT = null;
+async function importLog(v, file) {
+  try {
+    toast('Reading ' + file.name + '…');
+    if (!window.ExcelJS) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+    const ws = wb.getWorksheet('CMT LOG') || wb.worksheets.find(w => /cmt/i.test(w.name));
+    if (!ws) throw new Error('This file has no "CMT LOG" sheet. Upload the comments log downloaded from this dashboard.');
+    const vt = VMAP[v], tag = cellText(ws.getCell('A4').value).trim();
+    const warn = tag && !tag.startsWith(vt.code) ? `This file is marked "${tag.split(' ')[0]}", but you are on ${vt.name} (${vt.code}). Check you uploaded the right log.` : '';
+    const byNo = Object.fromEntries(comments(bundle(v).reg).map(c => [c.no, c]));
+    const found = [], skipped = [];
+    ws.eachRow((row, rn) => {
+      if (rn < 7) return;
+      const no = parseInt(cellText(row.getCell(1).value), 10), c = byNo[no]; if (!c) return;
+      const rs = roundsOf(c); let best = null;
+      for (let r = 0; 5 + r * 4 <= ws.columnCount; r++) {
+        const tx = cellText(row.getCell(8 + r * 4).value).trim(); if (!tx) continue;
+        if (rs.some(x => norm(x.rText) === norm(tx))) continue;
+        best = { c, r, text: tx, date: parseXDate(row.getCell(7 + r * 4).value) };
+      }
+      if (!best) return;
+      if (c.status !== 'Open') skipped.push({ ...best, why: c.status === 'Closed' ? 'comment is already closed' : 'a response is already under DesignTree review' });
+      else found.push(best);
+    });
+    IMPORT = { v, found };
+    const pc = pcName(U.rid);
+    modal('Import consultant responses', `
+      <p class="full" style="margin:0">${found.length ? `Found <b>${found.length}</b> new response${found.length > 1 ? 's' : ''} in <span class="mono">${h(file.name)}</span>. Check them, then import.` : `No new responses were found in <span class="mono">${h(file.name)}</span>. Responses must be typed in the yellow "Response to Comment/Question" cells of open comments.`}</p>
+      ${warn ? `<div class="full flag"><b>Check file</b><span>${h(warn)}</span></div>` : ''}
+      ${found.length ? `<div class="full">${found.map(x => `<div class="imp"><div class="mono">#${x.c.no}<div class="small muted">Round ${x.r + 1}</div><div class="small muted">${x.date ? dmy(x.date) : 'no date'}</div></div><div><div class="small muted">${h(x.c.topic || '')}${x.c.topic ? ' · ' : ''}${h((latestDT(x.c) || {}).text || x.c.desc).slice(0, 140)}</div><div class="msg-t">${h(x.text)}</div></div></div>`).join('')}</div>
+      <label class="fld full"><span class="lbl">Responses given by</span><input type="text" id="m-impby" value="${h(pc)}" list="dl-names"></label>` : ''}
+      ${skipped.length ? `<div class="full note">Not imported: ${skipped.map(x => `#${x.c.no} (${x.why})`).join(', ')}.</div>` : ''}${namesDL()}`,
+      `<button class="btn" type="button" data-act="close">${found.length ? 'Cancel' : 'Close'}</button>${found.length ? `<button class="btn pri" type="button" data-act="do-import">Import ${found.length} response${found.length > 1 ? 's' : ''}</button>` : ''}`);
+    $('.modal').classList.add('wide');
+  } catch (e) { toast('Upload failed: ' + ((e && e.message) || e)); }
+}
+async function doImport() {
+  if (!IMPORT || needActing()) return;
+  const { v, found } = IMPORT, by = ($('#m-impby') && $('#m-impby').value.trim()) || pcName(U.rid);
+  closeModal(); IMPORT = null;
+  let n = 0;
+  for (const x of found) {
+    const ok = await addEntry(U.rid, v, x.c.id, { party: 'PC', kind: 'response', by, text: x.text, after: 'Responded', at: x.date || todayStr(), source: 'Excel upload' }, { status: 'Responded', action: x.text, respondedAt: x.date || todayStr() });
+    if (ok) n++;
+  }
+  toast(`${n} response${n === 1 ? '' : 's'} imported`);
+}
+
+function setHash(v) { try { history.replaceState(null, '', '#' + v); } catch (e) { } }
+/* ---------- download a standalone copy of the dashboard ---------- */
+async function downloadSnapshot() {
+  if (!S.dl) return;
+  try {
+    const snap = { at: new Date().toISOString(), by: U.acting || '', data: { reviews: S.reviews, checklists: S.checklists, registers: S.registers, packages: S.packages } };
+    const doc = document.documentElement.cloneNode(true);
+    const q = sel => [...doc.querySelectorAll(sel)];
+    q('script').forEach(el => { const src = el.getAttribute('src') || ''; const keep = src ? src.startsWith('https://cdnjs.cloudflare.com/') : el.textContent.includes('const SCOPE'); if (!keep) el.remove(); });
+    q('meta[http-equiv], .toast, link[rel="manifest"]').forEach(el => el.remove());
+    const main = doc.querySelector('#main'); if (main) main.innerHTML = '<div class="empty">Loading…</div>';
+    ['#rail', '#modal-root'].forEach(id => { const el = doc.querySelector(id); if (el) el.innerHTML = ''; });
+    doc.removeAttribute('data-theme');
+    const inj = doc.ownerDocument.createElement('script');
+    inj.textContent = 'window.__DT_SNAPSHOT__ = ' + JSON.stringify(snap).replace(/</g, '\\u003c') + ';';
+    const first = doc.querySelector('script'); (first ? first.parentNode : doc.querySelector('body')).insertBefore(inj, first || null);
+    const html = '<!doctype html>\n' + doc.outerHTML;
+    const res = await S.dl.save({ filename: `DesignTree_STR_PeerReview_${todayStr()}.html`, data: new Blob([html], { type: 'text/html' }) });
+    if (res && res.status === 'saved') toast('Dashboard saved');
+  } catch (e) { if (e && e.code === 'declined') return; toast('Could not save the dashboard: ' + ((e && e.message) || e)); }
+}
+
+/* ---------- modals ---------- */
+function modal(title, body, foot) {
+  $('#modal-root').innerHTML = `<div class="ovl" data-act="ovl"><div class="modal" role="dialog" aria-modal="true" aria-label="${h(title)}"><div class="modal-h"><h2 class="h2">${h(title)}</h2><span class="spacer"></span><button class="ico" type="button" data-act="close" aria-label="Close"><svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div><form id="mform"><div class="modal-b">${body}</div><div class="modal-f">${foot}</div></form></div></div>`;
+  const f = $('#mform input, #mform select, #mform textarea'); if (f) f.focus();
+}
+function closeModal() { $('#modal-root').innerHTML = ''; if (pendingRender) { pendingRender = false; } render(); }
+function allNames() { const s = new Set(); Object.values(S.packages).forEach(p => p && VMAP[p.v] && p.team && Object.values(p.team).forEach(n => n && s.add(n))); Object.values(S.registers).forEach(r => comments(r).forEach(c => [c.reviewer, c.resp, c.verifiedBy].forEach(n => n && s.add(n)))); if (U.acting) s.add(U.acting); return [...s].sort(); }
+const namesDL = () => `<datalist id="dl-names">${allNames().map(n => `<option value="${h(n)}">`).join('')}</datalist>`;
+
+function roleMap() {
+  const m = {};
+  Object.values(S.packages).filter(p => p && p.rid === U.rid && p.team && VMAP[p.v]).forEach(p => ROLES.forEach(([k, l]) => { const n = p.team[k]; if (n) { (m[n] = m[n] || []).push(ROLESHORT[k] + ' · ' + VMAP[p.v].name); } }));
+  return m;
+}
+function openActingModal() {
+  const rm = roleMap(), names = [...new Set(Object.keys(rm).concat(allNames()))].sort();
+  modal('Who are you?', `<div class="full"><div class="lbl" style="margin-bottom:4px">I'm from</div><div class="party" role="group" aria-label="Organisation"><button type="button" data-act="pick-party" data-p="DT" aria-pressed="${U.party === 'DT'}">DesignTree (reviewer)</button><button type="button" data-act="pick-party" data-p="PC" aria-pressed="${U.party === 'PC'}">Principal Consultant</button></div></div>
+    <p class="full muted" style="margin:0">Pick your name so the dashboard can show your tasks and stamp your updates. It's remembered on this device.</p>
+    <div class="full names">${names.map(n => `<button type="button" class="name-b" data-act="pick-name" data-n="${h(n)}" aria-pressed="${n === U.acting}"><span class="av">${h(n.replace(/^(dr|mr|ms|er)\.?\s+/i, '').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span><b>${h(n)}</b><small>${h((rm[n] || ['Not on this review\'s team']).slice(0, 2).join(', '))}${(rm[n] || []).length > 2 ? ' +' + (rm[n].length - 2) : ''}</small></span></button>`).join('')}</div>
+    <label class="fld full"><span class="lbl">Not listed? Type your name</span><input type="text" id="m-acting" placeholder="Full name"></label>`,
+    `<button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">Use this name</button>`);
+  $('#mform').onsubmit = e => { e.preventDefault(); const n = $('#m-acting').value.trim(); if (!n) { $('#m-acting').focus(); return; } U.acting = n; LS.set('dt-acting', n); closeModal(); };
+}
+function openActingModalOld() {
+  modal('Who is reviewing?', `<p class="full muted" style="margin:0">Your name is stamped on status changes, sign-offs and approvals. It is kept in this browser only.</p><label class="fld full"><span class="lbl">Your name</span><input type="text" id="m-acting" list="dl-names" value="${h(U.acting)}" required>${namesDL()}</label>`,
+    `<button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">Save</button>`);
+  $('#mform').onsubmit = e => { e.preventDefault(); const n = $('#m-acting').value.trim(); if (!n) return; U.acting = n; LS.set('dt-acting', n); closeModal(); };
+}
+
+function openCommentModal(v, id) {
+  const { reg } = bundle(v), vt = VMAP[v], M = metrics(v);
+  const c = id ? { ...reg.comments[id] } : { doc: '', stage: Math.min(7, M.signedCount + 1), desc: '', sev: 'Major', reviewer: U.acting || M.team.checker || '', resp: M.team.designer || '', action: '', status: 'Open', raised: todayStr(), closed: '', verifiedBy: '' };
+  const no = id ? c.no : Math.max(0, ...comments(reg).map(x => x.no || 0)) + 1;
+  modal(`${id ? 'Edit details of' : 'New'} comment ${vt.code}-${pad(no)}`, `
+    <label class="fld"><span class="lbl">Document reference</span><input type="text" id="m-doc" value="${h(c.doc)}" required placeholder="e.g. DT-SHRT-${vt.code}-CAL-R01"></label>
+    <label class="fld"><span class="lbl">Stage</span><select id="m-stage">${STAGES.map((s, i) => `<option value="${i + 1}"${c.stage === i + 1 ? ' selected' : ''}>S${i + 1} ${h(s)}</option>`).join('')}</select></label>
+    <label class="fld"><span class="lbl">Topic</span><input type="text" id="m-topic" value="${h(c.topic)}" placeholder="e.g. P-Delta Analysis, Transfer Slab"></label>
+    <label class="fld"><span class="lbl">Page / detail</span><input type="text" id="m-page" value="${h(c.page)}" placeholder="e.g. Clause 7.2, IS 16700 / REF-LOG1-Pg-3"></label>
+    <label class="fld"><span class="lbl">Comment type</span><select id="m-ctype">${CTYPES.map(t => `<option${t === (c.ctype || 'Comment') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+    <div></div>
+    <label class="fld full"><span class="lbl">Description of observation</span><textarea id="m-desc" rows="3" required>${h(c.desc)}</textarea></label>
+    <label class="fld"><span class="lbl">Severity</span><select id="m-sev">${SEV.map(s => `<option${s === c.sev ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="fld"><span class="lbl">Status</span><select id="m-status">${CST.map(s => `<option${s === c.status ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="fld"><span class="lbl">Reviewer</span><input type="text" id="m-reviewer" list="dl-names" value="${h(c.reviewer)}" required></label>
+    <label class="fld"><span class="lbl">Responsible engineer</span><input type="text" id="m-resp" list="dl-names" value="${h(c.resp)}" required></label>
+    <input type="hidden" id="m-action" value="${h(c.action)}">
+    <label class="fld"><span class="lbl">Date raised</span><input type="date" id="m-raised" value="${h(c.raised)}" required></label>
+    <label class="fld"><span class="lbl">Date of closure</span><input type="date" id="m-closed" value="${h(c.closed)}"></label>
+    <label class="fld"><span class="lbl">Verified by</span><input type="text" id="m-ver" list="dl-names" value="${h(c.verifiedBy)}"></label>
+    <div class="fld" id="m-warn" style="justify-content:flex-end"></div>${namesDL()}`,
+    `${id ? `<button class="btn" type="button" data-act="del-comment" data-id="${id}" style="margin-right:auto">Delete</button>` : ''}<button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">${id ? 'Save changes' : 'Add comment'}</button>`);
+  const warn = () => {
+    const st = $('#m-status').value, ver = $('#m-ver').value.trim(), resp = $('#m-resp').value.trim();
+    let w = '';
+    if (st === 'Closed' && !ver) w = 'Closing needs a Verified by name.';
+    else if (ver && norm(ver) === norm(resp)) w = 'Verifier is the responsible engineer. Use an independent verifier.';
+    else if (ver && M.team.designer && norm(ver) === norm(M.team.designer)) w = 'Verifier is the Design Engineer. Use an independent verifier.';
+    $('#m-warn').innerHTML = w ? `<span class="small" style="color:var(--red);font-weight:600">${h(w)}</span>` : '';
+    return w;
+  };
+  $('#m-status').onchange = () => { if ($('#m-status').value === 'Closed') { if (!$('#m-closed').value) $('#m-closed').value = todayStr(); if (!$('#m-ver').value) $('#m-ver').value = U.acting || ''; } warn(); };
+  $('#m-ver').oninput = warn; $('#m-resp').oninput = warn; warn();
+  $('#mform').onsubmit = async e => {
+    e.preventDefault();
+    const st = $('#m-status').value;
+    if (st === 'Closed' && !$('#m-ver').value.trim()) { warn(); $('#m-ver').focus(); return; }
+    const data = { no, topic: $('#m-topic').value.trim(), page: $('#m-page').value.trim(), ctype: $('#m-ctype').value, doc: $('#m-doc').value.trim(), stage: +$('#m-stage').value, desc: $('#m-desc').value.trim(), sev: $('#m-sev').value, status: st, reviewer: $('#m-reviewer').value.trim(), resp: $('#m-resp').value.trim(), action: $('#m-action').value.trim(), raised: $('#m-raised').value, closed: st === 'Closed' ? ($('#m-closed').value || todayStr()) : $('#m-closed').value, verifiedBy: $('#m-ver').value.trim() };
+    const cid = id || ('c' + Date.now().toString(36));
+    closeModal();
+    await write('registers', key(U.rid, v), { comments: { [cid]: data } });
+    toast(id ? 'Comment updated' : 'Comment added');
+  };
+}
+
+function openItemModal(v, kind, id, stage) {
+  const { cl } = bundle(v);
+  const x = id ? cl[kind][id] : { stage: stage || 1, group: '', text: '' };
+  const groups = [...new Set(items(cl, 'points').filter(i => i.stage === (x.stage)).map(i => i.group).filter(Boolean))];
+  modal(id ? 'Edit checklist item' : (kind === 'master' ? 'Add master checklist item' : 'Add review point'), `
+    <label class="fld full"><span class="lbl">Item</span><input type="text" id="m-text" value="${h(x.text)}" required></label>
+    <label class="fld"><span class="lbl">Stage</span><select id="m-stage">${STAGES.map((s, i) => `<option value="${i + 1}"${x.stage === i + 1 ? ' selected' : ''}>S${i + 1} ${h(s)}</option>`).join('')}</select></label>
+    ${kind === 'points' ? `<label class="fld"><span class="lbl">Group</span><input type="text" id="m-group" value="${h(x.group)}" list="dl-groups" placeholder="e.g. Code compliance"><datalist id="dl-groups">${groups.map(g => `<option value="${h(g)}">`).join('')}</datalist></label>` : '<div></div>'}`,
+    `${id ? `<button class="btn" type="button" data-act="del-item" data-kind="${kind}" data-id="${id}" style="margin-right:auto">Remove item</button>` : ''}<button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">${id ? 'Save' : 'Add'}</button>`);
+  $('#mform').onsubmit = async e => {
+    e.preventDefault();
+    const text = $('#m-text').value.trim(); if (!text) return;
+    const data = { text, stage: +$('#m-stage').value };
+    if (kind === 'points') data.group = $('#m-group').value.trim();
+    let iid = id;
+    if (!id) { iid = 'u' + Date.now().toString(36); Object.assign(data, { status: 'Not Started', remarks: '', by: '', at: '', order: Math.max(0, ...items(cl, kind).map(i => i.order || 0)) + 1 }); if (kind === 'master') data.group = ''; }
+    closeModal();
+    await write('checklists', key(U.rid, v), { [kind]: { [iid]: data } });
+    toast(id ? 'Item updated' : 'Item added');
+  };
+}
+
+function confirmModal(title, msg, label, fn) {
+  modal(title, `<p class="full" style="margin:0">${msg}</p>`, `<button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">${h(label)}</button>`);
+  $('#mform').onsubmit = e => { e.preventDefault(); closeModal(); fn(); };
+}
+
+function buildVertical(vt) {
+  const points = {}, master = {}; let o = 0;
+  vt.points.forEach((arr, si) => arr.forEach(([group, text], i) => { o++; points[`p${si + 1}-${pad(i + 1, 2)}`] = { stage: si + 1, group, text, status: 'Not Started', remarks: '', order: o, by: '', at: '' }; }));
+  vt.master.forEach(([text, stage], i) => { master[`m${pad(i + 1, 2)}`] = { stage, text, status: 'Not Started', remarks: '', order: i + 1, by: '', at: '' }; });
+  return { points, master };
+}
+async function createVertical(rid, vt) {
+  const k = key(rid, vt.key);
+  const ok1 = await write('checklists', k, { rid, v: vt.key, ...buildVertical(vt) }, 'set');
+  const ok2 = await write('registers', k, { rid, v: vt.key, comments: {} }, 'set');
+  const ok3 = await write('packages', k, { rid, v: vt.key, team: { designer: '', checker: '', lead: '', principal: '' }, approvals: Object.fromEntries(APPROVALS.map(([a]) => [a, { status: 'Pending', by: '', at: '' }])), signoffs: {}, released: null }, 'set');
+  return ok1 && ok2 && ok3;
+}
+function openNewReview() {
+  modal('New Structural peer review', `
+    <label class="fld full"><span class="lbl">Project name</span><input type="text" id="m-proj" required placeholder="e.g. Residential Tower, Whitefield" list="dl-proj"><datalist id="dl-proj">${[...new Set(Object.values(S.reviews).map(r => r.project))].map(p => `<option value="${h(p)}">`).join('')}</datalist></label>
+    <label class="fld"><span class="lbl">Deliverable stage</span><select id="m-dst">${DST.map(s => `<option${s === (U.dstage !== 'all' ? U.dstage : 'GFC') ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="fld"><span class="lbl">Location</span><input type="text" id="m-loc" placeholder="City"></label>
+    <label class="fld full"><span class="lbl">Principal Consultant (firm whose design is reviewed)</span><input type="text" id="m-pc"></label>
+    <label class="fld full"><span class="lbl">Client</span><input type="text" id="m-client"></label>
+    <p class="full muted small" style="margin:0">Peer Review is a Structural (STR) service. The review is created with the standard DesignTree Structural checklist; you can edit or add items afterwards.</p>`,
+    `<button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">Create review</button>`);
+  $('#mform').onsubmit = async e => {
+    e.preventDefault();
+    const project = $('#m-proj').value.trim(); if (!project) return;
+    const stage = $('#m-dst').value;
+    const rid = (project.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'review') + '-' + stage.toLowerCase() + '-' + Date.now().toString(36).slice(-4);
+    const meta = { project, stage, service: 'STR', location: $('#m-loc').value.trim(), consultant: $('#m-pc').value.trim(), client: $('#m-client').value.trim(), created: todayStr() };
+    closeModal(); toast('Creating review…');
+    let ok = true;
+    for (const vt of VERT) ok = (await createVertical(rid, vt)) && ok;
+    ok = (await write('reviews', rid, meta, 'set')) && ok;
+    if (ok) { U.rid = rid; LS.set('dt-rid', rid); if (U.dstage !== 'all' && U.dstage !== stage) { U.dstage = stage; LS.set('dt-dstage', stage); } U.view = SCOPE; toast('Review created'); render(); }
+  };
+}
+
+/* ---------- exports ---------- */
+const latin = s => String(s ?? '').replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/·/g, '-').replace(/✓/g, 'Y').replace(/[^\x00-\xFF]/g, '');
+function exportRows(v, what) {
+  const M = metrics(v), vt = VMAP[v];
+  if (what === 'checklist') {
+    const head = ['Type', 'Stage', 'Group', 'Item', 'Status', 'Stamped by', 'Date', 'Remarks'];
+    const rows = M.m.map(x => ['Master', 'S' + x.stage, '', x.text, x.status, x.by, x.at, x.remarks]).concat(M.p.map(x => ['Review point', 'S' + x.stage, x.group, x.text, x.status, x.by, x.at, x.remarks]));
+    return { head, rows, title: 'Design Review Checklist', widths: [12, 7, 22, 52, 12, 16, 11, 40] };
+  }
+  const head = ['#', 'Document', 'Topic', 'Page/Detail', 'Round', 'Comment Date', 'DT Comment/Question (latest)', 'Response Date', 'Response to Comment/Question (latest)', 'Status'];
+  const sorted = M.cs.sort((a, b) => a.no - b.no);
+  const rows = sorted.map(c => { const rs = roundsOf(c), x = rs[rs.length - 1] || {}; const d = rs.filter(y => y.dText).pop() || {}; return [c.no, c.doc, c.topic || '', c.page || '', 'R' + rs.length, dmy(d.dDate), d.dText || c.desc, dmy(x.rDate), x.rText || '', c.status]; });
+  const logHead = ['Comment No.', 'Round', 'Date', 'From', 'Name', 'Entry', 'Text', 'Status after'];
+  const logRows = sorted.flatMap(c => threadOf(c).map(e => [`${vt.code}-${pad(c.no)}`, 'R' + e.round, e.at || '', e.party === 'PC' ? 'Principal Consultant' : 'DesignTree', e.by || '', KINDL[e.kind] || e.kind, e.text || '', e.after || '']));
+  return { head, rows, logHead, logRows, title: 'Review Comment Register', widths: [6, 22, 18, 18, 7, 12, 56, 12, 50, 11] };
+}
+async function doExport(v, what, fmt) {
+  if (!S.dl) return;
+  const R = S.reviews[U.rid], vt = VMAP[v], { head, rows, title, widths, logHead, logRows } = exportRows(v, what);
+  const base = `DesignTree_${vt.code}_${what === 'checklist' ? 'Checklist' : fmt === 'xlsx' ? 'CMT-LOG' : 'CommentRegister'}_${(R.project || 'review').replace(/[^A-Za-z0-9]+/g, '-')}_${R.stage}_${todayStr()}`;
+  try {
+    let blob;
+    if (fmt === 'xlsx' && what === 'register') {
+      toast('Preparing response sheet…');
+      blob = await responseWorkbook(v);
+    } else if (fmt === 'xlsx') {
+      if (!window.XLSX) throw new Error('Spreadsheet library did not load');
+      const meta = [[`DesignTree Service Consultants Pvt. Ltd. - ${title}`], [`Project: ${R.project} | Deliverable stage: ${R.stage} | Vertical: ${vt.name}`], [`Exported ${todayStr()} by ${U.acting || '-'}`], []];
+      const ws = XLSX.utils.aoa_to_sheet(meta.concat([head], rows));
+      ws['!cols'] = widths.map(w => ({ wch: w }));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, what === 'checklist' ? 'Checklist' : 'Comment Register');
+      if (logRows) { const ws2 = XLSX.utils.aoa_to_sheet([[`Comment dialogue log - ${vt.name} - ${R.project} (${R.stage})`], []].concat([logHead], logRows)); ws2['!cols'] = [11, 7, 11, 20, 18, 22, 90, 12].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws2, 'Dialogue Log'); }
+      blob = new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    } else {
+      if (!window.jspdf) throw new Error('PDF library did not load');
+      const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(latin(`DesignTree - ${title}: ${vt.name}`), 12, 14);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(latin(`${R.project} | ${R.stage} | Exported ${todayStr()} by ${U.acting || '-'}`), 12, 20);
+      const M = metrics(v); doc.text(latin(`Package status: ${M.status.label} | Master checklist ${M.masterPct}% | Stages signed off ${M.signedCount}/7 | Open comments ${M.open.length}`), 12, 25);
+      doc.autoTable({ head: [head.map(latin)], body: rows.map(r => r.map(latin)), startY: 29, styles: { fontSize: 7, cellPadding: 1.5, overflow: 'linebreak' }, headStyles: { fillColor: [30, 79, 122] }, margin: { left: 12, right: 12 },
+        columnStyles: what === 'register' ? { 6: { cellWidth: 70 }, 8: { cellWidth: 65 } } : { 3: { cellWidth: 80 }, 7: { cellWidth: 60 } } });
+      if (logRows && logRows.length) { doc.addPage(); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(latin(`Comment dialogue log: ${vt.name}`), 12, 14);
+        doc.autoTable({ head: [logHead], body: logRows.map(r => r.map(latin)), startY: 19, styles: { fontSize: 7, cellPadding: 1.5, overflow: 'linebreak' }, headStyles: { fillColor: [30, 79, 122] }, margin: { left: 12, right: 12 }, columnStyles: { 6: { cellWidth: 120 } } }); }
+      blob = doc.output('blob');
+    }
+    const res = await S.dl.save({ filename: base + '.' + fmt, data: blob });
+    if (res && res.status === 'saved') toast('File saved');
+  } catch (e) { if (e && e.code === 'declined') return; toast('Export failed: ' + ((e && e.message) || e)); }
+}
+
+/* ---------- events ---------- */
+let toastT;
+function toast(m) { let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act, v = U.view;
+  if (a === 'ovl' && e.target !== el) return;
+  switch (a) {
+    case 'ovl': case 'close': closeModal(); break;
+    case 'view': U.view = el.dataset.v; setHash(U.view); render(); window.scrollTo(0, 0); break;
+    case 'sub': U.sub = el.dataset.sub; render(); break;
+    case 'clmode': U.clMode = el.dataset.m; render(); break;
+    case 'goto-stage': case 'heat': {
+      if (a === 'heat') { if (el.dataset.rid) { U.rid = el.dataset.rid; LS.set('dt-rid', U.rid); } U.view = el.dataset.v; setHash(U.view); }
+      U.sub = 'checklist'; U.clMode = 'points'; U.open[U.view + el.dataset.s] = true; render();
+      const d = document.getElementById('stage-' + el.dataset.s); if (d) d.scrollIntoView({ block: 'start', behavior: 'smooth' }); break;
+    }
+    case 'goto': U.rid = el.dataset.rid; LS.set('dt-rid', U.rid); U.view = el.dataset.v; U.sub = 'approval'; setHash(U.view); render(); window.scrollTo(0, 0); break;
+    case 'sort': { const k = el.dataset.k; U.sort = { k, dir: U.sort.k === k ? -U.sort.dir : 1 }; render(); break; }
+    case 'new-comment':
+      if (S.snapshot) { modal('Add comments in the live dashboard', `<p class="full" style="margin:0">This file is a read-only copy saved on ${h(fmtD(S.snapshot.at.slice(0, 10)))}. Comments added here could not be shared with the team.</p><p class="full" style="margin:0">Open the live DesignTree Structural Peer Review dashboard to add comments:</p><p class="full mono" style="margin:0;user-select:all">${LIVE_URL}</p>`, `<button class="btn" type="button" data-act="close">Close</button><a class="btn pri" href="${LIVE_URL}" target="_blank" rel="noopener">Open live dashboard</a>`); break; }
+      if (!S.db) { toast('The shared review data has not loaded yet. Wait a moment and try again.'); break; }
+      openCommentModal(v); break;
+    case 'edit-comment': if (S.canWrite) openCommentModal(v, el.dataset.id); break;
+    case 'thread': openThread(el.dataset.rid || U.rid, el.dataset.v || v, el.dataset.id); break;
+    case 'edit-details': { const { rid, vv, id } = el.dataset; closeModal(); U.rid = rid; openCommentModal(vv, id); break; }
+    case 'pick-party': U.party = el.dataset.p; LS.set('dt-party', U.party); el.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); renderActing(); break;
+    case 'del-comment': { const id = el.dataset.id; confirmModal('Delete comment', 'This removes the comment from the register for everyone. Closed comments are normally kept as a record.', 'Delete comment', () => write('registers', key(U.rid, v), { comments: { [id]: { deleted: true, deletedBy: U.acting, deletedAt: todayStr() } } }).then(ok => ok && toast('Comment deleted'))); break; }
+    case 'add-item': openItemModal(v, el.dataset.kind, null, +el.dataset.s || 1); break;
+    case 'edit-item': openItemModal(v, el.dataset.kind, el.dataset.id); break;
+    case 'del-item': { const { kind, id } = el.dataset; confirmModal('Remove item', 'The item is removed from this review\'s checklist for everyone.', 'Remove item', () => write('checklists', key(U.rid, v), { [kind]: { [id]: { deleted: true } } }).then(ok => ok && toast('Item removed'))); break; }
+    case 'sign': if (needActing()) break; write('packages', key(U.rid, v), { signoffs: { [el.dataset.s]: stamp() } }).then(ok => ok && toast(`Stage ${el.dataset.s} marked complete`)); break;
+    case 'unsign': write('packages', key(U.rid, v), { signoffs: { [el.dataset.s]: null } }).then(ok => ok && toast('Sign-off withdrawn')); break;
+    case 'release': if (needActing()) break; confirmModal('Release for issue', `Release the ${h(VMAP[v].name)} package of ${h(S.reviews[U.rid].project)} (${h(S.reviews[U.rid].stage)}) for issue? This is recorded against your name.`, 'Release for issue', () => write('packages', key(U.rid, v), { released: stamp() }).then(ok => ok && toast('Released for Issue'))); break;
+    case 'unrelease': write('packages', key(U.rid, v), { released: null }).then(ok => ok && toast('Release withdrawn')); break;
+    case 'export': { const d = el.closest('details'); if (d) d.open = false; doExport(v, el.dataset.what, el.dataset.fmt); break; }
+    case 'pick-me': openActingModal(); break;
+    case 'snapshot': downloadSnapshot(); break;
+    case 'upload-log': { const fi = $('#up-file'); if (fi) fi.click(); break; }
+    case 'inline-respond': {
+      const id = el.dataset.id, ta = $('#ir-' + id), tx = ta ? ta.value.trim() : '';
+      if (!tx) { if (ta) ta.focus(); toast('Type the response first.'); break; }
+      if (needActing()) break;
+      const c = bundle(v).reg.comments[id], pc = pcName(U.rid);
+      ta.blur(); pendingRender = false;
+      addEntry(U.rid, v, id, { party: 'PC', kind: 'response', by: U.party === 'PC' ? U.acting : pc, text: tx, after: 'Responded' }, { status: 'Responded', action: tx, respondedAt: todayStr() }).then(ok => ok && toast('Response recorded'));
+      break;
+    }
+    case 'inline-keep': case 'inline-close': {
+      const id = el.dataset.id, ta = $('#id-' + id), tx = ta ? ta.value.trim() : '';
+      if (a === 'inline-keep' && !tx) { if (ta) ta.focus(); toast('Write the further comment before keeping it open.'); break; }
+      if (needActing()) break;
+      if (ta) ta.blur(); pendingRender = false;
+      if (a === 'inline-keep') addEntry(U.rid, v, id, { party: 'DT', kind: 'followup', by: U.acting, text: tx, after: 'Open' }, { status: 'Open' }).then(ok => ok && toast('Kept open – next round sent to consultant'));
+      else addEntry(U.rid, v, id, { party: 'DT', kind: 'close', by: U.acting, text: tx, after: 'Closed' }, { status: 'Closed', closed: todayStr(), verifiedBy: U.acting }).then(ok => ok && toast('Comment closed'));
+      break;
+    }
+    case 'do-import': doImport(); break;
+    case 'pick-name': U.acting = el.dataset.n; LS.set('dt-acting', U.acting); closeModal(); toast('Hello, ' + U.acting.split(' ')[0]); break;
+    case 'set-status': {
+      if (el.getAttribute('aria-pressed') === 'true') break;
+      if (needActing()) break;
+      const st = el.dataset.st;
+      el.parentElement.querySelectorAll('.sb').forEach(b => b.setAttribute('aria-pressed', b === el));
+      write('checklists', key(U.rid, v), { [el.dataset.kind]: { [el.dataset.id]: { status: st, ...(st === 'Not Started' ? { by: '', at: '' } : stamp()) } } });
+      break;
+    }
+    case 'filter-comments': U.sub = 'register'; U.f = { q: '', stage: el.dataset.s || '', sev: '', status: '', overdue: false }; render(); break;
+    case 'wk-respond': openRespondModal(el.dataset.rid, el.dataset.v, el.dataset.id); break;
+    case 'wk-verify': openVerifyModal(el.dataset.rid, el.dataset.v, el.dataset.id); break;
+    case 'wk-open': U.rid = el.dataset.rid; LS.set('dt-rid', U.rid); U.view = el.dataset.v; U.sub = el.dataset.sub || 'checklist'; if (el.dataset.s) { U.clMode = 'points'; U.open[U.view + el.dataset.s] = true; } setHash(U.view); render(); { const d = el.dataset.s && document.getElementById('stage-' + el.dataset.s); if (d) d.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); } break;
+    case 'wk-sign': if (needActing()) break; write('packages', key(el.dataset.rid, el.dataset.v), { signoffs: { [el.dataset.s]: stamp() } }).then(ok => ok && toast(`Stage ${el.dataset.s} marked complete`)); break;
+    case 'jump': { const t = document.getElementById(el.dataset.to); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); break; }
+    case 'new-review': openNewReview(); break;
+    case 'add-vertical': createVertical(U.rid, VMAP[el.dataset.v]).then(ok => ok && toast('Checklist loaded')); break;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#modal-root').firstChild) closeModal();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-act], .blk[data-act]')) { e.preventDefault(); e.target.click(); }
+});
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details[data-tog]')) U.open[d.dataset.tog] = d.open; }, true);
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'sel-review') { U.rid = el.value; LS.set('dt-rid', U.rid); render(); return; }
+  if (el.id === 'sel-dstage') { U.dstage = el.value; LS.set('dt-dstage', U.dstage); render(); return; }
+  if (el.id === 'up-file') { const fl = el.files && el.files[0]; el.value = ''; if (fl) importLog(U.view, fl); return; }
+  if (el.id === 'f-onlyopen') { U.onlyOpen = el.checked; render(); return; }
+  const c = el.dataset.chg; if (!c) return;
+  const v = U.view;
+  if (c === 'item-status') {
+    if (needActing()) { render(); return; }
+    const st = el.value; const data = { status: st, ...(st === 'Not Started' ? { by: '', at: '' } : stamp()) };
+    el.className = 'stsel ' + stCls(st);
+    write('checklists', key(U.rid, v), { [el.dataset.kind]: { [el.dataset.id]: data } });
+  } else if (c === 'item-remark') {
+    write('checklists', key(U.rid, v), { [el.dataset.kind]: { [el.dataset.id]: { remarks: el.value.trim() } } });
+  } else if (c === 'team') {
+    write('packages', key(U.rid, v), { team: { [el.dataset.role]: el.value.trim() } });
+  } else if (c === 'appr') {
+    if (needActing()) { render(); return; }
+    const st = el.value;
+    write('packages', key(U.rid, v), { approvals: { [el.dataset.k]: { status: st, ...(st === 'Pending' ? { by: '', at: '' } : stamp()) } } });
+  } else if (c === 'f') {
+    const f = el.dataset.f; U.f[f] = el.type === 'checkbox' ? el.checked : el.value;
+    if (f !== 'q') render();
+  }
+});
+document.addEventListener('input', e => { if (e.target.id === 'f-q') { U.f.q = e.target.value; clearTimeout(window._qT); window._qT = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = $('#f-q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 250); } });
+window.addEventListener('hashchange', () => { const hsh = location.hash.slice(1); if (hsh === 'portfolio' || hsh === 'mywork' || VMAP[hsh]) { U.view = hsh; render(); } });
+
+/* ---------- boot ---------- */
+(function () { const hsh = location.hash.slice(1); if (hsh === 'portfolio' || hsh === 'mywork' || VMAP[hsh]) U.view = hsh; })();
+render();
+(async function boot() {
+  if (window.__DT_SNAPSHOT__) {
+    const D = window.__DT_SNAPSHOT__;
+    ['reviews', 'checklists', 'registers', 'packages'].forEach(c => { S[c] = D.data[c] || {}; });
+    S.loaded = 4; S.canWrite = false; S.snapshot = D;
+    if (!location.hash) U.view = 'portfolio';
+    S.dl = { save: async ({ filename, data }) => { const b = data instanceof Blob ? data : new Blob([data]); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); return { status: 'saved' }; } };
+    render(); return;
+  }
+  if (!window.claude || !window.claude.use) { S.noDb = true; render(); return; }
+  claude.use('downloads').then(d => { S.dl = d; render(); });
+  claude.use('user').then(async u => {
+    if (!u) return;
+    try { const w = await u.can('data.write'); S.writeHint = w; } catch (e) { }
+    if (!U.acting) { try { const me = await u.me(); if (me && me.name) { U.acting = me.name; render(); } } catch (e) { } }
+  });
+  const db = await claude.use('db');
+  if (!db) { S.noDb = true; render(); return; }
+  S.db = db;
+  ['reviews', 'checklists', 'registers', 'packages'].forEach(col => {
+    let first = true;
+    db.collection(col).onSnapshot(snap => {
+      const m = {}; snap.docs.forEach(d => { if (!d.exists) return; const x = d.data(); if (col !== 'reviews' && x && x.v && !VMAP[x.v]) return; if (col !== 'reviews' && !x.v && !d.id.endsWith('__' + SCOPE)) return; m[d.id] = x; }); S[col] = m;
+      if (first) { first = false; S.loaded++; }
+      requestRender();
+    }, err => { toast('Live updates stopped: ' + err.message); });
+  });
+})();
+</script>
+
+</body></html>

@@ -8,7 +8,7 @@ import { deliverablesApi, drawingsApi, revisionsApi } from '../lib/workApi.js';
 import { rfiApi } from '../lib/functionsApi.js';
 import { SUPER_ROLES } from '../lib/session.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { SpocServiceHandover } from '../components/ServiceHandoverPanel.jsx';
 import DataTable from '../components/DataTable.jsx';
@@ -17,6 +17,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import { meetingsApi } from '../lib/phase4bApi.js';
 import SpocMeetings from '../components/meetings/SpocMeetings.jsx';
+import { filterProjects } from '../lib/projectSearch.js';
 
 const SpocDailyWork = lazy(() => import('../components/work/SpocDailyWork.jsx'));
 
@@ -92,7 +93,7 @@ function useCoordinationMetrics(myAllocs) {
   const overdue = useMemo(() => {
     const now = Date.now();
     return myRevisions.filter((r) => {
-      const d = r?.due ?? r?.dueDate ?? r?.targetDate ?? null;
+      const d = r?.resubmissionDue ?? r?.due ?? r?.dueDate ?? r?.targetDate ?? null;
       return d != null && Number.isNaN(Date.parse(d)) === false && Date.parse(d) < now;
     });
   }, [myRevisions]);
@@ -116,20 +117,34 @@ function useCoordinationMetrics(myAllocs) {
   };
 }
 
+const itemProjectId = (r) => String(r?.project?._id ?? r?.project?.id ?? r?.project ?? r?.projectId ?? '');
+const oneLine = (...parts) => parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+const shortDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '');
+const rfiRow = (r) => ({ key: `rfi-${r._id}`, pid: itemProjectId(r), what: oneLine('RFI', r.rfiNo, r.subject ?? r.description) });
+const revisionRow = (r, late) => ({ key: `rev-${r._id}`, pid: itemProjectId(r), what: oneLine(late ? 'Overdue revision' : 'Revision', r.revNo, r.drawing ?? r.details) });
+
+// 01 Dec 2026: every card opens a dropdown of its projects / items; a row opens that project page.
 function CoordinationKpis({ myAllocs }) {
   const { weekMeetings, myRevisions, overdue, openRfis, meetingsLoading } = useCoordinationMetrics(myAllocs);
-  return (
-    <div className="kpi-grid cols-4">
-      <KpiCard label="My projects" value={myAllocs.length} accent="blueprint" />
-      <KpiCard label="Open alerts" value={overdue.length + openRfis.length} accent="rust" />
-      <KpiCard label="Meetings this week" value={meetingsLoading ? '…' : weekMeetings.length} accent="teal" />
-      <KpiCard label="Pending my action" value={myRevisions.length + openRfis.length} accent="amber" />
-    </div>
-  );
+  const projects = new Map(myAllocs.map((a) => [String(allocProjectId(a) ?? ''), a.project]));
+  const late = new Set(overdue.map((r) => String(r._id)));
+  const cards = [
+    { key: 'projects', label: 'My projects', accent: 'blueprint', value: myAllocs.length,
+      rows: myAllocs.filter(allocProjectId).map((a) => ({ key: `p-${allocProjectId(a)}`, pid: String(allocProjectId(a)) })), empty: 'No projects' },
+    { key: 'alerts', label: 'Open alerts', accent: 'rust', value: overdue.length + openRfis.length,
+      rows: [...overdue.map((r) => revisionRow(r, true)), ...openRfis.map(rfiRow)], empty: 'No open alerts' },
+    { key: 'meetings', label: 'Meetings this week', accent: 'teal', value: meetingsLoading ? '…' : weekMeetings.length,
+      rows: weekMeetings.map((m) => ({ key: `m-${m._id}`, pid: itemProjectId(m), what: oneLine(shortDate(m.date), m.time, m.title) })), empty: 'No meetings this week' },
+    { key: 'pending', label: 'Pending my action', accent: 'amber', value: myRevisions.length + openRfis.length,
+      rows: [...myRevisions.map((r) => revisionRow(r, late.has(String(r._id)))), ...openRfis.map(rfiRow)], empty: 'Nothing pending' },
+  ];
+  return <KpiDropGrid cards={cards} projects={projects} />;
 }
+
 
 function OverviewTab({ myAllocs, activeProjects, activeLoading }) {
   const [selectedId, setSelectedId] = useState(null);
+  const [projectSearch, setProjectSearch] = useState('');
   const effectiveId = selectedId ?? allocProjectId(myAllocs[0]) ?? null;
 
   const detail = useQuery({
@@ -147,7 +162,7 @@ function OverviewTab({ myAllocs, activeProjects, activeLoading }) {
 
   return (
     <>
-      <Panel title="My projects">
+      <Panel title="My projects" search={{ value: projectSearch, onChange: setProjectSearch }}>
         <DataTable
           columns={[
             { key: 'name', label: 'Project', render: (r) => r.name ?? r.code ?? '—' },
@@ -156,11 +171,11 @@ function OverviewTab({ myAllocs, activeProjects, activeLoading }) {
             { key: 'completion', label: 'Progress', render: (r) => (r.completion != null ? `${r.completion}%` : r.progress ?? '—') },
             { key: 'status', label: 'Status', render: (r) => <StatusPill tone={statusTone(r.status)}>{r.status ?? '—'}</StatusPill> },
           ]}
-          rows={myAllocs.length > 0 ? myAllocs.map((a) => {
+          rows={filterProjects(myAllocs.length > 0 ? myAllocs.map((a) => {
             const projItem = activeProjects.find((p) => String(p._id ?? p.id ?? '') === String(allocProjectId(a) ?? '')) ?? activeProjects.find((p) => p.name === allocProjectLabel(a)) ?? {};
             return { ...projItem, name: projItem.name ?? projItem.code ?? allocProjectLabel(a) ?? '—' };
-          }) : activeProjects}
-          emptyText="No active projects."
+          }) : activeProjects, projectSearch)}
+          emptyText={projectSearch.trim() ? 'No projects match your search.' : 'No active projects.'}
         />
       </Panel>
 
@@ -224,6 +239,7 @@ function OverviewTab({ myAllocs, activeProjects, activeLoading }) {
 }
 
 function OtherProjectsTab({ myAllocs, activeProjects, activeLoading }) {
+  const [projectSearch, setProjectSearch] = useState('');
   const myIds = useMemo(
     () => new Set(myAllocs.map(allocProjectId).filter(Boolean).map(String)),
     [myAllocs],
@@ -288,12 +304,13 @@ function OtherProjectsTab({ myAllocs, activeProjects, activeLoading }) {
   return (
     <Panel
       title="Other projects (view only)"
+      search={{ value: projectSearch, onChange: setProjectSearch }}
       sub="Limited, view-only status for projects allotted to other SPOCs — enough to stand in for a meeting, without detailed project or task-level information."
     >
-      {others.length === 0 ? (
-        <EmptyState text="No other active projects." />
+      {filterProjects(others, projectSearch).length === 0 ? (
+        <EmptyState text={projectSearch.trim() ? 'No projects match your search.' : 'No other active projects.'} />
       ) : (
-        others.map((p) => {
+        filterProjects(others, projectSearch).map((p) => {
           const pid = String(p._id ?? p.id ?? '');
           const dels = [...(delsBy.get(pid) ?? [])].sort((a, b) =>
             String(b.updatedAt ?? b.createdAt ?? '').localeCompare(String(a.updatedAt ?? a.createdAt ?? ''))).slice(0, 2);

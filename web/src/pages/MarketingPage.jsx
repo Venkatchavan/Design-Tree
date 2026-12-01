@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { filterProjects } from '../lib/projectSearch.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as XLSX from 'xlsx';
 import { marketingApi } from '../lib/phase4aApi.js';
 import { docsApi, fileUrl } from '../lib/docsApi.js';
 import Panel from '../components/Panel.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid, { projectDropRows } from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
@@ -512,6 +514,7 @@ function stageDisplay(r) {
 
 function DirectorMarketingView() {
   const [search, setSearch] = useState('');
+  const [portfolioSearch, setPortfolioSearch] = useState('');
   const [contactType, setContactType] = useState('');
   const [briefProjectId, setBriefProjectId] = useState('');
 
@@ -573,12 +576,12 @@ function DirectorMarketingView() {
         <div className="page-sub">Project details for marketing and portfolio use — no billing, staffing or technical data</div>
       </div>
 
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Portfolio projects" value={summary.portfolio ?? portfolioRows.length} accent="blueprint" />
-        <KpiCard label="Completed" value={summary.completed ?? 0} accent="forest" />
-        <KpiCard label="Ongoing" value={portfolioRows.filter((x) => x.status === "Active").length} accent="teal" />
-        <KpiCard label="Marketing-ready" value={summary.ready ?? 0} accent="copper" />
-      </div>
+      <KpiDropGrid cards={[
+        { key: 'portfolio', label: 'Portfolio projects', value: summary.portfolio ?? portfolioRows.length, accent: 'blueprint', rows: projectDropRows(portfolioRows) },
+        { key: 'completed', label: 'Completed', value: summary.completed ?? 0, accent: 'forest', rows: projectDropRows(portfolioRows.filter((x) => x.status === 'Completed')) },
+        { key: 'ongoing', label: 'Ongoing', value: portfolioRows.filter((x) => x.status === 'Active').length, accent: 'teal', rows: projectDropRows(portfolioRows.filter((x) => x.status === 'Active')) },
+        { key: 'ready', label: 'Marketing-ready', value: summary.ready ?? 0, accent: 'copper', rows: projectDropRows(portfolioRows.filter((x) => x.marketingReady)) },
+      ]} />
 
       {(portfolio.error || allContacts.error) && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>
@@ -586,7 +589,7 @@ function DirectorMarketingView() {
         </div>
       )}
 
-      <Panel title="Portfolio projects" sub="Click a project for its marketing brief">
+      <Panel title="Portfolio projects" sub="Click a project for its marketing brief" search={{ value: portfolioSearch, onChange: setPortfolioSearch }}>
         {portfolio.isLoading ? (
           <EmptyState text="Loading portfolio…" />
         ) : (
@@ -608,8 +611,8 @@ function DirectorMarketingView() {
                 ),
               },
             ]}
-            rows={portfolioRows}
-            emptyText="No portfolio projects yet."
+            rows={filterProjects(portfolioRows, portfolioSearch)}
+            emptyText={portfolioSearch.trim() ? 'No projects match your search.' : 'No portfolio projects yet.'}
             onRowClick={(r) => setBriefProjectId(r.id)}
           />
         )}

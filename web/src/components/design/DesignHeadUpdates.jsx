@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { filterProjects } from '../../lib/projectSearch.js';
 import { useQuery } from '@tanstack/react-query';
 import { projectsApi, request, workEntriesApi } from '../../lib/api.js';
 import { deliverablesApi, revisionsApi } from '../../lib/workApi.js';
@@ -88,6 +89,7 @@ export function DesignKpiRow() {
 }
 
 export function TeamClientUpdates() {
+  const [projectSearch, setProjectSearch] = useState('');
   const projectsQ = useQuery({ queryKey: ['dmh-projects'], queryFn: () => projectsApi.list({}) });
   const delsQ = useQuery({ queryKey: ['dmh-deliverables'], queryFn: () => deliverablesApi.list({}) });
   const rfisQ = useQuery({ queryKey: ['dmh-rfis'], queryFn: () => rfiApi.list({}) });
@@ -226,7 +228,7 @@ export function TeamClientUpdates() {
         />
       </Panel>
 
-      <Panel title="Projects & meetings" sub="Every project the SPOC coordinates, with upcoming meetings">
+      <Panel title="Projects & meetings" sub="Every project the SPOC coordinates, with upcoming meetings" search={{ value: projectSearch, onChange: setProjectSearch }}>
         <DataTable
           columns={[
             { key: 'project', label: 'Project', render: (r) => r.name ?? '—' },
@@ -242,8 +244,8 @@ export function TeamClientUpdates() {
               },
             },
           ]}
-          rows={projectRows}
-          emptyText="No projects yet."
+          rows={filterProjects(projectRows, projectSearch)}
+          emptyText={projectSearch.trim() ? 'No projects match your search.' : 'No projects yet.'}
         />
       </Panel>
     </>

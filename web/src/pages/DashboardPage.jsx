@@ -20,6 +20,7 @@ import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { principalLeadNames } from '../lib/projectRoster.js';
+import { filterProjects } from '../lib/projectSearch.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
@@ -45,6 +46,7 @@ export default function DashboardPage({ bootstrap }) {
   const [service, setService] = useState('');
   const [status, setStatus] = useState('');
   const [coordOpenKpi, setCoordOpenKpi] = useState('');
+  const [coordSearch, setCoordSearch] = useState('');
 
   const isCoordinator = roleKey === 'coordinator';
   const allocQ = useQuery({
@@ -160,7 +162,11 @@ export default function DashboardPage({ bootstrap }) {
             </>
           ) : <EmptyState text="No allotted projects to show progress." />}
         </Panel>
-        <Panel title="Projects" sub={`${coordTotal} allotted project(s)`}>
+        <Panel
+          title="Projects"
+          sub={coordSearch.trim() ? `${filterProjects(coordItems, coordSearch).length} of ${coordTotal} allotted project(s)` : `${coordTotal} allotted project(s)`}
+          search={{ value: coordSearch, onChange: setCoordSearch }}
+        >
           <DataTable
             columns={[
               { key: 'name', label: 'Project', render: (p) => <><b>{p.name ?? '—'}</b><br/><span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{p.code ?? ''}</span></> },
@@ -170,8 +176,8 @@ export default function DashboardPage({ bootstrap }) {
               { key: 'completion', label: 'Completion', render: (p) => p.completion != null ? `${p.completion}%` : '—' },
               { key: 'stage', label: 'Current stage', render: (p) => p.currentStage ?? '—' },
             ]}
-            rows={coordItems}
-            emptyText="No allotted projects yet."
+            rows={filterProjects(coordItems, coordSearch)}
+            emptyText={coordSearch.trim() ? 'No allotted projects match your search.' : 'No allotted projects yet.'}
             onRowClick={(r) => navigate(`/projects/${r._id}`)}
           />
         </Panel>
@@ -273,15 +279,8 @@ export default function DashboardPage({ bootstrap }) {
       </Panel>
 
       {roleKey !== 'hr' && (
-      <Panel title={`Projects (${total})`}>
+      <Panel title={`Projects (${total})`} search={{ value: search, onChange: setSearch, label: 'Search projects' }}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-          <input
-            className="form-input"
-            style={{ maxWidth: 240 }}
-            placeholder="Search projects"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
           <select className="filter-select" value={branch} onChange={(e) => setBranch(e.target.value)}>
             <option value="">All branches</option>
             {(filters?.branches ?? branches.map((b) => b.branch)).map((b) => (

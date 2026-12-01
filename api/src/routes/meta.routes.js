@@ -52,6 +52,8 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     capabilities: {
       designTeam: designAccess.designTeam,
       stageTimeline: canAccess(role, 'stage-timeline'),
+      // KPI dropdown rows link to project pages only for logins that can open them.
+      projectDetail: canAccess(role, 'project-detail'),
       dtPeerReview: { read: dtPr.read, allot: dtPr.allot },
       travel: travelManager
         ? (TRAVEL_WRITER_ROLES.includes(role) ? 'manage' : 'read')

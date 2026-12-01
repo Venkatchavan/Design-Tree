@@ -5,6 +5,7 @@ import { billingApi } from '../lib/phase3Api.js';
 import { leaveApi, travelApi } from '../lib/phase4bApi.js';
 import Panel from '../components/Panel.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid, { uniqueProjectRows } from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import { departmentLabel } from '../lib/services.js';
@@ -221,7 +222,7 @@ export default function FinancePage({ bootstrap }) {
           {/* Summary KPIs */}
           <div className="kpi-grid cols-4" style={{ marginBottom: 16 }}>
             <KpiCard label="Total hours logged today" value={totalHoursToday.toFixed(1)} accent="violet" />
-            <KpiCard label="Projects with activity" value={projectsWithActivity} accent="forest" />
+            <KpiDropGrid inline cards={[{ key: 'activity', label: 'Projects with activity', value: projectsWithActivity, accent: 'forest', rows: uniqueProjectRows(stageItems) }]} />
             <KpiCard label="Stages in progress" value={stagesInProgress} accent="blueprint" />
             <KpiCard label="Avg. hours / stage" value={avgHoursPerStage.toFixed(1)} accent="teal" />
           </div>
