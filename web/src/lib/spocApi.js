@@ -13,7 +13,11 @@ export const spocApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  entriesList: (params = {}) => request(`/api/spoc/entries${toQuery(params)}`),
+  addServices: (id, body) =>
+    request(`/api/spoc/allocations/${id}/services`, { method: 'POST', body: JSON.stringify(body) }),
+  reviseService: (id, body) =>
+    request(`/api/spoc/allocations/${id}/services`, { method: 'PATCH', body: JSON.stringify(body) }),
+  entriesList:(params = {}) => request(`/api/spoc/entries${toQuery(params)}`),
   entriesCreate: (body) =>
     request('/api/spoc/entries', {
       method: 'POST',

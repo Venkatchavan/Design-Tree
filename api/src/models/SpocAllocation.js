@@ -17,6 +17,30 @@ const spocAllocationSchema = new mongoose.Schema(
       index: true,
     },
     services: [{ type: String, trim: true }],
+    // 02 Dec 2026: the SPOC adds services to an allocated project and revises a
+    // service together with its date. `services` stays the list other modules
+    // read; serviceDates holds each service's target date, serviceRevisions the log.
+    serviceDates: [
+      {
+        service: { type: String, trim: true, required: true },
+        date: { type: Date },
+        _id: false,
+      },
+    ],
+    serviceRevisions: [
+      {
+        action: { type: String, enum: ['Added', 'Revised'], required: true },
+        fromService: { type: String, trim: true },
+        toService: { type: String, trim: true },
+        fromDate: { type: Date },
+        toDate: { type: Date },
+        reason: { type: String, trim: true },
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        byName: { type: String, trim: true },
+        at: { type: Date, default: Date.now },
+        _id: false,
+      },
+    ],
     active: { type: Boolean, default: true },
     status: {
       type: String,

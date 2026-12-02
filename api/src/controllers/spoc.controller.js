@@ -265,3 +265,108 @@ export async function recordAllocation(req, res, next) {
     return next(err);
   }
 }
+
+// ── 02 Dec 2026: SPOC dashboard — Add services / Revise service with date ──
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+function parseDay(value) {
+  const text = String(value ?? '').trim();
+  if (!DAY.test(text)) return null;
+  const date = new Date(`${text}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+const sameDay = (a, b) => (a ? new Date(a).toISOString().slice(0, 10) : '') === (b ? new Date(b).toISOString().slice(0, 10) : '');
+
+// The allotted SPOC edits their own allocation; Design Management heads and
+// TDs (and superusers) may edit any allocation on a project they can read.
+async function editableAllocation(req, res) {
+  const { SpocAllocation } = await import('../models/SpocAllocation.js');
+  const { sameService } = await import('../utils/stageTimeline.js');
+  const alloc = await SpocAllocation.findById(req.params.id);
+  if (!alloc) { res.status(404).json({ message: 'Allocation not found.' }); return null; }
+  const me = await User.findById(req.user.id).select('employee name email');
+  if (req.user.role === 'coordinator') {
+    if (!me?.employee || String(me.employee) !== String(alloc.coordinator)) {
+      res.status(403).json({ message: 'Only the allotted SPOC can change this project\'s services.' });
+      return null;
+    }
+  } else if (!await canReadProject(req.user, alloc.project)) {
+    res.status(403).json({ message: 'Project is not assigned to you.' });
+    return null;
+  }
+  if (alloc.active === false) { res.status(400).json({ message: 'This allocation is no longer active.' }); return null; }
+  return { alloc, me, sameService };
+}
+
+async function allocationResponse(res, alloc, status = 200) {
+  await alloc.populate('project', 'name code branch currentStage status');
+  return res.status(status).json({ item: alloc });
+}
+
+export async function addAllocationServices(req, res, next) {
+  try {
+    const ctx = await editableAllocation(req, res);
+    if (!ctx) return;
+    const { alloc, me, sameService } = ctx;
+    const rows = Array.isArray(req.body?.services) ? req.body.services : [];
+    if (!rows.length) return res.status(400).json({ message: 'Choose at least one service to add.' });
+    const added = [];
+    for (const row of rows) {
+      const service = String(row?.service ?? '').trim();
+      const date = parseDay(row?.date);
+      if (!service) return res.status(400).json({ message: 'Every row needs a service.' });
+      if (!date) return res.status(400).json({ message: `Enter a valid target date for ${service}.` });
+      if ([...(alloc.services ?? []), ...added.map((a) => a.service)].some((s) => sameService(s, service))) {
+        return res.status(409).json({ message: `${service} is already allocated on this project. Use Revise service to change it.` });
+      }
+      added.push({ service, date });
+    }
+    const byName = me?.name ?? me?.email ?? '';
+    alloc.services = [...(alloc.services ?? []), ...added.map((a) => a.service)];
+    alloc.serviceDates = [...(alloc.serviceDates ?? []), ...added];
+    alloc.serviceRevisions = [
+      ...(alloc.serviceRevisions ?? []),
+      ...added.map((a) => ({ action: 'Added', toService: a.service, toDate: a.date, reason: String(req.body?.reason ?? '').trim() || undefined, by: req.user.id, byName })),
+    ];
+    await alloc.save();
+    return allocationResponse(res, alloc);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function reviseAllocationService(req, res, next) {
+  try {
+    const ctx = await editableAllocation(req, res);
+    if (!ctx) return;
+    const { alloc, me, sameService } = ctx;
+    const current = String(req.body?.service ?? '').trim();
+    const revised = String(req.body?.newService ?? '').trim() || current;
+    const date = parseDay(req.body?.date);
+    const reason = String(req.body?.reason ?? '').trim();
+    const index = (alloc.services ?? []).findIndex((s) => s === current);
+    if (index < 0) return res.status(404).json({ message: `${current || 'That service'} is not allocated on this project.` });
+    if (!date) return res.status(400).json({ message: 'Enter a valid revised date.' });
+    if (!reason) return res.status(400).json({ message: 'Give a reason for the revision.' });
+    if (revised !== current && alloc.services.some((s, i) => i !== index && sameService(s, revised))) {
+      return res.status(409).json({ message: `${revised} is already allocated on this project.` });
+    }
+    const dates = [...(alloc.serviceDates ?? [])].map((d) => ({ service: d.service, date: d.date }));
+    const dateIndex = dates.findIndex((d) => d.service === current);
+    const fromDate = dateIndex >= 0 ? dates[dateIndex].date : undefined;
+    if (revised === current && sameDay(fromDate, date)) {
+      return res.status(400).json({ message: 'Change the service or the date to record a revision.' });
+    }
+    if (dateIndex >= 0) dates[dateIndex] = { service: revised, date };
+    else dates.push({ service: revised, date });
+    alloc.services = alloc.services.map((s, i) => (i === index ? revised : s));
+    alloc.serviceDates = dates;
+    alloc.serviceRevisions = [
+      ...(alloc.serviceRevisions ?? []),
+      { action: 'Revised', fromService: current, toService: revised, fromDate, toDate: date, reason, by: req.user.id, byName: me?.name ?? me?.email ?? '' },
+    ];
+    await alloc.save();
+    return allocationResponse(res, alloc);
+  } catch (err) {
+    return next(err);
+  }
+}

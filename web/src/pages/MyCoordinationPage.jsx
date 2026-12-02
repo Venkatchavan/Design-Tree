@@ -11,6 +11,7 @@ import Panel from '../components/Panel.jsx';
 import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { SpocServiceHandover } from '../components/ServiceHandoverPanel.jsx';
+import SpocServicesPanel from '../components/SpocServicesPanel.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -1002,6 +1003,7 @@ export default function MyCoordinationPage({ bootstrap, user }) {
       <Tabs
         tabs={[
           { key: 'daily', label: 'Daily work update' },
+          { key: 'services', label: 'Services' },
           { key: 'other', label: 'Other projects' },
           { key: 'handover', label: 'Service handover' },
         ]}
@@ -1010,6 +1012,7 @@ export default function MyCoordinationPage({ bootstrap, user }) {
       />
       {tab === 'handover' && <SpocServiceHandover canSend={roleKey === 'coordinator'} />}
       {tab === 'daily' && <Suspense fallback={<p>Loading daily work…</p>}><SpocDailyWork myAllocs={myAllocs} activeProjects={activeProjects} canWrite={['coordinator', 'design_mgmt_head'].includes(roleKey)} /></Suspense>}
+      {tab === 'services' && <SpocServicesPanel myAllocs={myAllocs} canEdit={isSuper || ['coordinator', 'design_mgmt_head', 'technical_director'].includes(roleKey)} />}
       {tab === 'other' && <OtherProjectsTab myAllocs={myAllocs} activeProjects={activeProjects} activeLoading={activeQ.isLoading} />}
     </>
   );

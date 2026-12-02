@@ -7,6 +7,8 @@ import {
   requireRole,
 } from '../middlewares/requireRole.js';
 import {
+  addAllocationServices,
+  reviseAllocationService,
   createSpocEntry,
   listAllocations,
   listAllAllocations,
@@ -38,6 +40,17 @@ router.patch(
   '/allocations/:id',
   requireRole('design_mgmt_head', 'admin_billing', 'technical_director'),
   setAllocationStatus,
+);
+// SPOC dashboard: add services to an allocated project / revise a service with its date.
+router.post(
+  '/allocations/:id/services',
+  requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
+  addAllocationServices,
+);
+router.patch(
+  '/allocations/:id/services',
+  requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
+  reviseAllocationService,
 );
 router.post('/entries/:id/documents', requireSpocWriter, spocDocumentAccess, entryDocumentsUpload, attachEntryDocuments);
 router.get('/entries/:id/documents/:index', spocDocumentAccess, downloadEntryDocument);
