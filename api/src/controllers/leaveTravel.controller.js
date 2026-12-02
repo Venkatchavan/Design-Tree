@@ -77,12 +77,36 @@ async function tlScopeIds(userId) {
 // led by somebody else. Directive roles report straight to HR.
 async function requesterHasTeamLead(employeeId) {
   if (!employeeId) return false;
+  // Any team led by somebody else (a TL can lead their own team and sit in their
+  // director's team; findOne on one of them made the answer depend on DB order).
   const team = await Team.findOne({
     'members.employee': employeeId,
-    lead: { $ne: null },
+    lead: { $nin: [null, employeeId] },
   }).lean();
   if (!team) return false;
-  return String(team.lead) !== String(employeeId);
+  return teamLeadCanApprove(employeeId);
+}
+
+// 02 Dec 2026: standing service teams are often led by a director, or by someone
+// without a team-lead login. Only a team_lead login whose tlScopeIds holds the
+// requester can clear the TL step, so add that step only when such a login
+// exists; otherwise the request goes straight to HR instead of waiting forever.
+// Mirrors tlScopeIds: a TL in any team with the requester, or a TL whose
+// approverScope (led teams, PTL projects, reporting chain) includes them.
+async function teamLeadCanApprove(employeeId) {
+  const target = String(employeeId);
+  const leads = await User.find({ role: 'team_lead', isActive: { $ne: false }, employee: { $ne: null } }).select('_id employee').lean();
+  const others = leads.filter((u) => String(u.employee) !== target);
+  if (!others.length) return false;
+  const shared = await Team.find({
+    $and: [
+      { $or: [{ lead: employeeId }, { 'members.employee': employeeId }] },
+      { $or: [{ lead: { $in: others.map((u) => u.employee) } }, { 'members.employee': { $in: others.map((u) => u.employee) } }] },
+    ],
+  }).select('_id').lean();
+  if (shared.length) return true;
+  const approvers = new Set(await approverUserIdsFor(employeeId));
+  return others.some((u) => approvers.has(String(u._id)));
 }
 
 // Employee id -> the login roles attached to that employee, used to keep

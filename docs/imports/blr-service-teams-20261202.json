@@ -1,0 +1,1395 @@
+{
+  "mode": "apply",
+  "database": "mongo/designtree",
+  "branch": "DT-Karnataka",
+  "sheetsRead": 48,
+  "teamsToCreate": 46,
+  "teamsToUpdate": 0,
+  "sheetsSkipped": [
+    {
+      "file": "ELE blr.xlsx",
+      "sheet": "Shoeb Zaki",
+      "people": 11,
+      "reason": "Lead: \"Shoeb Zaki\" is Shoeb Zaki (DT-10-224), who has Exited"
+    },
+    {
+      "file": "FIRE blr.xlsx",
+      "sheet": "Pramodh Kumar S M",
+      "people": 2,
+      "reason": "Lead: \"Pramodh Kumar S M\" is Pramodh Kumar S M (DT-25-1631), who has Exited"
+    }
+  ],
+  "peopleLeftOut": [
+    {
+      "sheet": "QA/QC / Chandrasekar B N",
+      "empId": "DT-22-1049",
+      "name": "Karthik S",
+      "reason": "EMP ID not in the database"
+    },
+    {
+      "sheet": "Structural / HN Prakash",
+      "empId": "DT-25-1631",
+      "name": "Pramodh Kumar S M",
+      "reason": "Exited"
+    }
+  ],
+  "leaveImpact": {
+    "peopleGainingTeamLeadStep": 376,
+    "stayStraightToHr": 58,
+    "straightToHr": [
+      {
+        "person": "Sathisha R (DT-14-418)",
+        "team": "Electrical – Sripada VVSS Mitra"
+      },
+      {
+        "person": "P Sai Srinivas (DT-26-1830)",
+        "team": "Fire – Lokesh T C"
+      },
+      {
+        "person": "Shweta (DT-23-1205)",
+        "team": "Fire – Lokesh T C"
+      },
+      {
+        "person": "Chethan G S (DT-25-1599)",
+        "team": "Fire – Pramodh Kumar"
+      },
+      {
+        "person": "Dharanesh G N (DT-24-1448)",
+        "team": "Fire – Pramodh Kumar"
+      },
+      {
+        "person": "K Nikhil (DT-26-1861)",
+        "team": "Fire – Pramodh Kumar"
+      },
+      {
+        "person": "Praveen Kumar S R (DT-25-1605)",
+        "team": "Fire – Pramodh Kumar"
+      },
+      {
+        "person": "Venkadesh S (DT-26-1775)",
+        "team": "Mechanical – Madhu C"
+      },
+      {
+        "person": "Mahadev (DT-26-1903)",
+        "team": "Plumbing – Chaitra H K"
+      },
+      {
+        "person": "Prem Kumar V (DT-23-1227)",
+        "team": "Plumbing – Chaitra H K"
+      },
+      {
+        "person": "Shrishail R Kumbar (DT-26-1776)",
+        "team": "Plumbing – Chaitra H K"
+      },
+      {
+        "person": "Singarapu Nivesh (DT-26-1849)",
+        "team": "Plumbing – Chaitra H K"
+      },
+      {
+        "person": "Suresh M (DT-25-1708)",
+        "team": "Plumbing – Chaitra H K"
+      },
+      {
+        "person": "Bharath Kumar (DT-19-747)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Bindhu (DT-23-1267)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Chandan N V (DT-22-1081)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Deepak Kumar U (DT-CON-39)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Gayathri P (DT-24-1399)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Laxmi G M (DT-26-1771)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Lohith P (DT-26-1956)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Prasad Gowda M (DT-19-685)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Rekha K P (DT-22-1028)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Surya M J (DT-25-1573)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Swathy Y (DT-26-1986)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Vinutha T S (DT-26-1989)",
+        "team": "Plumbing – Lakshmi M"
+      },
+      {
+        "person": "Harshitha K (DT-26-1940)",
+        "team": "Plumbing – Paramesh A R"
+      },
+      {
+        "person": "A Harshitha (DT-26-1939)",
+        "team": "Plumbing – Pavan Kumar V"
+      },
+      {
+        "person": "Sangamesh (DT-26-1941)",
+        "team": "Plumbing – Pavan Kumar V"
+      },
+      {
+        "person": "Amit Acharya (DT-24-1430)",
+        "team": "Plumbing – Praveen G M"
+      },
+      {
+        "person": "Deepak M Telkar (DT-24-1461)",
+        "team": "Plumbing – Praveen G M"
+      },
+      {
+        "person": "Mohan Panchal (DT-25-1563)",
+        "team": "Plumbing – Praveen G M"
+      },
+      {
+        "person": "Rakesh N (DT-26-1739)",
+        "team": "Plumbing – Praveen G M"
+      },
+      {
+        "person": "Sahana D (DT-21-964)",
+        "team": "Plumbing – Praveen G M"
+      },
+      {
+        "person": "Puneeth (DT-11-312)",
+        "team": "Plumbing – Santhosh Kumar K N"
+      },
+      {
+        "person": "Lingaraju M E (DT-14-410)",
+        "team": "Plumbing – Sujan K"
+      },
+      {
+        "person": "Pooja M (DT-23-1187)",
+        "team": "Plumbing – Sujan K"
+      },
+      {
+        "person": "Yogesha (DT-12-359)",
+        "team": "Plumbing – Thanu Kumar K M"
+      },
+      {
+        "person": "Ankith Kumar D R (DT-23-1123)",
+        "team": "QA/QC – Chandrasekar B N"
+      },
+      {
+        "person": "Arunagiri A (DT-14-414)",
+        "team": "QA/QC – Chandrasekar B N"
+      },
+      {
+        "person": "Bhanuprakash K (DT-14-447)",
+        "team": "QA/QC – Chandrasekar B N"
+      },
+      {
+        "person": "Nikhil G (DT-26-1953)",
+        "team": "QA/QC – Chandrasekar B N"
+      },
+      {
+        "person": "Rajkumar G (DT-23-1292)",
+        "team": "QA/QC – Chandrasekar B N"
+      },
+      {
+        "person": "Savita Biradar (DT-11-314)",
+        "team": "Structural – Swapna Appireddy"
+      },
+      {
+        "person": "Chandan P M (DT-25-1689)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Karthik S H (DT-25-1551)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Mahaveer D N (DT-25-1513)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Mani C (DT-23-1172)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Mohammad Nawaz (DT-26-1988)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Pooja D (DT-26-1751)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Prakash (DT-24-1301)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Rakesh K S (DT-25-1720)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Sandeep B (DT-26-1974)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Shashank R S (DT-24-1375)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Shreevatsa Ballal (DT-24-1485)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Swaroop S (DT-26-1978)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Vasanthakumara T C (DT-26-1731)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Veeresh (DT-24-1498)",
+        "team": "Structural – Bharath Kumar R"
+      },
+      {
+        "person": "Yogesh Sai B N (DT-26-1768)",
+        "team": "Structural – Bharath Kumar R"
+      }
+    ]
+  },
+  "teams": [
+    {
+      "action": "create",
+      "name": "BIM – Sanath Joshi",
+      "service": "BIM",
+      "lead": "Sanath Joshi (DT-25-1688)",
+      "sheetManager": "Sanath Joshi",
+      "leadRoles": [
+        "bim"
+      ],
+      "members": 23,
+      "sheet": "BIM.xlsx / Sanath Joshi",
+      "people": [
+        "Amreen Taj (DT-25-1576)",
+        "Ayman Ashra (DT-26-1946)",
+        "Chethanakumara D (DT-24-1366)",
+        "Ganta John (DT-24-1377)",
+        "Hanamaraddi Konnur (DT-23-1241)",
+        "Harikumar G (DT-24-1436)",
+        "Helton Elias (DT-25-1515)",
+        "Jithin P (DT-26-1985)",
+        "Kavya Shree K (DT-25-1621)",
+        "Kumar K N (DT-24-1486)",
+        "Manasa B S (DT-26-1947)",
+        "Nandish G Mathad (DT-26-1825)",
+        "O Madhu Vamshi Krishna (DT-26-1846)",
+        "Pavithra S (DT-25-1632)",
+        "Punith Kumar M K (DT-25-1602)",
+        "Punith Pawar M (DT-14-420)",
+        "Ranjith C L (DT-26-1862)",
+        "Rishy Koushik R (DT-26-1942)",
+        "Shrishail G Sanadi (DT-26-1754)",
+        "Sushma B (DT-22-1074)",
+        "Sushma Gattina (DT-26-1733)",
+        "Swathi N (DT-25-1575)",
+        "Veeravalli Purna Yesu (DT-26-1948)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Azharuddin Mohammad",
+      "service": "Electrical",
+      "lead": "Azharuddin (DT-CON-41)",
+      "sheetManager": "Azharuddin Mohammad",
+      "leadRoles": [
+        "assoc_technical_director"
+      ],
+      "members": 10,
+      "sheet": "ELE blr.xlsx / Azharuddin Mohammad",
+      "people": [
+        "Kusuma A (DT-24-1344)",
+        "M S Asif Hussain (DT-26-1829)",
+        "Mano R (DT-24-1437)",
+        "Monish Gowda H C (DT-24-1380)",
+        "Nandeesh Kumar T M (DT-26-1907)",
+        "Naveen Gopal Mogera (DT-25-1666)",
+        "Prakashagouda C K (DT-25-1627)",
+        "Ramkumar M (DT-24-1408)",
+        "Ravi Kumar (DT-18-673)",
+        "Revathi Das N (DT-19-737)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Imran Pasha C",
+      "service": "Electrical",
+      "lead": "Imran Pasha C (DT-19-754)",
+      "sheetManager": "Imran Pasha C",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 7,
+      "sheet": "ELE blr.xlsx / Imran Pasha C",
+      "people": [
+        "Aishwarya M R (DT-19-761)",
+        "Charan Kumar M (DT-25-1722)",
+        "Deepak A S (DT-25-1646)",
+        "Haritha A (DT-24-1496)",
+        "Loganathan P (DT-25-1562)",
+        "Pavan Laxman Naik (DT-25-1574)",
+        "Sunanda S B (DT-25-1578)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Matam Umakanth",
+      "service": "Electrical",
+      "lead": "Matam Umakanth (DT-24-1484)",
+      "sheetManager": "Matam Umakanth",
+      "leadRoles": [
+        "assoc_technical_director"
+      ],
+      "members": 6,
+      "sheet": "ELE blr.xlsx / Matam Umakanth",
+      "people": [
+        "Bharath Gowda B J (DT-24-1478)",
+        "Inchara G H (DT-24-1426)",
+        "Manvitha C (DT-25-1721)",
+        "Mokshith B (DT-24-1477)",
+        "Sanjana H M (DT-25-1657)",
+        "Suhas N M (DT-23-1143)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Sowmya D U",
+      "service": "Electrical",
+      "lead": "D U Sowmya (DT-CON-16)",
+      "sheetManager": "Sowmya D U",
+      "leadRoles": [
+        "assoc_technical_director"
+      ],
+      "members": 5,
+      "sheet": "ELE blr.xlsx / Sowmya D U",
+      "people": [
+        "Divya M (DT-23-1120)",
+        "Kavya R (DT-19-742)",
+        "Likitha P (DT-26-1945)",
+        "Pavithra K S (DT-23-1166)",
+        "Siddesh M R (DT-24-1460)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Sripada VVSS Mitra",
+      "service": "Electrical",
+      "lead": "Mitra Sripada (DT-CON-08)",
+      "sheetManager": "Sripada Mitra",
+      "leadRoles": [
+        "executive_director"
+      ],
+      "members": 5,
+      "sheet": "ELE blr.xlsx / Sripada Mitra",
+      "people": [
+        "Azharuddin (DT-CON-41)",
+        "Manjunatha K R (DT-23-1189)",
+        "Sachin Gaikwad K G (DT-19-692)",
+        "Sathisha R (DT-14-418)",
+        "Shilpa Nayaka (DT-26-1976)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Sudheer M Naik",
+      "service": "Electrical",
+      "lead": "Sudheer Naik (DT-21-825)",
+      "sheetManager": "Sudheer M Naik",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 8,
+      "sheet": "ELE blr.xlsx / Sudheer M Naik",
+      "people": [
+        "Basavakumar (DT-21-966)",
+        "Bhavana K (DT-24-1412)",
+        "Likhith Chetan C S (DT-24-1424)",
+        "Muthuraju D R (DT-26-1736)",
+        "Praveen Angadi (DT-25-1595)",
+        "Punith S (DT-25-1641)",
+        "Sandeep Biradar (DT-26-1801)",
+        "Shilpa C (DT-23-1264)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Sujiba",
+      "service": "Electrical",
+      "lead": "Sujiba (DT-23-1110)",
+      "sheetManager": "Sujiba",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 6,
+      "sheet": "ELE blr.xlsx / Sujiba",
+      "people": [
+        "Gaganashree H S (DT-24-1427)",
+        "Mohammed Talib (DT-24-1433)",
+        "N Veeresh (DT-26-1896)",
+        "Roja S T (DT-25-1607)",
+        "Shravani Naidu M (DT-26-1842)",
+        "Sunil K G (DT-24-1361)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Electrical – Vijay Kumar V",
+      "service": "Electrical",
+      "lead": "Vijay Kumar V (DT-CON-26)",
+      "sheetManager": "Vijay Kumar V",
+      "leadRoles": [
+        "assoc_technical_director"
+      ],
+      "members": 6,
+      "sheet": "ELE blr.xlsx / Vijay Kumar V",
+      "people": [
+        "Gowtham Surya A (DT-24-1425)",
+        "Karthik S (DT-18-632)",
+        "Manjunathprasad R (DT-18-641)",
+        "Nishanth B L (DT-24-1428)",
+        "Thapaswi H L (DT-26-1753)",
+        "Vaishnavi H M (DT-26-1981)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Fire – Gowrish S B",
+      "service": "Fire",
+      "lead": "Gowrish S.B (DT-10-254)",
+      "sheetManager": "Gowrish S B",
+      "leadRoles": [
+        "technical_director"
+      ],
+      "members": 17,
+      "sheet": "FIRE blr.xlsx / Gowrish S B",
+      "people": [
+        "Basappa adeppanvar (DT-10-268)",
+        "Bharath B R (DT-24-1365)",
+        "Bhumika H V (DT-25-1604)",
+        "Chaitra G M (DT-25-1717)",
+        "Guturu Jayasurya (DT-26-1841)",
+        "Harsha H (DT-20-796)",
+        "Lakshmi M P (DT-23-1145)",
+        "Lakshmikant Naik (DT-18-654)",
+        "M A Nischitha (DT-25-1664)",
+        "Nagabhushan Singri (DT-21-919)",
+        "Pavan K M (DT-25-1692)",
+        "Rakshitha V R (DT-26-1886)",
+        "Sharath M T (DT-24-1431)",
+        "Shrikanth (DT-21-953)",
+        "Srinivas M M (DT-25-1600)",
+        "Yashaswini A R (DT-26-1855)",
+        "Yashaswini V (DT-25-1669)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Fire – Lokesh T C",
+      "service": "Fire",
+      "lead": "Lokesh T C (DT-13-394)",
+      "sheetManager": "Lokesh T C",
+      "leadRoles": [
+        "engineer_drafter"
+      ],
+      "members": 2,
+      "sheet": "FIRE blr.xlsx / Lokesh T C",
+      "people": [
+        "P Sai Srinivas (DT-26-1830)",
+        "Shweta (DT-23-1205)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Fire – Mohana R",
+      "service": "Fire",
+      "lead": "Mohana R (DT-17-554)",
+      "sheetManager": "Mohana R",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 10,
+      "sheet": "FIRE blr.xlsx / Mohana R",
+      "people": [
+        "Bharath P M (DT-23-1204)",
+        "Dileep G (DT-25-1711)",
+        "Girija K (DT-25-1699)",
+        "Harish C M (DT-25-1633)",
+        "Jayachandra P Gowda (DT-23-1188)",
+        "Kartheek P (DT-25-1710)",
+        "Karthik N (DT-25-1629)",
+        "Pooja (DT-22-987)",
+        "Sanjay D C (DT-21-875)",
+        "Sinchana G S (DT-26-1902)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Fire – Pramodh Kumar",
+      "service": "Fire",
+      "lead": "Pramodh Kumar (DT-23-1115)",
+      "sheetManager": "Pramodh Kumar",
+      "leadRoles": [],
+      "members": 4,
+      "sheet": "FIRE blr.xlsx / Pramodh Kumar",
+      "people": [
+        "Chethan G S (DT-25-1599)",
+        "Dharanesh G N (DT-24-1448)",
+        "K Nikhil (DT-26-1861)",
+        "Praveen Kumar S R (DT-25-1605)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Fire – Prashanth Gururaj",
+      "service": "Fire",
+      "lead": "Prashanth Gururaj (DT-CON-07)",
+      "sheetManager": "Prashanth Gururaj",
+      "leadRoles": [
+        "associate_director"
+      ],
+      "members": 0,
+      "sheet": "FIRE blr.xlsx / Prashanth Gururaj",
+      "people": []
+    },
+    {
+      "action": "create",
+      "name": "Mechanical – Deepak Kumar B",
+      "service": "Mechanical",
+      "lead": "Deepak Kumar B (DT-08-143)",
+      "sheetManager": "Deepak Kumar B",
+      "leadRoles": [],
+      "members": 9,
+      "sheet": "HVAC blr.xlsx / Deepak Kumar B",
+      "people": [
+        "Diwakar B S (DT-25-1668)",
+        "Manoj H J (DT-24-1347)",
+        "Manoj Kumar B (DT-25-1537)",
+        "Naresh Kumar B (DT-26-1955)",
+        "Renuka Swamy T M (DT-17-598)",
+        "Saranraj S (DT-26-1950)",
+        "Shravan (DT-22-1082)",
+        "Sivaram Jothimani (DT-26-1987)",
+        "Venkatesha S (DT-21-830)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Mechanical – Kartick V Bhat",
+      "service": "Mechanical",
+      "lead": "Kartick V Bhatt (DT-CON-09)",
+      "sheetManager": "Kartick V Bhat",
+      "leadRoles": [
+        "associate_director"
+      ],
+      "members": 0,
+      "sheet": "HVAC blr.xlsx / Kartick V Bhat",
+      "people": []
+    },
+    {
+      "action": "create",
+      "name": "Mechanical – Madhu C",
+      "service": "Mechanical",
+      "lead": "Madhu C (DT-CON-36)",
+      "sheetManager": "Madhu C",
+      "leadRoles": [
+        "assoc_technical_director"
+      ],
+      "members": 18,
+      "sheet": "HVAC blr.xlsx / Madhu C",
+      "people": [
+        "Abhijith K M (DT-26-1772)",
+        "Bala Subramanian (DT-24-1462)",
+        "Bhosale Ravi Shivaji (DT-25-1658)",
+        "Dhanvantri Prasad (DT-26-1769)",
+        "Medhansh R Makal (DT-24-1459)",
+        "Naveenkumar S (DT-26-1909)",
+        "Sagar Sanadi (DT-23-1253)",
+        "Sanjay B (DT-23-1288)",
+        "Saranraj K (DT-25-1707)",
+        "Sathisha H (DT-21-816)",
+        "Senthoorapandiyan V (DT-25-1701)",
+        "Shaik Azgar Ali (DT-25-1706)",
+        "Srinivasan S (DT-26-1980)",
+        "Theju B M (DT-23-1238)",
+        "Varunabhagavan B (DT-24-1406)",
+        "Venkadesh S (DT-26-1775)",
+        "Vijay S (DT-26-1908)",
+        "Vivek Chavan M (DT-24-1410)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Mechanical – Prashanth D K",
+      "service": "Mechanical",
+      "lead": "Prashanth D.K (DT-18-640)",
+      "sheetManager": "Prashanth D K",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 6,
+      "sheet": "HVAC blr.xlsx / Prashanth D K",
+      "people": [
+        "Gobinath P (DT-22-985)",
+        "Kiran T B (DT-26-1984)",
+        "Sakthivel T (DT-26-1852)",
+        "Shivarudra Swamy S (DT-17-548)",
+        "Siddaram Kosti (DT-24-1405)",
+        "Yashvanth H C (DT-25-1603)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Mechanical – Vedamurthy G R",
+      "service": "Mechanical",
+      "lead": "Vedamurthy G R (DT-17-542)",
+      "sheetManager": "Vedamurthy G R",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 5,
+      "sheet": "HVAC blr.xlsx / Vedamurthy G R",
+      "people": [
+        "Gokul M G (DT-21-871)",
+        "Kusmith Kumar M P (DT-26-1954)",
+        "Senthilkumar S (DT-21-969)",
+        "Subhashchandra R (DT-26-1930)",
+        "Toufeeq Khan (DT-25-1687)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Ananda K",
+      "service": "Plumbing",
+      "lead": "Ananda K (DT-17-557)",
+      "sheetManager": "Ananda K",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 1,
+      "sheet": "PHE Blr.xlsx / Ananda K",
+      "people": [
+        "Rashmi L (DT-26-1952)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Arun Kumar M",
+      "service": "Plumbing",
+      "lead": "Arun Kumar M (DT-15-474)",
+      "sheetManager": "Arun Kumar M",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 1,
+      "sheet": "PHE Blr.xlsx / Arun kumar M",
+      "people": [
+        "Sanjana B R (DT-26-1951)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Viswanageswara K",
+      "service": "Plumbing",
+      "lead": "Viswanageswara K (DT-CON-27)",
+      "sheetManager": "Bobby/Viswanageswar K",
+      "leadRoles": [
+        "assoc_technical_director"
+      ],
+      "members": 22,
+      "sheet": "PHE Blr.xlsx / Bobby Viswanageswar K",
+      "people": [
+        "Ananda K (DT-17-557)",
+        "Apoorva M J (DT-25-1704)",
+        "Arun Kumar M (DT-15-474)",
+        "Arunkumar K D (DT-25-1521)",
+        "Arunkumar Sekar (DT-25-1559)",
+        "Arunkumar T (DT-24-1382)",
+        "Bhyrava H D (DT-26-1760)",
+        "Deepak H (DT-25-1557)",
+        "Hariprasad D L (DT-26-1759)",
+        "Mokshith H G (DT-26-1800)",
+        "Nandhish Prakash (DT-26-1911)",
+        "Navyashree B C (DT-26-1889)",
+        "Onkaraswamy C M (DT-24-1429)",
+        "Paramesh A R (DT-25-1581)",
+        "Pavan H V (DT-20-776)",
+        "Rohith Gowda G R (DT-24-1384)",
+        "Santhosh Kumar Y (DT-23-1203)",
+        "Satish Jeevanagi (DT-24-1463)",
+        "Sharanabasava (DT-26-1856)",
+        "Shruthi Patil (DT-22-1101)",
+        "Sugandhar K V (DT-19-743)",
+        "Veerabathiran Sembagoudar (DT-26-1910)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Chaitra H K",
+      "service": "Plumbing",
+      "lead": "Chaitra H K (DT-15-480)",
+      "sheetManager": "Chaitra H K",
+      "leadRoles": [],
+      "members": 5,
+      "sheet": "PHE Blr.xlsx / Chaitra HK",
+      "people": [
+        "Mahadev (DT-26-1903)",
+        "Prem Kumar V (DT-23-1227)",
+        "Shrishail R Kumbar (DT-26-1776)",
+        "Singarapu Nivesh (DT-26-1849)",
+        "Suresh M (DT-25-1708)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Lakshmi M",
+      "service": "Plumbing",
+      "lead": "Lakshmi M (DT-CON-15)",
+      "sheetManager": "Lakshmi M",
+      "leadRoles": [],
+      "members": 12,
+      "sheet": "PHE Blr.xlsx / Lakshmi M",
+      "people": [
+        "Bharath Kumar (DT-19-747)",
+        "Bindhu (DT-23-1267)",
+        "Chandan N V (DT-22-1081)",
+        "Deepak Kumar U (DT-CON-39)",
+        "Gayathri P (DT-24-1399)",
+        "Laxmi G M (DT-26-1771)",
+        "Lohith P (DT-26-1956)",
+        "Prasad Gowda M (DT-19-685)",
+        "Rekha K P (DT-22-1028)",
+        "Surya M J (DT-25-1573)",
+        "Swathy Y (DT-26-1986)",
+        "Vinutha T S (DT-26-1989)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Manjunath D",
+      "service": "Plumbing",
+      "lead": "Manjunath D (DT-10-244)",
+      "sheetManager": "Manjunath D",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 3,
+      "sheet": "PHE Blr.xlsx / Manjunath D",
+      "people": [
+        "Ramu K (DT-25-1655)",
+        "Sahil S G (DT-23-1270)",
+        "Swathi R (DT-23-1212)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Ninganagouda Patil",
+      "service": "Plumbing",
+      "lead": "Patil N D (DT-15-501)",
+      "sheetManager": "Ninganagouda Patil",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 2,
+      "sheet": "PHE Blr.xlsx / Ninganagouda Patil",
+      "people": [
+        "Sowbhagya S M (DT-25-1583)",
+        "Srinath N (DT-19-734)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Paramesh A R",
+      "service": "Plumbing",
+      "lead": "Paramesh A R (DT-25-1581)",
+      "sheetManager": "Paramesh A R",
+      "leadRoles": [
+        "engineer_drafter"
+      ],
+      "members": 1,
+      "sheet": "PHE Blr.xlsx / Paramesh AR",
+      "people": [
+        "Harshitha K (DT-26-1940)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Pavan Kumar V",
+      "service": "Plumbing",
+      "lead": "Pavan H V (DT-20-776)",
+      "sheetManager": "Pavan Kumar V",
+      "leadRoles": [
+        "engineer_drafter"
+      ],
+      "members": 2,
+      "sheet": "PHE Blr.xlsx / Pavan Kumar V",
+      "people": [
+        "A Harshitha (DT-26-1939)",
+        "Sangamesh (DT-26-1941)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Praveen G M",
+      "service": "Plumbing",
+      "lead": "Praveen G M (DT-15-464)",
+      "sheetManager": "Praveen G M",
+      "leadRoles": [],
+      "members": 5,
+      "sheet": "PHE Blr.xlsx / Praveen GM",
+      "people": [
+        "Amit Acharya (DT-24-1430)",
+        "Deepak M Telkar (DT-24-1461)",
+        "Mohan Panchal (DT-25-1563)",
+        "Rakesh N (DT-26-1739)",
+        "Sahana D (DT-21-964)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Santhosh Kumar K N",
+      "service": "Plumbing",
+      "lead": "Santhosh Kumar K N (DT-CON-37)",
+      "sheetManager": "Santhosh Kumar K N",
+      "leadRoles": [],
+      "members": 17,
+      "sheet": "PHE Blr.xlsx / Santhosh Kumar KN",
+      "people": [
+        "Chandan H B (DT-20-780)",
+        "Chandru R (DT-26-1891)",
+        "Hamsa M (DT-21-967)",
+        "Nandini (DT-26-1899)",
+        "Prabhakar H (DT-15-475)",
+        "Prashantha Kumar (DT-26-1977)",
+        "Puneeth (DT-11-312)",
+        "Sandeep G N (DT-24-1439)",
+        "Sanjay Hiremath (DT-23-1282)",
+        "Sanjay URS (DT-26-1892)",
+        "Shiva Prasad M B (DT-25-1723)",
+        "Shwetha G T (DT-26-1813)",
+        "Sneha Sebastian (DT-25-1582)",
+        "Srinivasa G N (DT-26-1810)",
+        "Suchithra P B (DT-25-1659)",
+        "Suraj I R (DT-25-1718)",
+        "Yashwanth M (DT-25-1672)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Shilpa T M",
+      "service": "Plumbing",
+      "lead": "Shilpa T M (DT-21-849)",
+      "sheetManager": "Shilpa T M",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 3,
+      "sheet": "PHE Blr.xlsx / Shilpa TM",
+      "people": [
+        "Darshini H (DT-22-1077)",
+        "Gowtham V (DT-23-1249)",
+        "Shashwath Shetty (DT-25-1558)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Sujan K",
+      "service": "Plumbing",
+      "lead": "Sujan K (DT-10-238)",
+      "sheetManager": "Sujan K",
+      "leadRoles": [
+        "assoc_technical_director"
+      ],
+      "members": 2,
+      "sheet": "PHE Blr.xlsx / Sujan K",
+      "people": [
+        "Lingaraju M E (DT-14-410)",
+        "Pooja M (DT-23-1187)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Plumbing – Thanu Kumar K M",
+      "service": "Plumbing",
+      "lead": "Thanu Kumar K M (DT-CON-20)",
+      "sheetManager": "Thanu Kumar K M",
+      "leadRoles": [
+        "technical_director"
+      ],
+      "members": 1,
+      "sheet": "PHE Blr.xlsx / Thanu Kumar KM",
+      "people": [
+        "Yogesha (DT-12-359)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "QA/QC – Chandrasekar B N",
+      "service": "QA/QC",
+      "lead": "Chandrasekar B N (DT-CON-11)",
+      "sheetManager": "Chandrasekar B N",
+      "leadRoles": [],
+      "members": 5,
+      "sheet": "QAQC.xlsx / Chandrasekar B N",
+      "people": [
+        "Ankith Kumar D R (DT-23-1123)",
+        "Arunagiri A (DT-14-414)",
+        "Bhanuprakash K (DT-14-447)",
+        "Nikhil G (DT-26-1953)",
+        "Rajkumar G (DT-23-1292)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "QS – Sumathi K R",
+      "service": "QS",
+      "lead": "Sumathi K R (DT-23-1121)",
+      "sheetManager": "Sumathi K R",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 8,
+      "sheet": "QS.xlsx / Sumathi K R",
+      "people": [
+        "Bebi M Pujar (DT-22-1092)",
+        "Dhanush B V (DT-26-1758)",
+        "Prathap N (DT-19-704)",
+        "Revanasiddesha S A (DT-24-1360)",
+        "Shruthi T P (DT-21-918)",
+        "Sunil Kumar D (DT-24-1359)",
+        "Thimmareddy Sharan (DT-26-1831)",
+        "Vikas Kumar M A (DT-26-1805)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Arun Karanth N",
+      "service": "Structural",
+      "lead": "Arun Karanth (DT-CON-05)",
+      "sheetManager": "Arun Karanth N",
+      "leadRoles": [
+        "technical_director"
+      ],
+      "members": 35,
+      "sheet": "str blr branch.xlsx / Arunkaranth",
+      "people": [
+        "Anand C M (DT-24-1314)",
+        "Ananya M G (DT-26-1885)",
+        "Bheema Reddy (DT-23-1281)",
+        "Buvan S Reddy (DT-26-1972)",
+        "Chamaraja B S (DT-25-1673)",
+        "Chethan Kumar (DT-23-1247)",
+        "Gaganraj Basavaraj Roogi (DT-24-1497)",
+        "Girish S B (DT-23-1289)",
+        "Harish Kumar R (DT-13-400)",
+        "Karthik H (DT-22-1073)",
+        "Kashiprabhu P S (DT-18-672)",
+        "Khushi Laxman Kamble (DT-26-1904)",
+        "Kiran Gowda J (DT-25-1700)",
+        "Laxmikanth B Pujari (DT-26-1738)",
+        "Lohith Kumar T S (DT-22-984)",
+        "M U Uttam (DT-26-1890)",
+        "Mahesh (DT-19-741)",
+        "Manjunatha H N (DT-26-1740)",
+        "Manusha Veerabhadra Koli (DT-26-1905)",
+        "Nitin Raj R (DT-22-999)",
+        "Pranava V (DT-23-1126)",
+        "Pruthvi B S (DT-26-1857)",
+        "Rajesh Mourya J N (DT-23-1298)",
+        "Rajesh P (DT-19-731)",
+        "Ramya C K (DT-26-1806)",
+        "Ramya H R (DT-18-604)",
+        "Rohan P (DT-25-1547)",
+        "Santhosh M (DT-23-1283)",
+        "Shashikumar C (DT-24-1362)",
+        "Shivakumara Aradhya T U (DT-26-1847)",
+        "Suhas Athreya J (DT-23-1175)",
+        "Vasanth Kumar C J (DT-08-106)",
+        "Veeresh Mallikarjun Hiremath (DT-26-1933)",
+        "Vidyashree S (DT-23-1228)",
+        "Vinay N (DT-26-1854)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – H N Prakasha",
+      "service": "Structural",
+      "lead": "H N Prakash (DT-CON-06)",
+      "sheetManager": "Prakash H N",
+      "leadRoles": [
+        "technical_director"
+      ],
+      "members": 45,
+      "sheet": "str blr branch.xlsx / HN Prakash",
+      "people": [
+        "Abhilash Manjunath Reddy (DT-25-1538)",
+        "Abhishek (DT-23-1173)",
+        "Ananda Murthy H S (DT-23-1146)",
+        "Arunkumar D R (DT-24-1343)",
+        "Arunkumar G N (DT-19-749)",
+        "Bharath Patel B J (DT-26-1824)",
+        "Bhuvaneshwari C (DT-15-466)",
+        "Channagouda Basanagouda Gubber (DT-26-1802)",
+        "Charan N (DT-24-1504)",
+        "Deekshith S (DT-26-1931)",
+        "Devaraja M S (DT-26-1827)",
+        "Glenn Shashank Veigas (DT-23-1122)",
+        "Guruprasad (DT-24-1502)",
+        "Harikesh M N (DT-26-1975)",
+        "Harish Kumar K M (DT-25-1519)",
+        "Hemanth Kumar K (DT-26-1756)",
+        "K Thulasi Ram (DT-26-1757)",
+        "Kantharaju P (DT-26-1884)",
+        "Karthik N (DT-26-1895)",
+        "Kiran Kumar G K (DT-26-1897)",
+        "Madhu Chintan B (DT-26-1912)",
+        "Maibusab (DT-25-1535)",
+        "Manoj A R (DT-24-1334)",
+        "Manojgowda T K (DT-22-1043)",
+        "Naveen M (DT-25-1514)",
+        "Naveen R (DT-08-175)",
+        "Niranjana D G (DT-25-1598)",
+        "Nishanth D A (DT-25-1522)",
+        "Nithin Kumar N (DT-26-1741)",
+        "Pavan K V (DT-19-739)",
+        "Praveen M N (DT-26-1844)",
+        "Praveen Telker (DT-17-591)",
+        "Ramya H N (DT-11-271)",
+        "Rangaswamy R (DT-19-757)",
+        "Rohith Kumar T R (DT-26-1957)",
+        "Ruthik Patel G N (DT-26-1958)",
+        "Saaketh Jayaram (DT-22-981)",
+        "Shashank H U (DT-26-1982)",
+        "Shilpa H M (DT-11-283)",
+        "Shivakumar (DT-22-991)",
+        "Shivanandan T N (DT-22-998)",
+        "Shobhit S H (DT-22-980)",
+        "Somanatha K (DT-19-705)",
+        "Vinyas R Thigundi (DT-26-1906)",
+        "Vishal (DT-26-1973)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Arun Kumar S R",
+      "service": "Structural",
+      "lead": "Arunkumar Sekar (DT-CON-28)",
+      "sheetManager": "Arun Kumar S R",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 24,
+      "sheet": "str blr branch.xlsx / Arun kumar SR",
+      "people": [
+        "Dileep D R (DT-26-1767)",
+        "Hemanth Kumar D S (DT-19-690)",
+        "Indudhara G (DT-25-1622)",
+        "Jyothi B R (DT-15-502)",
+        "Kavita Kittur (DT-26-1887)",
+        "Kavya Y M (DT-26-1929)",
+        "Krishnan T (DT-12-343)",
+        "Mahesh L (DT-25-1625)",
+        "Nischitha V N (DT-26-1848)",
+        "Omkar M K (DT-25-1691)",
+        "Parashivamurthy S (DT-19-712)",
+        "Pradeep S D (DT-23-1196)",
+        "Prajwal S S (DT-24-1482)",
+        "Prathvik Ramadas Nayak (DT-24-1378)",
+        "Pratibha Biradi (DT-25-1560)",
+        "Praveenkumara T R (DT-24-1341)",
+        "Ramakrishna J (DT-26-1901)",
+        "Ravikumar Halli (DT-23-1193)",
+        "Rupachandra Reddy S (DT-18-659)",
+        "Sabboraiah (DT-11-278)",
+        "Santhosh kumar B R (DT-25-1553)",
+        "Shalini M M (DT-21-914)",
+        "Swapna H S (DT-26-1814)",
+        "Vijaykumar Biradar (DT-24-1316)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Swapna Appireddy",
+      "service": "Structural",
+      "lead": "Swapna Appireddy (DT-09-194)",
+      "sheetManager": "Swapna Appireddy",
+      "leadRoles": [],
+      "members": 10,
+      "sheet": "str blr branch.xlsx / Swapna",
+      "people": [
+        "Ganesh S M (DT-26-1811)",
+        "Harish Rathod S (DT-26-1735)",
+        "Keerthi H K (DT-23-1113)",
+        "Keerthini M P (DT-21-889)",
+        "Mallappa S Maranur (DT-26-1850)",
+        "Niharika H V (DT-25-1606)",
+        "Savita Biradar (DT-11-314)",
+        "Shaik Khaja Moinuddin (DT-24-1358)",
+        "Suma Naik (DT-26-1755)",
+        "Swastik Ghate (DT-23-1287)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Swaroop N",
+      "service": "Structural",
+      "lead": "Swaroop N (DT-23-1125)",
+      "sheetManager": "Swaroop N",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 12,
+      "sheet": "str blr branch.xlsx / Swaroop",
+      "people": [
+        "Anuj G Kalyanshetti (DT-24-1440)",
+        "Chandan Kumar H B (DT-23-1201)",
+        "Likhitha M (DT-25-1533)",
+        "Mohammed Ameen (DT-26-1812)",
+        "Nagaraj K (DT-26-1752)",
+        "Rohan D J (DT-25-1665)",
+        "Sahana K N (DT-23-1229)",
+        "Sanjay M (DT-26-1809)",
+        "Santosh Bhat (DT-25-1518)",
+        "Spoorthi U N (DT-23-1272)",
+        "Vikas C (DT-23-1151)",
+        "Vinutha K M (DT-26-1983)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Pradeepa J",
+      "service": "Structural",
+      "lead": "Pradeepa J (DT-11-319)",
+      "sheetManager": "Pradeepa J",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 23,
+      "sheet": "str blr branch.xlsx / Pradeepa J",
+      "people": [
+        "Abhilash B R (DT-24-1330)",
+        "Ashish Kumar K (DT-25-1579)",
+        "Chandaka Eswar Chandra (DT-26-1845)",
+        "Chandan K S (DT-24-1379)",
+        "Chandu Delhipolice (DT-19-694)",
+        "Deeksha K N (DT-24-1438)",
+        "Gopinath P (DT-25-1585)",
+        "Hariharan K (DT-26-1808)",
+        "Kannika T Y (DT-26-1935)",
+        "Mohan A (DT-17-555)",
+        "Pavan D L (DT-26-1860)",
+        "Pavithra K.S (DT-24-1321)",
+        "Prathap K (DT-22-1007)",
+        "Sahana R Hoti (DT-10-251)",
+        "Sandeep N (DT-21-934)",
+        "Shalini S (DT-21-890)",
+        "Shanmukha G R (DT-25-1534)",
+        "T Anusha Chowdary (DT-26-1859)",
+        "Veeshal Rathod V (DT-25-1690)",
+        "Vengatesan P (DT-25-1584)",
+        "Vidyarani M (DT-26-1938)",
+        "Vidyashree V B (DT-21-950)",
+        "Yashwanth K S (DT-23-1254)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Sandeep N",
+      "service": "Structural",
+      "lead": "Sandeep N (DT-21-934)",
+      "sheetManager": "Sandeep N",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 2,
+      "sheet": "str blr branch.xlsx / Sandeep N",
+      "people": [
+        "Dhanushree K (DT-26-1934)",
+        "Uday B R (DT-26-1971)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Karthik A S",
+      "service": "Structural",
+      "lead": "Karthik A S (DT-22-1032)",
+      "sheetManager": "Karthik A S",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 14,
+      "sheet": "str blr branch.xlsx / Karthik AS",
+      "people": [
+        "Kamarizdeen K (DT-26-1932)",
+        "Pavan Sampath B (DT-23-1271)",
+        "Prakash P (DT-25-1596)",
+        "Rahul M (DT-23-1296)",
+        "Rakshitha V (DT-26-1936)",
+        "Ranjitha B R (DT-25-1719)",
+        "Ranjithkumar B (DT-26-1807)",
+        "Sai Kiran T (DT-22-1075)",
+        "Samyuktha P Rajan (DT-26-1893)",
+        "Shanmukha Sai Vardhan T (DT-24-1357)",
+        "Shwetha H A (DT-19-726)",
+        "Uday S M (DT-23-1183)",
+        "Vasavi M N (DT-21-882)",
+        "Vinod J Mohan (DT-24-1409)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Sunil P S",
+      "service": "Structural",
+      "lead": "Sunil P S (DT-16-534)",
+      "sheetManager": "Sunil P S",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 12,
+      "sheet": "str blr branch.xlsx / Sunil PS",
+      "people": [
+        "Meghana J H (DT-26-1937)",
+        "Nikhil H U (DT-22-1070)",
+        "Nivedita N (DT-23-1186)",
+        "Pawan (DT-25-1645)",
+        "Prashanth Kumar (DT-23-1240)",
+        "Purnachandra Reddy G (DT-18-666)",
+        "Rachana A V (DT-25-1619)",
+        "Sai Krishna Madupuri (DT-25-1686)",
+        "Santhosh R (DT-26-1851)",
+        "Susmitha N (DT-23-1124)",
+        "Thanmayi Vishwanath (DT-24-1397)",
+        "Vishwanath V (DT-24-1348)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Bharath Kumar R",
+      "service": "Structural",
+      "lead": "Bharath Kumar R (DT-10-217)",
+      "sheetManager": "Bharath Kumar R",
+      "leadRoles": [],
+      "members": 15,
+      "sheet": "str blr branch.xlsx / Bharath Kumar R",
+      "people": [
+        "Chandan P M (DT-25-1689)",
+        "Karthik S H (DT-25-1551)",
+        "Mahaveer D N (DT-25-1513)",
+        "Mani C (DT-23-1172)",
+        "Mohammad Nawaz (DT-26-1988)",
+        "Pooja D (DT-26-1751)",
+        "Prakash (DT-24-1301)",
+        "Rakesh K S (DT-25-1720)",
+        "Sandeep B (DT-26-1974)",
+        "Shashank R S (DT-24-1375)",
+        "Shreevatsa Ballal (DT-24-1485)",
+        "Swaroop S (DT-26-1978)",
+        "Vasanthakumara T C (DT-26-1731)",
+        "Veeresh (DT-24-1498)",
+        "Yogesh Sai B N (DT-26-1768)"
+      ]
+    },
+    {
+      "action": "create",
+      "name": "Structural – Krishna K L",
+      "service": "Structural",
+      "lead": "Krishna K L (DT-15-467)",
+      "sheetManager": "Krishna K L",
+      "leadRoles": [
+        "team_lead"
+      ],
+      "members": 17,
+      "sheet": "str blr branch.xlsx / Krishna KL",
+      "people": [
+        "Akash Vagdale (DT-23-1169)",
+        "Amar (DT-25-1549)",
+        "Anusha Nadiger (DT-21-884)",
+        "Arun Kumar K (DT-24-1335)",
+        "Bharath Kumar K N (DT-23-1167)",
+        "Bindu B K (DT-26-1750)",
+        "Harshith M (DT-23-1293)",
+        "Kavya N (DT-25-1643)",
+        "Kiran M S (DT-23-1154)",
+        "Pallavi Y S (DT-16-530)",
+        "Raghu H N (DT-23-1168)",
+        "Rajesh P V (DT-25-1648)",
+        "Rakesh Kumar K Y (DT-24-1411)",
+        "Roopa (DT-26-1898)",
+        "Roopa G (DT-26-1888)",
+        "Sandesh K V (DT-18-603)",
+        "Shubha Achalli (DT-25-1642)"
+      ]
+    }
+  ],
+  "created": [
+    "6b0fd3e081064d189f92ad36",
+    "6b0fd3e081064d189f92ad37",
+    "6b0fd3e081064d189f92ad38",
+    "6b0fd3e081064d189f92ad39",
+    "6b0fd3e081064d189f92ad3a",
+    "6b0fd3e081064d189f92ad3b",
+    "6b0fd3e081064d189f92ad3c",
+    "6b0fd3e081064d189f92ad3d",
+    "6b0fd3e081064d189f92ad3e",
+    "6b0fd3e081064d189f92ad3f",
+    "6b0fd3e081064d189f92ad40",
+    "6b0fd3e081064d189f92ad41",
+    "6b0fd3e081064d189f92ad42",
+    "6b0fd3e081064d189f92ad43",
+    "6b0fd3e081064d189f92ad44",
+    "6b0fd3e081064d189f92ad45",
+    "6b0fd3e081064d189f92ad46",
+    "6b0fd3e081064d189f92ad47",
+    "6b0fd3e081064d189f92ad48",
+    "6b0fd3e081064d189f92ad49",
+    "6b0fd3e081064d189f92ad4a",
+    "6b0fd3e081064d189f92ad4b",
+    "6b0fd3e081064d189f92ad4c",
+    "6b0fd3e081064d189f92ad4d",
+    "6b0fd3e081064d189f92ad4e",
+    "6b0fd3e081064d189f92ad4f",
+    "6b0fd3e081064d189f92ad50",
+    "6b0fd3e081064d189f92ad51",
+    "6b0fd3e081064d189f92ad52",
+    "6b0fd3e081064d189f92ad53",
+    "6b0fd3e081064d189f92ad54",
+    "6b0fd3e081064d189f92ad55",
+    "6b0fd3e081064d189f92ad56",
+    "6b0fd3e081064d189f92ad57",
+    "6b0fd3e081064d189f92ad58",
+    "6b0fd3e081064d189f92ad59",
+    "6b0fd3e081064d189f92ad5a",
+    "6b0fd3e081064d189f92ad5b",
+    "6b0fd3e081064d189f92ad5c",
+    "6b0fd3e081064d189f92ad5d",
+    "6b0fd3e081064d189f92ad5e",
+    "6b0fd3e081064d189f92ad5f",
+    "6b0fd3e081064d189f92ad60",
+    "6b0fd3e081064d189f92ad61",
+    "6b0fd3e081064d189f92ad62",
+    "6b0fd3e081064d189f92ad63"
+  ],
+  "updated": []
+}
