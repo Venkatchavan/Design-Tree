@@ -95,6 +95,9 @@ function OwnerDatesModal({ project, mode, onClose }) {
   const [expectedCompletion, setExpectedCompletion] = useState(
     (project.expectedCompletion ?? '').slice(0, 10),
   );
+  const [revisedCompletion, setRevisedCompletion] = useState(
+    (project.revisedCompletion ?? '').slice(0, 10),
+  );
   const [actualCompletion, setActualCompletion] = useState(
     (project.actualCompletion ?? '').slice(0, 10),
   );
@@ -116,6 +119,7 @@ function OwnerDatesModal({ project, mode, onClose }) {
       save.mutate({
         startDate: startDate || null,
         expectedCompletion: expectedCompletion || null,
+        revisedCompletion: revisedCompletion || null,
         actualCompletion: actualCompletion || null,
       });
     }
@@ -143,6 +147,10 @@ function OwnerDatesModal({ project, mode, onClose }) {
             <div className="form-row">
               <label className="form-label" htmlFor="pd-exp">Expected completion</label>
               <input id="pd-exp" className="form-input" type="date" value={expectedCompletion} onChange={(e) => setExpectedCompletion(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label className="form-label" htmlFor="pd-rev">Revised completion</label>
+              <input id="pd-rev" className="form-input" type="date" value={revisedCompletion} onChange={(e) => setRevisedCompletion(e.target.value)} />
             </div>
             <div className="form-row">
               <label className="form-label" htmlFor="pd-act">Actual completion</label>
@@ -677,6 +685,7 @@ export default function ProjectDetailPage({ bootstrap }) {
           <Field label="Project owner" value={project.owner} />
           <Field label="Start date" value={fmtDate(project.startDate)} />
           <Field label="Expected completion" value={fmtDate(project.expectedCompletion)} />
+          <Field label="Revised completion" value={fmtDate(project.revisedCompletion)} />
           <Field label="Actual completion" value={project.actualCompletion ? fmtDate(project.actualCompletion) : 'Pending'} />
           <Field label="Address" value={addressLine} />
           <Field
@@ -713,6 +722,7 @@ export default function ProjectDetailPage({ bootstrap }) {
           <Field label="Work order date" value={fmtDate(project.workOrderDate)} />
           <Field label="Start date" value={fmtDate(project.startDate)} />
           <Field label="Contract completion" value={fmtDate(project.expectedCompletion)} />
+          <Field label="Revised completion" value={fmtDate(project.revisedCompletion)} />
           <Field label="Scope of work" value={[...(project.services ?? []), project.otherServices].filter(Boolean).join(', ') || scope.map((s) => s.scope).filter(Boolean).join('; ')} />
           <Field label="Work order value" value={totalFee ? `₹${totalFee.toLocaleString('en-IN')}` : null} />
           <Field label="Work order document" value={project.workOrderDocument} />

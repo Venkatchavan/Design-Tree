@@ -300,6 +300,7 @@ const EDIT_FIELDS = [
   ['owner', 'Owner'],
   ['startDate', 'Start date', 'date'],
   ['expectedCompletion', 'Expected completion', 'date'],
+  ['revisedCompletion', 'Revised completion', 'date'],
   ['actualCompletion', 'Actual completion', 'date'],
   ['workOrderDate', 'Work order date', 'date'],
   ['workOrderDocument', 'Work order document'],
@@ -452,22 +453,31 @@ export function ProjectEdit({ project, onClose }) {
         <h3>Scope and fees</h3>
         {scope.map((row, i) => (
           <div className="field-grid" key={i}>
-            {['service', 'scope', 'fee'].map((key) => (
-              <input
-                key={key}
-                aria-label={'Scope ' + key + ' ' + (i + 1)}
-                className="form-input"
-                type={key === 'fee' ? 'number' : 'text'}
-                min={key === 'fee' ? 0 : undefined}
-                value={row[key] ?? ''}
-                onChange={(e) =>
-                  setScope((old) =>
-                    old.map((r, n) =>
-                      n === i ? { ...r, [key]: e.target.value } : r,
-                    ),
-                  )
-                }
-              />
+            {[
+              ['service', 'Service', 'e.g. STR, MEP'],
+              ['scope', 'Scope', 'Scope of work'],
+              ['fee', 'Fee (₹)', '0'],
+            ].map(([key, label, hint]) => (
+              <div className="form-row" key={key}>
+                <label className="form-label" htmlFor={`scope-${key}-${i}`}>
+                  {label} {scope.length > 1 ? i + 1 : ''}
+                </label>
+                <input
+                  id={`scope-${key}-${i}`}
+                  className="form-input"
+                  type={key === 'fee' ? 'number' : 'text'}
+                  min={key === 'fee' ? 0 : undefined}
+                  placeholder={hint}
+                  value={row[key] ?? ''}
+                  onChange={(e) =>
+                    setScope((old) =>
+                      old.map((r, n) =>
+                        n === i ? { ...r, [key]: e.target.value } : r,
+                      ),
+                    )
+                  }
+                />
+              </div>
             ))}
           </div>
         ))}

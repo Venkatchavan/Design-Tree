@@ -109,6 +109,7 @@ export const projectSchema = z.object({
   owner: z.string().trim().optional(),
   startDate: z.coerce.date().nullable().optional(),
   expectedCompletion: z.coerce.date().nullable().optional(),
+  revisedCompletion: z.coerce.date().nullable().optional(),
   actualCompletion: z.coerce.date().nullable().optional(),
   description: z.string().trim().optional(),
   requirements: z.string().trim().optional(),

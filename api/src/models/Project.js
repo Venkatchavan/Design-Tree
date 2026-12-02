@@ -126,6 +126,8 @@ const projectSchema = new mongoose.Schema(
     owner: { type: String, trim: true },
     startDate: { type: Date },
     expectedCompletion: { type: Date },
+    // Revised completion when the contract date slips (contract date kept as-is).
+    revisedCompletion: { type: Date },
     actualCompletion: { type: Date },
     description: { type: String, trim: true },
     requirements: { type: String, trim: true },
