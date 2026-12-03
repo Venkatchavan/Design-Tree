@@ -1,5 +1,6 @@
 import { DIRECTOR_ROLES } from '../config/roles.js';
 import { Employee } from '../models/Employee.js';
+import { Team } from '../models/Team.js';
 import { User } from '../models/User.js';
 import { employeeOwnership } from './directorTeams.js';
 
@@ -11,13 +12,17 @@ const publicEmployee = (e, role) => ({ ...Object.fromEntries(FIELDS.filter((k) =
 
 // Team allocation pickers: directors come from login roles; team leads from
 // TL/ATD logins or saved lead designations, and each TL carries the saved reporting team
-// they lead or were granted, so the SPOC can allocate the whole team at once.
+// they lead or were granted, plus the members of their standing service teams
+// (Team docs with no allocationProject), so the SPOC can allocate the whole team at once.
 export async function allocationOptions() {
-  const [employees, users] = await Promise.all([
+  const [employees, users, standingTeams] = await Promise.all([
     Employee.find({ status: { $ne: 'Exited' } })
       .select('firstName middleName lastName empId email designation experience department branch status director reportingManager teamViewOf headOfDepartments')
       .sort({ firstName: 1, _id: 1 }).lean(),
     User.find({ employee: { $ne: null }, isActive: { $ne: false } }).select('name email employee role').lean(),
+    // 03 Dec 2026: branches outside BLR have no saved reporting managers, so a TL's
+    // team there exists only as a standing service team (Chennai: Magesh K showed 1 person).
+    Team.find({ active: { $ne: false }, allocationProject: null, lead: { $ne: null } }).select('lead members.employee').lean(),
   ]);
   const active = new Map(employees.map((e) => [id(e), e]));
   const roleOf = new Map(users.filter((u) => active.has(id(u.employee))).map((u) => [id(u.employee), u.role]));
@@ -28,11 +33,19 @@ export async function allocationOptions() {
     ...users.filter((u) => LEAD_ROLES.includes(u.role) && active.has(id(u.employee))).map((u) => id(u.employee)),
     ...employees.filter((e) => !DIRECTOR_ROLES.includes(roleOf.get(id(e))) && LEAD_DESIGNATION.test(e.designation ?? '')).map((e) => id(e)),
   ]);
+  const standingOf = new Map();
+  for (const t of standingTeams) {
+    const lead = id(t.lead);
+    if (!active.has(lead)) continue;
+    if (!standingOf.has(lead)) standingOf.set(lead, new Set());
+    for (const m of t.members ?? []) if (active.has(id(m.employee))) standingOf.get(lead).add(id(m.employee));
+  }
+  for (const lead of standingOf.keys()) if (!DIRECTOR_ROLES.includes(roleOf.get(lead))) leadIds.add(lead);
   const loginOf = new Map(users.filter((u) => active.has(id(u.employee))).map((u) => [id(u.employee), u]));
   const ownershipUsers = [...users, ...[...leadIds].filter((e) => !loginOf.has(e)).map((e) => ({ _id: `employee:${e}`, employee: e }))];
   const teamLeads = [...leadIds].map((leadId) => {
     const { own, reporting, resolve } = employeeOwnership({ id: loginOf.get(leadId)?._id ?? `employee:${leadId}` }, employees, ownershipUsers);
-    const team = [own, ...[...reporting].filter((member) => member !== own)].filter((member) => active.has(member));
+    const team = [own, ...[...reporting, ...(standingOf.get(own) ?? [])].filter((member) => member !== own)].filter((member) => active.has(member));
     // Nearest director up the saved reporting chain (TL -> TD/ATD/AD ...).
     let director = null;
     const seen = new Set([own]);
