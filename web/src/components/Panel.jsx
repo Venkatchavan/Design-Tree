@@ -1,10 +1,11 @@
 // `search` ({ value, onChange, placeholder, label }) adds a search box next to
 // the panel title — used by every dashboard's project list (01 Dec 2026).
-export default function Panel({ title, sub, search, children }) {
+// `actions` puts any other control (e.g. a filter dropdown) in the same header slot.
+export default function Panel({ title, sub, search, actions, children }) {
   return (
     <div className="panel">
       {title && (
-        <div className={`panel-head${search ? ' panel-head-search' : ''}`}>
+        <div className={`panel-head${search || actions ? ' panel-head-search' : ''}`}>
           <div>
             <div className="panel-title">{title}</div>
             {sub && <div className="page-sub" style={{ marginTop: 2 }}>{sub}</div>}
@@ -19,6 +20,7 @@ export default function Panel({ title, sub, search, children }) {
               onChange={(e) => search.onChange(e.target.value)}
             />
           )}
+          {actions}
         </div>
       )}
       <div className="panel-body">{children}</div>

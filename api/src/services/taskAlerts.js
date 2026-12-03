@@ -53,7 +53,11 @@ export async function runTaskAlerts(now = new Date()) {
 
 // Hourly sweep, plus one shortly after start-up. Unref'd so it never holds the process open.
 export function startTaskAlerts({ intervalMs = 3600000 } = {}) {
-  const run = () => runTaskAlerts().catch(() => {});
+  // 03 Dec 2026: the same sweep logs SPOC follow-up due dates (Pending & follow-up).
+  const run = () => {
+    runTaskAlerts().catch(() => {});
+    import('../controllers/spocFollowUp.controller.js').then((m) => m.runFollowUpAlerts()).catch(() => {});
+  };
   setTimeout(run, 60000).unref();
   return setInterval(run, intervalMs).unref();
 }

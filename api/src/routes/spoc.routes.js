@@ -1,5 +1,6 @@
 import { requireSpocWriter, saveSpocDay, updateSpocEntry } from '../controllers/spocDay.controller.js';
 import { entryDocumentsUpload, attachEntryDocuments, downloadEntryDocument, spocDocumentAccess } from '../controllers/entryDocuments.controller.js';
+import { createFollowUp, listFollowUps, updateFollowUp } from '../controllers/spocFollowUp.controller.js';
 import { Router } from 'express';
 import { requireAuth } from '../middlewares/auth.js';
 import {
@@ -64,5 +65,10 @@ router.post(
   createSpocEntry,
 );
 router.get('/man-hours/status', manHourStatus);
+// 03 Dec 2026: SPOC due dates + follow-up log (project Pending & follow-up tab).
+const FOLLOW_UP_WRITERS = ['coordinator', 'design_mgmt_head', 'technical_director'];
+router.get('/follow-ups', requireInternal(), listFollowUps);
+router.post('/follow-ups', requireRole(...FOLLOW_UP_WRITERS), createFollowUp);
+router.patch('/follow-ups/:id', requireRole(...FOLLOW_UP_WRITERS), updateFollowUp);
 
 export default router;

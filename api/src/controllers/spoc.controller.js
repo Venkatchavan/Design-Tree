@@ -182,14 +182,16 @@ export async function setAllocationStatus(req, res, next) {
     if (!doc) return res.status(404).json({ message: 'Allocation not found.' });
     if (status === 'Approved') {
       try {
-        const { userIdsForEmployees, notify } = await import('../models/Notification.js');
+        const { userIdsForEmployees, notify, allocatedToYou } = await import('../models/Notification.js');
         const users = await userIdsForEmployees([doc.coordinator]);
         if (users.length) {
+          const { Project } = await import('../models/Project.js');
+          const project = await Project.findById(doc.project).select('name code').lean();
           await notify({
             users,
             project: doc.project,
             link: { view: 'project-detail', id: String(doc.project) },
-            title: 'Project assignment approved',
+            title: allocatedToYou(project),
             detail: 'This project is now available in your SPOC dashboard.',
             type: 'spoc-allocation-approved',
           });

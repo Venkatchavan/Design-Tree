@@ -126,10 +126,9 @@ function useBootstrapProp(prop) {
   return prop ?? q.data ?? null;
 }
 
-export function UpdateProgressForm({ ptlProjects, activeProjects, myTasks = [], teams = [] }) {
+export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], activeProjects, myTasks = [], teams = [] }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const hasPtl = (ptlProjects ?? []).length > 0;
   const [project, setProject] = useState('');
   const [assignedId, setAssignedId] = useState('');
   const [hours, setHours] = useState('');
@@ -150,9 +149,22 @@ export function UpdateProgressForm({ ptlProjects, activeProjects, myTasks = [], 
   const loggedToday = useLoggedHours(date);
   const dayTotal = totalHours + loggedToday;
 
-  const projectOptions = hasPtl ? ptlProjects : activeProjects;
-  const selectedOption = (projectOptions ?? []).find((p) => String(p._id ?? p.id) === project)
-    ?? (activeProjects ?? []).find((p) => String(p._id ?? p.id) === project);
+  // 03 Dec 2026: "Projects under my PTL" = my team projects + everything allotted up
+  // my TL's reporting hierarchy; "Add other projects" = the remaining projects I
+  // can access. No project appears in both lists.
+  const pid = (p) => String(p?._id ?? p?.id ?? '');
+  const underPtl = useMemo(
+    () => [...new Map([...(ptlProjects ?? []), ...(hierarchyProjects ?? [])].map((p) => [pid(p), p])).values()]
+      .sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''))),
+    [ptlProjects, hierarchyProjects],
+  );
+  const otherProjects = useMemo(() => {
+    const taken = new Set(underPtl.map(pid));
+    return [...new Map((activeProjects ?? []).filter((p) => !taken.has(pid(p))).map((p) => [pid(p), p])).values()]
+      .sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+  }, [underPtl, activeProjects]);
+  const selectedOption = [...underPtl, ...otherProjects, ...(activeProjects ?? [])].find((p) => pid(p) === project);
+  const pickedOther = otherProjects.some((p) => pid(p) === project) && !underPtl.some((p) => pid(p) === project);
   const previewQ = useQuery({
     queryKey: ['project', project],
     queryFn: () => projectsApi.get(project),
@@ -266,35 +278,26 @@ export function UpdateProgressForm({ ptlProjects, activeProjects, myTasks = [], 
           Mandatory hours pending: submitting today&apos;s update will complete sign-out.
         </div>
       )}
-      <Panel title="Projects under my PTL" sub="Moved to another project on a higher priority? Select it here and log your progress against it.">
-        <div className="form-row" style={{ maxWidth: 420, marginBottom: 6 }}>
-          <label className="form-label">Project</label>
-          <select className="filter-select" style={{ width: '100%' }} value={project} onChange={(e) => pickProject(e.target.value)}>
-            <option value="">Select project</option>
-            {(projectOptions ?? []).map((p) => (
-              <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>
-                {optionLabel(p)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {project && selectedOption && (
-          <div className="page-sub" style={{ margin: 0 }}>
-            Logging against your assigned project {selectedOption.name}.
-          </div>
-        )}
-      </Panel>
       <Panel title="1. Select project">
-        <div className="form-row" style={{ maxWidth: 420 }}>
-          <label className="form-label">Project</label>
-          <select className="filter-select" style={{ width: '100%' }} value={project} onChange={(e) => pickProject(e.target.value)}>
-            <option value="">Select project</option>
-            {(projectOptions ?? []).map((p) => (
-              <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>
-                {p.name ?? '—'}
-              </option>
-            ))}
-          </select>
+        <div className="field-grid">
+          <div className="form-row" style={{ marginBottom: 6 }}>
+            <label className="form-label" htmlFor="mw-ptl-project">Projects under my PTL</label>
+            <select id="mw-ptl-project" className="filter-select" style={{ width: '100%' }} value={pickedOther ? '' : project} onChange={(e) => pickProject(e.target.value)}>
+              <option value="">{underPtl.length ? 'Select project' : 'No projects under your PTL yet'}</option>
+              {underPtl.map((p) => (
+                <option key={pid(p)} value={pid(p)}>{optionLabel(p)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="form-row" style={{ marginBottom: 6 }}>
+            <label className="form-label" htmlFor="mw-other-project">Add other projects</label>
+            <select id="mw-other-project" className="filter-select" style={{ width: '100%' }} value={pickedOther ? project : ''} onChange={(e) => pickProject(e.target.value)}>
+              <option value="">{otherProjects.length ? 'Select another project' : 'No other projects available'}</option>
+              {otherProjects.map((p) => (
+                <option key={pid(p)} value={pid(p)}>{optionLabel(p)}</option>
+              ))}
+            </select>
+          </div>
         </div>
         {project && (
           <>
@@ -982,6 +985,13 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
     queryKey: ['active-projects'],
     queryFn: () => projectsApi.list({ status: 'Active' }),
   });
+  // 03 Dec 2026: projects allotted up the TL's reporting hierarchy (TL → ATD / TD / AD / ED).
+  const hierarchyQ = useQuery({
+    queryKey: ['ptl-hierarchy-projects'],
+    queryFn: projectsApi.ptlHierarchy,
+    enabled: role === 'engineer_drafter',
+    staleTime: 60000,
+  });
 
   const teams = teamsQ.data?.items ?? EMPTY_LIST;
   const me = meQ.data?.user ?? user ?? {};
@@ -1549,7 +1559,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
       )}
 
       {tab === 'update' && (
-        <UpdateProgressForm ptlProjects={ptlProjects} activeProjects={activeProjects} myTasks={myTasks} teams={teams} />
+        <UpdateProgressForm ptlProjects={ptlProjects} hierarchyProjects={hierarchyQ.data?.items ?? EMPTY_LIST} activeProjects={activeProjects} myTasks={myTasks} teams={teams} />
       )}
 
       {tab === 'submissions' && (

@@ -26,4 +26,8 @@ export const spocApi = {
   daySave: body => request('/api/spoc/entries/day', { method: 'POST', body: JSON.stringify(body) }),
   entriesUpdate: (id, body) => request(`/api/spoc/entries/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   manHourStatus: () => request('/api/spoc/man-hours/status'),
+  // 03 Dec 2026: SPOC due dates + follow-up log on a project.
+  followUps: (project) => request(`/api/spoc/follow-ups${toQuery({ project })}`),
+  followUpCreate: (body) => request('/api/spoc/follow-ups', { method: 'POST', body: JSON.stringify(body) }),
+  followUpUpdate: (id, body) => request(`/api/spoc/follow-ups/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 };

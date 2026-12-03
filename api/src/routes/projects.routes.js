@@ -29,6 +29,8 @@ import {
   saveSpocContacts,
   saveTeamConfirmation,
   saveTeamLeads,
+  saveLeadTeamMembers,
+  ptlHierarchyList,
   updateProject,
   updateProjectHold,
   reconcileProjectTeam,
@@ -52,6 +54,8 @@ router.get('/', requireRole(...PROJECT_READERS), listProjects);
 router.get('/stats', requireView('dashboard'), projectStats);
 router.get('/filters', requireRole(...PROJECT_READERS), projectFilters);
 router.get('/status-summary', requireRole(...PROJECT_READERS), projectSummary);
+// 03 Dec 2026: Engineer / Drafter "Projects under my PTL" (TL reporting hierarchy).
+router.get('/ptl-hierarchy', requireRole('engineer_drafter'), ptlHierarchyList);
 router.get('/next-code', denyRoles(...NO_PROJECT_WRITES), requireRole('admin_billing'), nextProjectCode);
 router.get('/next-job-number', denyRoles(...NO_PROJECT_WRITES), requireRole('admin_billing'), nextJobNumber);
 // 27 Nov 2026: also shown inside DT Peer Review, so every login with DT Peer
@@ -98,6 +102,9 @@ router.put(
   requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
   saveTeamLeads,
 );
+// 03 Dec 2026: the Team Lead (PTL/TL, or an ATD leading the service) picks the
+// project's team members after the SPOC allocates the project to them.
+router.put('/:id/lead-team', requireRole('team_lead', 'assoc_technical_director'), saveLeadTeamMembers);
 router.post('/:id/activate', requireRole('admin_billing', 'technical_director'), activateProject);
 router.put(
   '/:id/team-confirmation',

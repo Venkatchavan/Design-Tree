@@ -11,7 +11,7 @@ import { TASK_STATUSES } from '../models/Task.js';
 const zTaskStatus = z
   .object({ status: z.enum(TASK_STATUSES) })
   .strict();
-import { notify, userIdsForEmployees } from '../models/Notification.js';
+import { allocatedToYou, notify, userIdsForEmployees } from '../models/Notification.js';
 import { Drawing } from '../models/Drawing.js';
 import { Recruitment } from '../models/Recruitment.js';
 import { Revision } from '../models/Revision.js';
@@ -87,13 +87,17 @@ async function notifyAssigned(task, previous = []) {
   const users = await userIdsForEmployees(added);
   if (!users.length) return;
   const what = [task.stage, task.deliverable].filter(Boolean).join(' · ') || 'New task';
+  // 03 Dec 2026: PTL/TL → Engineer uses the standard allocation wording.
+  const { Project } = await import('../models/Project.js');
+  const project = task.project ? await Project.findById(task.project?._id ?? task.project).select('name code').lean() : null;
+  const due = task.dueDate ? `Due ${new Date(task.dueDate).toISOString().slice(0, 10)}` : 'No due date set';
   await notify({
     users,
     project: task.project,
     link: { view: 'my-work' },
     type: 'task-assigned',
-    title: `Work assigned: ${what}`,
-    detail: task.dueDate ? `Due ${new Date(task.dueDate).toISOString().slice(0, 10)}` : 'No due date set',
+    title: project ? allocatedToYou(project) : `Work assigned: ${what}`,
+    detail: `${what} · ${due}`,
   });
 }
 

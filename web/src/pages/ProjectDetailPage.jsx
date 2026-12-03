@@ -12,7 +12,9 @@ import { billingApi } from '../lib/phase3Api.js';
 import { deliverablesApi, drawingsApi, revisionsApi } from '../lib/workApi.js';
 import { summarizeRevisions } from '../lib/revisionSummary.js';
 import { displayStatus, displayTone, splitMeetings } from '../lib/meetingsLogic.js';
-import { manualStage } from '../lib/processManual.js';
+import { manualStage, PROCESS_STAGES } from '../lib/processManual.js';
+import { varianceLabel, calendarDays } from '../lib/stageTimeline.js';
+import { serviceNames } from '../lib/services.js';
 import { meetingsApi } from '../lib/phase4bApi.js';
 import Panel from '../components/Panel.jsx';
 import ClientRfiPanel from '../components/ClientRfiPanel.jsx';
@@ -28,6 +30,7 @@ import Modal from '../components/Modal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import LocationModal from '../components/LocationModal.jsx';
+import SpocFollowUpPanel from '../components/SpocFollowUpPanel.jsx';
 
 const COORD_TABS = [
   { key: 'overview', label: 'Overview' },
@@ -81,6 +84,8 @@ const TOP_TABS = [
   ...SERVICE_TABS.map((s) => ({ key: s.key, label: s.label })),
 ];
 
+// Services offered by the Stage timing dropdown (SMEPF).
+const TIMING_SERVICES = ['Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Fire'];
 const STAGE_ORDER = ['Preliminary concept', 'Concept', 'Schematic', 'Design development', 'Tender', 'GFC'];
 
 const DAY = 86400000;
@@ -283,6 +288,7 @@ export default function ProjectDetailPage({ bootstrap }) {
   const [coord, setCoord] = useState('overview');
   const [documentsTab, setDocumentsTab] = useState('directory');
   const [stageStatusFilter, setStageStatusFilter] = useState('');
+  const [timingService, setTimingService] = useState('');
 
   const role = bootstrap?.role?.key ?? '';
   const q = useQuery({
@@ -617,6 +623,27 @@ export default function ProjectDetailPage({ bootstrap }) {
     }
     return { stage: slot, planned, actual, variance };
   });
+
+  // 03 Dec 2026: Stage timing → Services (S/M/E/P/F). The process-manual date is the
+  // stage's planned completion; the submitted date is the PTL's recorded actual
+  // completion; variance = submitted − process-manual date, in calendar days.
+  const stageRank = (s) => { const i = PROCESS_STAGES.indexOf(manualStage(s.stage)); return i < 0 ? 99 : i; };
+  const serviceStageRows = !timingService ? [] : stages
+    .filter((s) => serviceNames([s.service])[0] === timingService)
+    .sort((a, b) => stageRank(a) - stageRank(b) || String(a.stage ?? '').localeCompare(String(b.stage ?? '')))
+    .map((s) => {
+      const late = (calendarDays(s.actualCompletion, s.plannedCompletion) ?? 0) > 0;
+      return {
+        _id: s._id,
+        stage: manualStage(s.stage) || s.stage || '—',
+        progress: s.confirmationStatus === 'TD Approved' ? 'Approved' : (s.currentStatus || s.progressStatus || 'Not started'),
+        manualDate: s.plannedCompletion ? fmtDate(s.plannedCompletion) : '—',
+        submitted: s.actualCompletion ? fmtDate(s.actualCompletion) : 'Not submitted',
+        variance: s.actualCompletion && s.plannedCompletion
+          ? <StatusPill tone={late ? 'rust' : 'forest'}>{varianceLabel(s.actualCompletion, s.plannedCompletion)}</StatusPill>
+          : '—',
+      };
+    });
 
   // Coordination log — schematic and tender only.
   const schematicTenderLog = [...meetings]
@@ -998,17 +1025,42 @@ export default function ProjectDetailPage({ bootstrap }) {
                 />
               </Panel>
 
-              <Panel title="Stage timing" sub="Planned vs. actual, per the reconciled 5-stage schedule">
-                <DataTable
-                  columns={[
-                    { key: 'stage', label: 'Stage' },
-                    { key: 'planned', label: 'Planned' },
-                    { key: 'actual', label: 'Actual' },
-                    { key: 'variance', label: 'Variance' },
-                  ]}
-                  rows={stageTimingRows}
-                  emptyText="No stage timing recorded for this project yet."
-                />
+              <Panel
+                title="Stage timing"
+                sub={timingService
+                  ? `${timingService} · stage by stage · variance = submitted date − process-manual date`
+                  : 'Planned vs. actual, per the reconciled 5-stage schedule'}
+                actions={(
+                  <select className="form-input panel-search" aria-label="Services" value={timingService} onChange={(e) => setTimingService(e.target.value)}>
+                    <option value="">Services: all (reconciled)</option>
+                    {TIMING_SERVICES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                )}
+              >
+                {timingService ? (
+                  <DataTable
+                    columns={[
+                      { key: 'stage', label: 'Stage' },
+                      { key: 'progress', label: 'Progress' },
+                      { key: 'manualDate', label: 'Actual date (process manual)' },
+                      { key: 'submitted', label: 'Submitted date' },
+                      { key: 'variance', label: 'Variance' },
+                    ]}
+                    rows={serviceStageRows}
+                    emptyText={`No ${timingService} stages recorded for this project yet.`}
+                  />
+                ) : (
+                  <DataTable
+                    columns={[
+                      { key: 'stage', label: 'Stage' },
+                      { key: 'planned', label: 'Planned' },
+                      { key: 'actual', label: 'Actual' },
+                      { key: 'variance', label: 'Variance' },
+                    ]}
+                    rows={stageTimingRows}
+                    emptyText="No stage timing recorded for this project yet."
+                  />
+                )}
               </Panel>
 
               {revisionLogPanel}
@@ -1085,6 +1137,7 @@ export default function ProjectDetailPage({ bootstrap }) {
             )
           )}
 
+          {coord === 'pending' && <SpocFollowUpPanel projectId={id} canEdit={['coordinator', 'design_mgmt_head', 'technical_director'].includes(role)} />}
           {coord === 'pending' && (
             isTD ? (
             <Panel title="Pending and follow-up" sub="By source">

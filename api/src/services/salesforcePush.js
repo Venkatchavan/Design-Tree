@@ -202,17 +202,10 @@ async function notifyNewProject(project) {
       { $setOnInsert: { project: project._id, steps: [], matrix: [] } },
       { upsert: true },
     );
-    const { notify } = await import('../models/Notification.js');
+    // 03 Dec 2026: new projects are announced only to FD / ED / TD / ATD.
+    const { notify, PROJECT_CREATED_ROLES } = await import('../models/Notification.js');
     await notify({
-      roles: ['design_mgmt_head'],
-      project: project._id,
-      link: { view: 'design-mgmt', id: project._id.toString() },
-      title: `New project from Salesforce: ${project.name} (${project.code})`,
-      detail: 'Review scope & requirements and identify required disciplines.',
-      type: 'project-created',
-    });
-    await notify({
-      roles: ['founding_director', 'working_director', 'executive_director', 'associate_director', 'technical_director'],
+      roles: PROJECT_CREATED_ROLES,
       project: project._id,
       link: { view: 'project-detail', id: project._id.toString() },
       title: `New project from Salesforce: ${project.name} (${project.code})`,

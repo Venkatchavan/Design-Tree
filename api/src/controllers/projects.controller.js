@@ -54,6 +54,35 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// 03 Dec 2026: role-based allocation notices. Everyone newly placed on the
+// project's team (SPOC → PTL/TL, PTL/TL → Engineer) gets "The <name> Project has
+// been allocated to you." — nobody else is told. Best-effort, never throws.
+export async function notifyNewlyAllocated(project, previousRows = [], actorUserId) {
+  try {
+    const { notify, userIdsForEmployees, allocatedToYou } = await import('../models/Notification.js');
+    const live = (rows) => rows.filter((r) => r?.employee && r.approvalStatus !== 'Proposed');
+    const before = new Set(live(previousRows).map((r) => String(r.employee)));
+    const added = [...new Set(live(project.principalTeamLeads ?? []).map((r) => String(r.employee)))].filter((e) => !before.has(e));
+    for (const employee of added) {
+      const rows = live(project.principalTeamLeads).filter((r) => String(r.employee) === employee);
+      const users = (await userIdsForEmployees([employee])).filter((u) => String(u) !== String(actorUserId ?? ''));
+      if (!users.length) continue;
+      const lead = rows.some((r) => /team lead/i.test(String(r.role ?? '')));
+      const services = [...new Set(rows.map((r) => r.service).filter(Boolean))].join(', ');
+      await notify({
+        users,
+        project: project._id,
+        link: { view: lead ? 'my-team' : 'my-work', id: String(project._id) },
+        title: allocatedToYou(project),
+        detail: [lead ? 'You are the Team Lead' : 'You are on the project team', services && `for ${services}`].filter(Boolean).join(' ') + '.',
+        type: 'project-allocated',
+      });
+    }
+  } catch {
+    /* allocation is saved; the notice is best-effort */
+  }
+}
+
 export async function syncProjectLeadTeams(project) {
   const groups = new Map();
   const unresolvedServices = new Set((project.principalTeamLeads ?? [])
@@ -491,18 +520,11 @@ export async function createProject(req, res, next) {
         { upsert: true },
       );
       const { notify } = await import('../models/Notification.js');
-      // 02 Nov 2026: Admin no longer assigns leads/SPOC at creation, so every
-      // new project goes straight to Design Management and the Directors.
+      // 03 Dec 2026: a new project is announced only to Founding / Executive
+      // Directors, TDs and ATDs — not to every employee or other roles.
+      const { PROJECT_CREATED_ROLES } = await import('../models/Notification.js');
       await notify({
-        roles: ['design_mgmt_head'],
-        project: project._id,
-        link: { view: 'design-mgmt', id: project._id.toString() },
-        title: `New project: ${project.name} (${project.code})`,
-        detail: 'Review scope & requirements and identify required disciplines.',
-        type: 'project-created',
-      });
-      await notify({
-        roles: ['founding_director', 'working_director', 'executive_director', 'associate_director', 'technical_director'],
+        roles: PROJECT_CREATED_ROLES,
         project: project._id,
         link: { view: 'project-detail', id: project._id.toString() },
         title: `New project: ${project.name} (${project.code})`,
@@ -714,6 +736,7 @@ export async function saveTeamLeads(req, res, next) {
     }
     const allocation = set.principalTeamLeads ? await resolveAllocationNames(set.principalTeamLeads) : null;
     if (allocation) set.principalTeamLeads = allocation.rows;
+    const previousRows = (await Project.findById(req.params.id).select('principalTeamLeads').lean())?.principalTeamLeads ?? [];
     const project = await Project.findByIdAndUpdate(req.params.id, { $set: set }, {
       new: true,
       returnDocument: 'after',
@@ -721,23 +744,8 @@ export async function saveTeamLeads(req, res, next) {
     });
     if (!project) return res.status(404).json({ message: 'Project not found.' });
     if (set.principalTeamLeads) await syncProjectLeadTeams(project);
-    try {
-      const { notify } = await import('../models/Notification.js');
-      const names = (project.principalTeamLeads ?? [])
-        .map((t) => t?.name)
-        .filter(Boolean)
-        .join(', ');
-      await notify({
-        roles: ['admin_billing', 'design_mgmt_head'],
-        project: project._id,
-        link: { view: 'dashboard', id: project._id.toString() },
-        title: `Team leads: ${project.name} (${project.code})`,
-        detail: names ? `SPOC set team leads: ${names}.` : 'SPOC updated the project team.',
-        type: 'team-leads',
-      });
-    } catch {
-      /* best-effort */
-    }
+    // 03 Dec 2026: only the people newly allocated (SPOC → PTL/TL) hear about it.
+    await notifyNewlyAllocated(project, previousRows, req.user.id);
     return res.status(200).json({ project, allocationWarnings: allocation?.warnings ?? [] });
   } catch (err) {
     return next(err);
@@ -837,42 +845,27 @@ export async function activateProject(req, res, next) {
     if (teamLeadId || priorLeadId) await syncProjectLeadTeams(project);
 
     try {
-      const { notify, userIdsForEmployees } = await import('../models/Notification.js');
-      const users = coordinatorId
-        ? await userIdsForEmployees([coordinatorId])
-        : [];
-      if (teamLeadId) {
-        // Single-service project: tell the Team Lead (and the Design Management
-        // Head on first activation); there is no coordinator to notify.
-        const leadUsers = await userIdsForEmployees([teamLeadId]);
+      // 03 Dec 2026: TD → SPOC allocation notifies only the allocated SPOC (no
+      // broadcast to every coordinator); single-service → only the Team Lead.
+      const { notify, userIdsForEmployees, allocatedToYou } = await import('../models/Notification.js');
+      if (teamLeadId && (!wasActivated || String(teamLeadId) !== priorLeadId)) {
         const serviceLabel = expandServices([parsed.data.service]).join(' + ') || parsed.data.service;
         await notify({
-          ...(!wasActivated ? { roles: ['design_mgmt_head'] } : {}),
-          users: leadUsers,
+          users: await userIdsForEmployees([teamLeadId]),
           project: project._id,
           link: { view: 'my-team', id: project._id.toString() },
-          title: `Project allocated: ${project.name} (${project.code})`,
-          detail: `You are the Team Lead for ${serviceLabel}.`,
-          type: 'project-activated',
+          title: allocatedToYou(project),
+          detail: `You are the Team Lead for ${serviceLabel} (${project.code}).`,
+          type: 'project-allocated',
         });
-      } else if (!wasActivated) {
+      } else if (coordinatorId && (!wasActivated || coordinatorId !== previousSpocId)) {
         await notify({
-          roles: ['design_mgmt_head', 'coordinator'],
-          users,
+          users: await userIdsForEmployees([coordinatorId]),
           project: project._id,
           link: { view: 'my-coordination', id: project._id.toString() },
-          title: `Project activated: ${project.name} (${project.code})`,
-          detail: 'SPOC workspace is live.',
-          type: 'project-activated',
-        });
-      } else if (coordinatorId && coordinatorId !== previousSpocId) {
-        await notify({
-          users,
-          project: project._id,
-          link: { view: 'my-coordination', id: project._id.toString() },
-          title: `SPOC assigned: ${project.name} (${project.code})`,
-          detail: 'You are now the SPOC for this project.',
-          type: 'project-activated',
+          title: allocatedToYou(project),
+          detail: `You are the SPOC for ${project.name} (${project.code}).`,
+          type: 'project-allocated',
         });
       }
     } catch {
@@ -917,9 +910,11 @@ export async function saveTeamConfirmation(req, res, next) {
 
     if (parsed.data.sharedToAdmin) {
       try {
-        const { notify } = await import('../models/Notification.js');
+        const { notify, userIdsForEmployees } = await import('../models/Notification.js');
+        // 03 Dec 2026: only this project's SPOC, not every coordinator.
         await notify({
-          roles: ['admin_billing', 'coordinator', 'executive_director', 'associate_director', 'technical_director', 'assoc_technical_director'],
+          roles: ['admin_billing', 'executive_director', 'associate_director', 'technical_director', 'assoc_technical_director'],
+          users: project.activation?.spoc ? await userIdsForEmployees([project.activation.spoc]) : [],
           project: project._id,
           link: { view: 'dashboard', id: project._id.toString() },
           title: `Team confirmed: ${project.name} (${project.code})`,
@@ -1046,6 +1041,78 @@ export async function gfcReadiness(req, res, next) {
       checks,
       ready,
     });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// PUT /api/projects/:id/lead-team — 03 Dec 2026: the SPOC records only the Team
+// Lead for a service; that Team Lead then picks the team members who will work
+// on the project. Body: { service, members: [employeeId] }. Only a Team Lead of
+// that service on this project may call it; other leads' rows are never touched.
+export async function saveLeadTeamMembers(req, res, next) {
+  try {
+    const service = String(req.body?.service ?? '').trim();
+    const ids = [...new Set((Array.isArray(req.body?.members) ? req.body.members : []).map(String))];
+    if (!service) return res.status(400).json({ message: 'Service is required.' });
+    if (ids.some((m) => !/^[0-9a-fA-F]{24}$/.test(m))) return res.status(400).json({ message: 'Choose valid team members.' });
+    const me = await User.findById(req.user.id).select('employee').lean();
+    const myEmp = me?.employee ? String(me.employee) : '';
+    if (!myEmp) return res.status(403).json({ message: 'Your login is not linked to an employee.' });
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ message: 'Project not found.' });
+    const svcKey = (s) => expandServices([s]).join(' + ') || String(s ?? '');
+    const key = svcKey(service);
+    const isLeadRow = (r) => /team lead/i.test(String(r.role ?? ''));
+    const rows = (project.principalTeamLeads ?? []).map((r) => (r.toObject ? r.toObject() : { ...r }));
+    const myRow = rows.find((r) => String(r.employee ?? '') === myEmp && svcKey(r.service) === key && isLeadRow(r));
+    const leadsTeam = myRow ? null : await Team.findOne({ allocationProject: project._id, allocationService: key, lead: myEmp, active: { $ne: false } }).select('_id').lean();
+    if (!myRow && !leadsTeam) return res.status(403).json({ message: 'Only the Team Lead of this service can choose its team members.' });
+    const people = await Employee.find({ _id: { $in: ids }, status: { $ne: 'Exited' } }).select('firstName lastName empId').lean();
+    if (people.length !== ids.length) return res.status(400).json({ message: 'One or more team members could not be found.' });
+    const previousRows = rows.map((r) => ({ ...r }));
+    // Keep every other service and every Team Lead row; replace this service's members.
+    const kept = rows.filter((r) => svcKey(r.service) !== key || isLeadRow(r) || String(r.employee ?? '') === myEmp);
+    const leadIds = new Set(kept.filter((r) => svcKey(r.service) === key).map((r) => String(r.employee ?? '')));
+    const nominatedBy = myRow?.nominatedBy;
+    for (const e of people) {
+      if (leadIds.has(String(e._id))) continue;
+      kept.push({
+        service: myRow?.service ?? service,
+        employee: e._id,
+        name: [e.firstName, e.lastName].filter(Boolean).join(' ') || e.empId,
+        ...(nominatedBy ? { nominatedBy } : {}),
+        approvalStatus: 'Approved',
+      });
+    }
+    if (!myRow && !kept.some((r) => String(r.employee ?? '') === myEmp && svcKey(r.service) === key)) {
+      const lead = await Employee.findById(myEmp).select('firstName lastName empId').lean();
+      kept.push({ service, employee: myEmp, name: [lead?.firstName, lead?.lastName].filter(Boolean).join(' ') || lead?.empId, role: 'Team lead', approvalStatus: 'Approved' });
+    }
+    project.principalTeamLeads = kept;
+    await project.save();
+    await syncProjectLeadTeams(project);
+    await notifyNewlyAllocated(project, previousRows, req.user.id);
+    const members = kept.filter((r) => svcKey(r.service) === key && !isLeadRow(r) && String(r.employee ?? '') !== myEmp).length;
+    return res.status(200).json({ project, members });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// GET /api/projects/ptl-hierarchy — 03 Dec 2026: "Projects under my PTL" for an
+// Engineer / Drafter: open projects allotted up their Team Lead's reporting
+// hierarchy (TL → ATD / TD / AD / ED), plus who that chain is.
+export async function ptlHierarchyList(req, res, next) {
+  try {
+    const me = await User.findById(req.user.id).select('employee').lean();
+    if (!me?.employee) return res.json({ items: [], chain: [] });
+    const { ptlHierarchyProjects } = await import('../utils/derivedProjects.js');
+    const { projectIds, chain } = await ptlHierarchyProjects(me.employee);
+    const items = projectIds.length
+      ? await Project.find({ _id: { $in: projectIds } }).select('name code jobNumber status branch clientName currentStage services').sort({ name: 1 }).lean()
+      : [];
+    return res.json({ items, chain });
   } catch (err) {
     return next(err);
   }

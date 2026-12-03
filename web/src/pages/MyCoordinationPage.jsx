@@ -1,4 +1,4 @@
-import EmployeeSelect, { EmployeeFilter } from '../components/EmployeeSelect.jsx';
+import EmployeeSelect from '../components/EmployeeSelect.jsx';
 import { serviceNames } from '../lib/services.js';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -550,7 +550,6 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
   const teamLeads = optsQ.data?.teamLeads ?? [];
   // Every active employee (server list), so a TL's whole team is always present.
   const pool = optsQ.data?.employees?.length ? optsQ.data.employees : employees;
-  const teamIds = useMemo(() => new Set(teamLeads.find((t) => idOfEmp(t) === teamLead)?.team ?? []), [teamLeads, teamLead]);
   const withTeam = projects.filter((p) => teamEntries(p).length > 0);
 
   function resetForm() {
@@ -561,8 +560,9 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
     setTeamLead(value);
     const tl = teamLeads.find((t) => idOfEmp(t) === value);
     if (!tl) return;
-    // Selecting a TL ticks the TL and their whole saved team; the SPOC may untick or add people.
-    setMembers([...new Set(tl.team ?? [value])]);
+    // 03 Dec 2026: the SPOC allocates the project to the TL only; the TL picks
+    // their own team members afterwards (My team → Project & team).
+    setMembers([value]);
     if (tl.director) setNominatedBy(dirName(tl.director));
     if (!service) {
       const svc = serviceNames([tl.department])[0];
@@ -634,9 +634,6 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
     remove.mutate(selected.map((x) => ({ project: projectIdOf(x.project), row: x.row })));
   }
 
-  function toggleMember(value) {
-    setMembers((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
-  }
 
   const save = useMutation({
     mutationFn: async (body) => {
@@ -696,8 +693,8 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
     setOk('');
     if (!project) { setErr('Project is required.'); return; }
     if (!service) { setErr('Service is required.'); return; }
-    if (editing ? !member : members.length === 0) { setErr(editing ? 'Team member is required.' : 'Select at least one team member.'); return; }
-    save.mutate({ project, service, nominatedBy: nominatedBy || undefined, member, members, teamLead, status });
+    if (editing ? !member : !teamLead) { setErr(editing ? 'Team member is required.' : 'Select the team lead.'); return; }
+    save.mutate({ project, service, nominatedBy: nominatedBy || undefined, member, members: editing ? members : [teamLead], teamLead, status });
   }
 
   return (
@@ -724,7 +721,7 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
             <div className="form-row">
               <label className="form-label">Team lead</label>
               <EmployeeSelect employees={teamLeads} aria-label="Team lead" className="filter-select" style={{ width: '100%' }} value={teamLead} onChange={(e) => pickTeamLead(e.target.value)} disabled={optsQ.isLoading}>
-                <option value="">{optsQ.isLoading ? 'Loading team leads…' : 'Select team lead (adds the whole team)'}</option>
+                <option value="">{optsQ.isLoading ? 'Loading team leads…' : 'Select team lead'}</option>
                 {teamLeads.map((t) => <option key={idOfEmp(t)} value={idOfEmp(t)}>{empName(t)}{t.designation ? ` · ${t.designation}` : ''} · {t.team?.length ?? 1} people</option>)}
               </EmployeeSelect>
             </div>
@@ -745,36 +742,16 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
               </EmployeeSelect>
             </div>
           ) : (
-            <div className="form-row" style={{ gridColumn: '1 / -1' }}>
-              <label className="form-label">
-                Team members · {members.length} selected
-                {members.length > 0 && <button type="button" className="approve-btn" style={{ marginLeft: 8 }} onClick={() => { setMembers([]); setTeamLead(''); }}>Clear</button>}
-              </label>
-              <EmployeeFilter employees={pool} selectedIds={members} label="Team members">{(all, { search }) => {
-                // Checkbox view = the chosen TL's team plus anyone already ticked.
-                // Everyone else in the company is reachable only by searching.
-                const shown = search ? all : all.filter((x) => teamIds.has(idOfEmp(x)) || members.includes(idOfEmp(x)));
-                return (
-                <div style={{ display: 'flex', gap: '6px 16px', flexWrap: 'wrap', maxHeight: 260, overflowY: 'auto', padding: 4 }}>
-                  {[...shown].sort((a, b) => Number(members.includes(idOfEmp(b))) - Number(members.includes(idOfEmp(a)))).map((x) => (
-                    <label key={idOfEmp(x)} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, minWidth: 220 }}>
-                      <input type="checkbox" checked={members.includes(idOfEmp(x))} onChange={() => toggleMember(idOfEmp(x))} />
-                      {empName(x) || x.empId}{x.designation ? ` · ${x.designation}` : ''}
-                    </label>
-                  ))}
-                  {shown.length === 0 && <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>{search ? 'No people match this search.' : 'Select a team lead to list their team, or search to add anyone else.'}</span>}
-                  {!search && shown.length > 0 && <span style={{ flexBasis: '100%', fontSize: 12, color: 'var(--ink-muted)' }}>Need someone outside this team? Search by name or employee ID above.</span>}
-                </div>
-                );
-              }}</EmployeeFilter>
-            </div>
+            <p style={{ gridColumn: '1 / -1', fontSize: 13, color: 'var(--ink-muted)', margin: 0 }}>
+              The team lead selects the team members who will work on this project from their own dashboard (My team → Project &amp; team).
+            </p>
           )}
         </div>
         {optsQ.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>Could not load directors and team leads: {optsQ.error.message}</div>}
         {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
         {ok && <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>{ok}</p>}
         <button type="submit" className="btn-primary" disabled={save.isPending} style={{ marginTop: 8 }}>
-          {save.isPending ? 'Saving…' : editing ? 'Save allocation changes' : `Record allocation${members.length ? ` (${members.length})` : ''}`}
+          {save.isPending ? 'Saving…' : editing ? 'Save allocation changes' : 'Record allocation'}
         </button>
         {editing&&<button type="button" className="approve-btn" onClick={resetForm}>Cancel edit</button>}
         {!editing && <button type="button" className="approve-btn" disabled={selected.length !== 1} title="Tick one allocation in the list below" onClick={editSelected}>Edit</button>}

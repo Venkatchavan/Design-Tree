@@ -479,7 +479,7 @@ async function assignServiceLead(req, res, b) {
       users,
       project: p._id,
       link: { view: 'my-team', id: id(p._id) },
-      title: `Project assigned: ${p.name} (${p.code || p.jobNumber || ''})`,
+      title: `The ${p.name || p.code || p.jobNumber || ''} Project has been allocated to you.`,
       detail: b.option === PEER_REVIEW ? 'You are the Peer Reviewer for this project.' : `You are assigned for ${b.option} services on this project.`,
       type: 'project-activated'
     });

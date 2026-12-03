@@ -2,6 +2,7 @@ import EmployeeSelect, { EmployeeFilter } from '../components/EmployeeSelect.jsx
 import DirectorTeamsPage from './DirectorTeamsPage.jsx';
 import ExtraHoursApprovals from '../components/ExtraHoursApprovals.jsx';
 import TeamLoginHours from '../components/TeamLoginHours.jsx';
+import LeadTeamMembersPanel from '../components/LeadTeamMembersPanel.jsx';
 import DesignTeamPage from './DesignTeamPage.jsx';
 import { projectMembers } from '../lib/projectRoster.js';
 import { CoordinationPanel } from '../components/ProjectUpdates.jsx';
@@ -866,6 +867,8 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
 
           {tab === 'team' && (
             <>
+              {/* 03 Dec 2026: the TL (not the SPOC) picks who works on each allocated project. */}
+              {['team_lead', 'assoc_technical_director'].includes(role) && <LeadTeamMembersPanel teams={teams} myEmpId={myEmpId} people={reportingPeople} />}
               {['team_lead', 'assoc_technical_director'].includes(role) && !projectWorkspace && <ReportingTeamPanel query={reportingTeamQ} self={selfEmployee} people={reportingPeople} />}
               {([...new Map(teams.flatMap(t=>(t.projects??[]).map(p=>[idOf(p),p]))).values()]).map(p=>{
                 const unique=projectMembers(teams, p, true);

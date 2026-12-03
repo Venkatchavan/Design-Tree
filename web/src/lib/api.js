@@ -112,6 +112,8 @@ export const projectsApi = {
   summary: (params = {}) => request(`/api/projects/status-summary${toQuery(params)}`),
   updateHold: (id, body) => request(`/api/projects/${id}/hold`, { method: 'PUT', body: JSON.stringify(body) }),
   list: (params = {}) => request(`/api/projects${toQuery(params)}`),
+  // 03 Dec 2026: Engineer / Drafter — projects up their TL's reporting hierarchy.
+  ptlHierarchy: () => request('/api/projects/ptl-hierarchy'),
   stats: () => request('/api/projects/stats'),
   filters: () => request('/api/projects/filters'),
   get: (id) => request(`/api/projects/${id}`),
@@ -140,6 +142,12 @@ export const projectsApi = {
     }),
   saveTeamLeads: (id, body) =>
     request(`/api/projects/${id}/team-leads`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  // 03 Dec 2026: the Team Lead picks the project's team members ({ service, members }).
+  saveLeadTeam: (id, body) =>
+    request(`/api/projects/${id}/lead-team`, {
       method: 'PUT',
       body: JSON.stringify(body),
     }),

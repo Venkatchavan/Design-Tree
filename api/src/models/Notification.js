@@ -44,6 +44,12 @@ export const Notification =
   mongoose.models.Notification ??
   mongoose.model('Notification', notificationSchema);
 
+// 03 Dec 2026 (DT-MIS role-based notifications): a new project is announced only to
+// these management roles; every allocation step (TD → SPOC, SPOC → PTL/TL,
+// PTL/TL → Engineer) notifies only the person allocated, with this wording.
+export const PROJECT_CREATED_ROLES = ['founding_director', 'executive_director', 'technical_director', 'assoc_technical_director'];
+export const allocatedToYou = (project) => `The ${project?.name || project?.code || ''} Project has been allocated to you.`;
+
 export async function notifyRoles(roles, { title, detail, type }) {
   return notify({ roles, title, detail, type });
 }
