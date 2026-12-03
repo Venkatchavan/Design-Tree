@@ -277,8 +277,9 @@ export async function listAttendance(req, res, next) {
     }
     const items = await AttendanceDay.find(filter)
       .populate('employee', 'firstName lastName empId designation department branch')
-      .sort({ date: -1 })
-      .limit(200);
+      .sort({ date: -1, loginAt: -1 })
+      // One day stays at 200 rows; a from / to range (HR month view) gets more.
+      .limit(req.query.date ? 200 : 1000);
     return res.status(200).json({ items, total: items.length });
   } catch (err) {
     return next(err);

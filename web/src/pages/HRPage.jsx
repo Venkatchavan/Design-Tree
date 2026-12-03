@@ -17,6 +17,7 @@ import { Bar } from 'react-chartjs-2';
 import * as XLSX from 'xlsx';
 import { employeesApi, meApi, request, teamsApi, usersApi, workEntriesApi } from '../lib/api.js';
 import { attendanceApi } from '../lib/api.js';
+import { DateRange, dayType, ExtraHoursCell, ExtraReasonCell, isExtraDay, missingReasons, rangeParams, sessionHoursText, todayIst, useHolidayNames } from '../lib/attendanceDay.jsx';
 import { branchOptionItems, useBranchOptions } from '../lib/branches.js';
 import { leaveApi, travelApi, holidaysApi, meetingsApi, employeeMeetingsApi, supportApi } from '../lib/phase4bApi.js';
 import { marketingApi } from '../lib/phase4aApi.js';
@@ -273,25 +274,58 @@ function fmtMeetingDate(v) {
 }
 
 function SignInOutPanel() {
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [range, setRange] = useState(() => ({ from: todayIst(), to: todayIst() }));
+  const [show, setShow] = useState('all');
   const q = useQuery({
-    queryKey: ['hr-attendance', date],
-    queryFn: () => attendanceApi.list({ date }),
+    queryKey: ['hr-attendance', range.from, range.to],
+    queryFn: () => attendanceApi.list(rangeParams(range.from, range.to)),
   });
+  const holidays = useHolidayNames(range.from, range.to);
   const rows = q.data?.items ?? [];
+  const shownRows = show === 'extra'
+    ? rows.filter((r) => isExtraDay(r, holidays))
+    : show === 'holiday'
+      ? rows.filter((r) => dayType(r, holidays).off && (r.loginAt || r.extraHoursStatus))
+      : show === 'pending'
+        ? rows.filter((r) => r.extraHoursStatus === 'pending')
+        : show === 'missing'
+          ? rows.filter((r) => missingReasons(r, holidays).length)
+          : rows;
+  const singleDay = range.from && range.from === range.to;
+  const signedIn = rows.filter((r) => r.loginAt);
   const lateCount = rows.filter((r) => r.lateReason).length;
   const earlyCount = rows.filter((r) => r.earlyLogoutReason).length;
+  const extraRows = rows.filter((r) => isExtraDay(r, holidays));
+  const pendingExtra = extraRows.filter((r) => r.extraHoursStatus === 'pending').length;
+  const missing = rows.filter((r) => missingReasons(r, holidays).length).length;
+  const day = singleDay ? dayType({ date: range.from }, holidays) : null;
   return (
-    <Panel title="Sign-in / Sign-out" sub="Late sign-ins (after 9:45 IST) and early sign-outs (under 8 hours) with the reasons given. Sundays and holidays are exempt.">
-      <div className="kpi-grid cols-4" style={{ marginBottom: 12 }}>
-        <KpiCard label="Signed in" value={q.isLoading ? '…' : rows.length} accent="blueprint" />
+    <Panel
+      title="Sign-in / Sign-out"
+      sub="Late sign-ins (after 9:45 IST), early sign-outs (under 8 hours), and extra hours (beyond 8 hours, or any work on a Sunday / holiday) with the reasons given and the TL / PTL decision. Sundays and holidays are exempt from the late and early-out rules."
+    >
+      <div className="kpi-grid cols-5" style={{ marginBottom: 12 }}>
+        <KpiCard label="Signed in" value={q.isLoading ? '…' : signedIn.length} accent="blueprint" />
         <KpiCard label="Late with reason" value={q.isLoading ? '…' : lateCount} accent="amber" />
         <KpiCard label="Early out with reason" value={q.isLoading ? '…' : earlyCount} accent="rust" />
-        <KpiCard label="Missing reasons" value={q.isLoading ? '…' : rows.filter((r) => r.workingDay && ((!r.lateReason && r.loginAt && new Date(r.loginAt).toLocaleTimeString('en-IN', { hour12: false, timeZone: 'Asia/Kolkata' }) > '09:45') || (!r.earlyLogoutReason && r.loginAt && r.logoutAt && (new Date(r.logoutAt) - new Date(r.loginAt)) / 3600000 < 8))).length} accent="violet" />
+        <KpiCard label={day?.off ? 'Holiday work' : 'Extra / holiday work'} value={q.isLoading ? '…' : `${extraRows.length}${pendingExtra ? ` (${pendingExtra} pending)` : ''}`} accent="teal" />
+        <KpiCard label="Missing reasons" value={q.isLoading ? '…' : missing} accent="violet" />
       </div>
-      <div className="form-row" style={{ maxWidth: 260, marginBottom: 12 }}>
-        <label className="form-label">Date</label>
-        <input className="form-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <DateRange from={range.from} to={range.to} onChange={setRange} />
+        <div className="form-row" style={{ minWidth: 200, flex: '0 1 240px', marginBottom: 12 }}>
+          <label className="form-label">Show</label>
+          <select className="filter-select" value={show} onChange={(e) => setShow(e.target.value)}>
+            <option value="all">All sign-ins</option>
+            <option value="extra">Extra / holiday work</option>
+            <option value="holiday">Sunday / holiday work only</option>
+            <option value="pending">Extra hours pending approval</option>
+            <option value="missing">Missing reasons</option>
+          </select>
+        </div>
+      </div>
+      <div style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '-4px 0 12px' }}>
+        {day ? day.label : `${rows.length} day record${rows.length === 1 ? '' : 's'} from ${range.from || 'the start'} to ${range.to || 'today'}${rows.length >= 1000 ? ' (first 1000 shown, narrow the range)' : ''}`}
       </div>
       {q.isLoading ? (
         <EmptyState text="Loading…" />
@@ -302,18 +336,23 @@ function SignInOutPanel() {
           columns={[
             { key: 'employee', label: 'Employee', render: (r) => (r.employee ? [r.employee.firstName, r.employee.lastName].filter(Boolean).join(' ') || '—' : '—') },
             { key: 'date', label: 'Date', render: (r) => r.date ?? '—' },
+            { key: 'workingDay', label: 'Day', render: (r) => dayType(r, holidays).label },
             { key: 'loginAt', label: 'Sign-in', render: (r) => fmtTime(r.loginAt) },
             { key: 'logoutAt', label: 'Sign-out', render: (r) => fmtTime(r.logoutAt) },
-            {
-              key: 'duration', label: 'Hours', render: (r) =>
-                r.loginAt && r.logoutAt ? Number(((new Date(r.logoutAt) - new Date(r.loginAt)) / 3600000).toFixed(1)) : '—',
-            },
+            { key: 'duration', label: 'Hours', render: (r) => sessionHoursText(r) },
             { key: 'lateReason', label: 'Late reason', render: (r) => r.lateReason ?? '—' },
             { key: 'earlyLogoutReason', label: 'Early-out reason', render: (r) => r.earlyLogoutReason ?? '—' },
-            { key: 'workingDay', label: 'Day', render: (r) => (r.workingDay === false ? 'Off' : 'Working') },
+            { key: 'extraHours', label: 'Extra / holiday work', render: (r) => <ExtraHoursCell row={r} holidays={holidays} /> },
+            { key: 'extraHoursReason', label: 'Extra-hours reason', render: (r) => <ExtraReasonCell row={r} /> },
+            {
+              key: 'missing', label: 'Missing', render: (r) => {
+                const m = missingReasons(r, holidays);
+                return m.length ? <StatusPill tone="rust">{m.join(', ')}</StatusPill> : '—';
+              },
+            },
           ]}
-          rows={rows}
-          emptyText="No sign-ins recorded for this date."
+          rows={shownRows}
+          emptyText={show === 'all' ? 'No sign-ins recorded for these dates.' : 'Nothing matches this filter for these dates.'}
         />
       )}
     </Panel>
