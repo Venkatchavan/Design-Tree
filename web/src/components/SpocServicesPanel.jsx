@@ -79,7 +79,7 @@ function AddServicesModal({ allocs, initialId, onClose, onSaved }) {
               onCustom={(custom) => patch(i, { custom })}
             />
             <div className="form-row">
-              <label className="form-label" htmlFor={`add-svc-date-${i}`}>Target date</label>
+              <label className="form-label" htmlFor={`add-svc-date-${i}`}>Revised date</label>
               <input id={`add-svc-date-${i}`} className="form-input" type="date" required value={r.date} onChange={(e) => patch(i, { date: e.target.value })} />
             </div>
             {rows.length > 1 && (
@@ -134,7 +134,7 @@ function ReviseServiceModal({ alloc, service, onClose, onSaved }) {
             onCustom={setCustom}
           />
           <div className="form-row">
-            <label className="form-label" htmlFor="rev-svc-date">Revised target date</label>
+            <label className="form-label" htmlFor="rev-svc-date">Revised date</label>
             <input id="rev-svc-date" className="form-input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
         </div>
@@ -212,7 +212,7 @@ export default function SpocServicesPanel({ myAllocs = [], canEdit = false }) {
           columns={[
             { key: 'project', label: 'Project', render: (r) => projectLabel(r.alloc) },
             { key: 'service', label: 'Service', render: (r) => r.service ?? <span style={{ color: 'var(--ink-muted)' }}>No services yet</span> },
-            { key: 'date', label: 'Target date', render: (r) => (r.service ? fmt(r.date) : '—') },
+            { key: 'date', label: 'Revised date', render: (r) => (r.service ? fmt(r.date) : '—') },
             {
               key: 'last',
               label: 'Last change',
@@ -223,16 +223,11 @@ export default function SpocServicesPanel({ myAllocs = [], canEdit = false }) {
                   key: 'actions',
                   label: 'Actions',
                   render: (r) => (
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {r.service && (
-                        <button type="button" className="approve-btn" onClick={() => { setMessage(''); setRevising({ alloc: r.alloc, service: r.service }); }}>
-                          Revise
-                        </button>
-                      )}
-                      <button type="button" className="approve-btn" onClick={() => { setMessage(''); setAdding(r.alloc._id); }}>
-                        Add service
+                    r.service ? (
+                      <button type="button" className="approve-btn" onClick={() => { setMessage(''); setRevising({ alloc: r.alloc, service: r.service }); }}>
+                        Revise
                       </button>
-                    </div>
+                    ) : '—'
                   ),
                 }]
               : []),
