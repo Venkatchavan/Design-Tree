@@ -940,7 +940,7 @@ export default function ProjectDetailPage({ bootstrap }) {
 
 
 
-      {!isTD && <StageApprovalPanel projectId={id} role={role} />}
+      <StageApprovalPanel projectId={id} role={role} />
       <Tabs tabs={TOP_TABS} active={top} onChange={setTop} />
 
       {top === 'coordinator' && (

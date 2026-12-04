@@ -1405,6 +1405,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                     <Field label="Awaiting response" value={row.awaiting} />
                     <Field label="Transmittal status" value={row.transmittal} />
                   </div>
+                  <button type="button" className="approve-btn" style={{ marginTop: 10 }} onClick={() => navigate(`/projects/${row.projectId}/stage-timeline`)}>Stage dates &amp; approvals</button>
                 </article>
                 );
               })}

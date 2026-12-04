@@ -14,6 +14,33 @@ import { stageStatusSchema } from '../validation/phase3.schema.js';
 import { STAGES, serviceKey, sameService, coversService, overlapsService, day, daysBetween, nextDay, stageMetrics, approved, currentStage } from '../utils/stageTimeline.js';
 const APPROVERS = ['technical_director', 'assoc_technical_director'];
 const id = value => String(value?._id ?? value ?? '');
+// 04 Dec 2026: half the imported projects carry no services, which left the
+// "Stage completion approvals" panel empty. Without saved services the stage
+// trackers come from the project's teams / PTL allocations / activation, then
+// the service tag in the project name (STR, SMEPF, PHE…), and otherwise the full
+// SMEPF set, so every project has the panel. Nothing is written to the project.
+const NAME_TAGS = /(?:^|[^a-z])(smepf|smep|mepf|mep|str|phe|hvac|ele|fire|f&ls)(?=$|[^a-z])/gi;
+async function effectiveProject(project) {
+  if (!project) return project;
+  const saved = [...(project.services ?? []), ...(project.scope ?? []).map(row => row.service)].filter(Boolean);
+  if (saved.length) return project;
+  const teams = await Team.find({ projects: project._id, active: { $ne: false } }).select('service').lean();
+  const linked = [...teams.map(t => t.service), ...(project.principalTeamLeads ?? []).map(t => t.service), project.activation?.service]
+    .filter(s => s && expandServices([s]).some(x => ['Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Fire'].includes(x)));
+  const tagged = [...String(project.name ?? '').matchAll(NAME_TAGS)].map(m => m[1]);
+  const services = linked.length ? linked : tagged.length ? tagged : ['SMEPF'];
+  return { ...project, services: [...new Set(services)], servicesDerived: true };
+}
+// The TD / ATD of the service: owned through their teams (plan + approve), or —
+// for the final approval only — by their own department.
+async function directorCovers(user, project, service) {
+  if (!APPROVERS.includes(user.role)) return { owns: false, department: false };
+  const owned = await directorTeams(user);
+  if (coversService(owned.filter(t => t.projects.some(p => id(p) === id(project))).map(t => t.service), service)) return { owns: true, department: true };
+  const me = await User.findById(user.id).select('employee').populate('employee', 'department designation').lean();
+  const dept = me?.employee?.department || String(me?.employee?.designation ?? '').split('-').slice(1).join('-').trim();
+  return { owns: false, department: !!dept && overlapsService(dept, service) };
+}
 async function assignments(user, project, service) {
   const me = await User.findById(user.id).select('employee').lean();
   const employee = id(me?.employee);
@@ -48,19 +75,17 @@ async function assignments(user, project, service) {
   const spoc = user.role === 'coordinator' && !!employee &&
     (!project.activation?.spoc || activatedSpoc) &&
     (coversService(spocServices, service) || activatedSpoc && coversService(projectServices, service));
-  let director = false;
-  if (APPROVERS.includes(user.role)) {
-    const owned = await directorTeams(user);
-    director = coversService(owned.filter(t => t.projects.some(p => id(p) === id(project))).map(t => t.service), service);
-  }
+  const directorAccess = await directorCovers(user, project, service);
+  const director = directorAccess.owns;
   return {
     plan: ptl || director,
     request: ptl,
     confirm: spoc,
-    // 25 Nov 2026: PTL completes → assigned SPOC approves → the Design Management
-    // Head (Santosh Kumar V R) gives the final approval, which makes the stage
-    // Ready for billing and emails the billing department.
-    approve: user.role === 'design_mgmt_head' || STAGE_FINAL_APPROVER_EMAILS.includes(String(user.email ?? (await User.findById(user.id).select('email').lean())?.email ?? '').trim().toLowerCase()),
+    // 04 Dec 2026: TL / PTL completes → assigned SPOC approves → the TD (or ATD)
+    // of the service gives the final approval, which makes the stage Ready for
+    // billing and emails the billing department. The Design Management Head
+    // (Santosh Kumar V R) keeps the 25 Nov final-approval authority as well.
+    approve: directorAccess.department || user.role === 'design_mgmt_head' || STAGE_FINAL_APPROVER_EMAILS.includes(String(user.email ?? (await User.findById(user.id).select('email').lean())?.email ?? '').trim().toLowerCase()),
     teams,
     allocations
   };
@@ -117,7 +142,7 @@ export async function stageTimeline(req, res, next) {
     if (!/^[a-f\d]{24}$/i.test(req.query.project ?? '')) return res.status(400).json({
       message: 'Choose a project.'
     });
-    const project = await Project.findById(req.query.project).lean();
+    const project = await effectiveProject(await Project.findById(req.query.project).lean());
     if (!project) return res.status(404).json({
       message: 'Project not found.'
     });
@@ -182,7 +207,8 @@ export async function stageTimeline(req, res, next) {
     return res.json({
       project: {
         _id: project._id,
-        name: project.name
+        name: project.name,
+        servicesDerived: !!project.servicesDerived
       },
       items,
       summaries
@@ -256,7 +282,7 @@ export async function upsertStage(req, res, next) {
   });
   try {
     const data = parsed.data;
-    const project = await Project.findById(data.project).lean();
+    const project = await effectiveProject(await Project.findById(data.project).lean());
     if (!project) return res.status(404).json({
       message: 'Project not found.'
     });
@@ -272,7 +298,7 @@ export async function upsertStage(req, res, next) {
     });
     const access = await assignments(req.user, project, service);
     if (!access.plan && !access.confirm && !access.approve) return res.status(403).json({
-      message: 'Only the assigned PTL, SPOC, Design Management Head or authorized TD/ATD can act.'
+      message: 'Only the assigned TL / PTL, SPOC, TD / ATD of this service or the Design Management Head can act.'
     });
     const serviceRows = rows.filter(r => sameService(r.service, service));
     const old = serviceRows.find(r => r.stage === data.stage),
@@ -415,7 +441,7 @@ export async function upsertStage(req, res, next) {
           action = 'SPOC approved completion';
         } else {
           if (!access.approve) return res.status(403).json({
-            message: 'Only the Design Management Head gives the final approval.'
+            message: 'Only the TD / ATD of this service (or the Design Management Head) gives the final approval.'
           });
           if (from !== 'SPOC Confirmed') return res.status(409).json({
             message: 'The SPOC must approve the stage before the final approval.'
@@ -430,7 +456,7 @@ export async function upsertStage(req, res, next) {
             currentStatus: 'Completed',
             billingReadiness: 'Ready for billing'
           };
-          action = 'Design Management Head final approval — ready for billing';
+          action = `${req.user.role === 'design_mgmt_head' ? 'Design Management Head' : 'TD'} final approval — ready for billing`;
         }
       }
     }

@@ -31,12 +31,12 @@ function Approval({
   onProgress,
   busy
 }) {
-  // 25 Nov 2026: PTL → SPOC → Design Management Head (final approval for billing).
+  // 04 Dec 2026: TL / PTL → SPOC → TD (final approval for billing).
   const n = Math.max(['None', 'PTL Requested', 'SPOC Confirmed', 'TD Approved'].indexOf(row.confirmationStatus), 0);
-  const status = row.confirmationStatus === 'PTL Requested' ? 'PTL Completed · awaiting SPOC' : !row.confirmationStatus || row.confirmationStatus === 'None' ? (row.progressStatus || 'Not started') : row.confirmationStatus === 'SPOC Confirmed' ? 'SPOC Approved · awaiting DMH' : row.confirmationStatus === 'TD Approved' ? 'DMH Approved' : row.confirmationStatus;
+  const status = row.confirmationStatus === 'PTL Requested' ? 'PTL Completed · awaiting SPOC' : !row.confirmationStatus || row.confirmationStatus === 'None' ? (row.progressStatus || 'Not started') : row.confirmationStatus === 'SPOC Confirmed' ? 'SPOC Approved · awaiting TD' : row.confirmationStatus === 'TD Approved' ? 'TD Approved' : row.confirmationStatus;
   // One compact line of steps (never wraps per step), with the status underneath.
   return <div className="stage-approval">
-    <span className="stage-approval-steps" role="img" aria-label={`${n} of 3 approvals: ${status}`}>{['PTL', 'SPOC', 'DMH'].map((label, i) => <span key={label} className={`stage-approval-step${n > i ? ' is-done' : ''}`}>
+    <span className="stage-approval-steps" role="img" aria-label={`${n} of 3 approvals: ${status}`}>{['TL', 'SPOC', 'TD'].map((label, i) => <span key={label} className={`stage-approval-step${n > i ? ' is-done' : ''}`}>
       {i > 0 && <span className="stage-approval-link" aria-hidden="true" />}
       <span className="stage-approval-dot" aria-hidden="true" />{label}
     </span>)}</span>
@@ -150,7 +150,7 @@ export default function StageTimelinePanel({
     if (row.confirmationStatus === 'TD Approved' || row.billingReadiness === 'Billed') return <span style={{ color: COLORS.green, fontWeight: 600 }}>Completed{row.billingReadiness === 'Billed' ? ' · Billed' : ''}</span>;
     if (!row.isCurrent) return <span>Awaiting {row.currentStage}</span>;
     const p = row.permissions;
-    if (!row.startDate || !row.plannedCompletion) return p.plan ? <button type="button" className="approve-btn" onClick={() => openPlan(row)}>Set dates</button> : <span>Dates not set</span>;
+    if (!row.startDate || !row.plannedCompletion) return p.plan ? <button type="button" className="approve-btn" onClick={() => openPlan(row)}>Set dates</button> : <span>Dates not set · TL to set</span>;
     if (p.request) return <button type="button" className="btn-primary" disabled={save.isPending} onClick={() => {
       save.reset();
       setDialog({
@@ -161,13 +161,13 @@ export default function StageTimelinePanel({
       });
     }}>Mark complete</button>;
     if (p.confirm) return <button type="button" className="btn-primary" disabled={save.isPending} onClick={() => act(row, 'confirmCompletion')}>SPOC approve</button>;
-    if (p.approve) return <button type="button" className="btn-primary" disabled={save.isPending} onClick={() => act(row, 'approveCompletion')}>Final approval (DMH)</button>;
+    if (p.approve) return <button type="button" className="btn-primary" disabled={save.isPending} onClick={() => act(row, 'approveCompletion')}>TD final approval</button>;
     if (row.confirmationStatus === 'PTL Requested') return <span>Awaiting SPOC approval</span>;
-    if (row.confirmationStatus === 'SPOC Confirmed') return <span>Awaiting DMH final approval</span>;
+    if (row.confirmationStatus === 'SPOC Confirmed') return <span>Awaiting TD final approval</span>;
     return '—';
   }
   const duration = dialog?.mode === 'plan' ? calendarDays(dialog.plannedCompletion, dialog.startDate) : null;
-  return <Panel title="Stage completion approvals" sub="PTL sets the stage Started / In progress / Completed → assigned SPOC approves → Design Management Head gives the final approval, and Billing is emailed. Dates and variance use calendar days.">
+  return <Panel title="Stage completion approvals" sub="The TL / PTL sets each stage's start and target completion dates (visible to the whole project team) and marks the stage Started / In progress / Completed → the assigned SPOC approves → the TD gives the final approval, and Billing is emailed. Dates and variance use calendar days.">
     {list.isLoading && <p role="status">Loading stage timeline…</p>}
     {list.isError && <p role="alert">{list.error.message}</p>}
     {save.isError && !dialog && <p role="alert">{save.error.message}</p>}
@@ -176,6 +176,7 @@ export default function StageTimelinePanel({
       <span className="stage-summary-service">{s.service}</span>
       {[['Stages completed', `${s.completed} / ${s.total}`], ['On time / early', s.onTime], ['Delayed', s.delayed], ['Net variance', `${s.netVariance} d`], ['Original baseline', `${s.baselineNetVariance} d`], ['Current stage', `${s.currentStage ?? 'All completed'}${s.currentStatus && s.currentStatus !== '—' ? ` · ${s.currentStatus}` : ''}`]].map(([label, value]) => <span key={label} className="stage-summary-stat"><span>{label}</span><b>{value}</b></span>)}
     </div>)}</div>}
+    {list.data?.project?.servicesDerived && <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>No services are saved on this project, so the stages are shown for {summaries.map(s => s.service).join(', ')}. Admin can set the project's services to narrow this.</p>}
     {!list.isLoading && !list.isError && rows.length === 0 && <p>No services or stages on this project yet.</p>}
     {rows.length > 0 && <div style={{
       overflowX: 'auto'
