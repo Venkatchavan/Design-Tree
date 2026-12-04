@@ -1,0 +1,48 @@
+{
+ "applied": true,
+ "branch": "DT-Tamil Nadu",
+ "teams": [
+  {
+   "action": "create",
+   "id": "6b0fedba6e8b82d93596c6ee",
+   "name": "Structural – Magesh K",
+   "leadHasTeamLeadLogin": true,
+   "members": 15,
+   "missing": [
+    "DT-26-1992"
+   ]
+  },
+  {
+   "action": "create",
+   "id": "6b0fedba6e8b82d93596c6ef",
+   "name": "Electrical – Mohamed Vasif Ali S",
+   "leadHasTeamLeadLogin": true,
+   "members": 5,
+   "missing": []
+  },
+  {
+   "action": "create",
+   "id": "6b0fedba6e8b82d93596c6f0",
+   "name": "Plumbing – Rajapandiyan N",
+   "leadHasTeamLeadLogin": true,
+   "members": 3,
+   "missing": []
+  },
+  {
+   "action": "create",
+   "id": "6b0fedba6e8b82d93596c6f1",
+   "name": "Mechanical – Pachaiyappan S",
+   "leadHasTeamLeadLogin": true,
+   "members": 0,
+   "missing": []
+  },
+  {
+   "action": "create",
+   "id": "6b0fedba6e8b82d93596c6f2",
+   "name": "Design Management – Uma Shankar R N",
+   "leadHasTeamLeadLogin": true,
+   "members": 1,
+   "missing": []
+  }
+ ]
+}

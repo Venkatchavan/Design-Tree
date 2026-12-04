@@ -1,0 +1,184 @@
+{
+ "mode": "apply",
+ "branch": "DT-Tamil Nadu",
+ "employeesCreated": [
+  {
+   "id": "6b11534c23609ad3ce4c6a5d",
+   "empId": "DT-25-1555",
+   "firstName": "Yovel P",
+   "department": "Fire & Life Safety",
+   "designation": "Sr. Design Engineer - F&LS",
+   "email": "yovelp@designtreeconsultants.com"
+  },
+  {
+   "id": "6b11534c23609ad3ce4c6a5e",
+   "empId": "DT-19-684",
+   "firstName": "Deepak Kumar U",
+   "department": "GBS",
+   "designation": "Sr. Manager - Technical - GBS",
+   "email": "dkumar@designtreeconsultants.com"
+  },
+  {
+   "id": "6b11534c23609ad3ce4c6a5f",
+   "empId": "DT-26-1992",
+   "firstName": "Dhanashri R",
+   "department": "Structure",
+   "designation": "Trainee Design Engineer - Structure"
+  }
+ ],
+ "employeesUpdated": [
+  {
+   "id": "6adc43cb7e6eb09376f476e3",
+   "before": {
+    "branch": "DT-Karnataka",
+    "designation": "Sr. Design Engineer - Electrical"
+   },
+   "after": {
+    "branch": "DT-Tamil Nadu",
+    "designation": "Team Lead - Electrical"
+   }
+  },
+  {
+   "id": "6ae822a0976fbc612172e7dd",
+   "before": {
+    "branch": "DT-Karnataka",
+    "designation": "Trainee CAD Engineer - Structure"
+   },
+   "after": {
+    "branch": "DT-Tamil Nadu",
+    "designation": "Trainee Design Engineer - Structure"
+   }
+  },
+  {
+   "id": "6af4519c16fbc23229e8b2a3",
+   "before": {
+    "empId": "EMP-0561",
+    "firstName": "Mohith Reddy",
+    "branch": null,
+    "department": "QA/QC",
+    "designation": "Manager - QA/QC",
+    "email": null
+   },
+   "after": {
+    "empId": "DT-25-1626",
+    "firstName": "Mohith Bandi Reddy",
+    "branch": "DT-Tamil Nadu",
+    "department": "Design Management",
+    "designation": "Manager - Projects",
+    "email": "mohithreddy@designtreeconsultants.com"
+   }
+  }
+ ],
+ "teamsCreated": [
+  {
+   "id": "6b11534c23609ad3ce4c6a60",
+   "name": "Fire – Yovel P",
+   "lead": "DT-25-1555",
+   "members": [
+    "DT-26-1744",
+    "DT-26-1959"
+   ]
+  },
+  {
+   "id": "6b11534c23609ad3ce4c6a61",
+   "name": "GBS – Annie Usha A",
+   "lead": "DT-18-637",
+   "members": [
+    "DT-19-684"
+   ]
+  },
+  {
+   "id": "6b11534c23609ad3ce4c6a62",
+   "name": "QA/QC – Ranjithkumar Arumuram",
+   "lead": "DT-22-1012",
+   "members": [
+    "DT-22-1099"
+   ]
+  }
+ ],
+ "teamsUpdated": [
+  {
+   "id": "6b0fd3e081064d189f92ad3e",
+   "name": "Electrical – Vijay Kumar V",
+   "removed": "skarthik@designtreeconsultants.com",
+   "previousMembers": [
+    "6ae8229e976fbc612172e6ec",
+    "6adc43cb7e6eb09376f476e3",
+    "6ae01fdcbcf85ad50e2501a8",
+    "6ae01fdcbcf85ad50e2501c8",
+    "6ae8229f976fbc612172e70f",
+    "6ae8229f976fbc612172e710"
+   ]
+  },
+  {
+   "id": "6b0fd3e081064d189f92ad60",
+   "name": "Structural – Karthik A S",
+   "removed": "prakashp@designtreeconsultants.com",
+   "previousMembers": [
+    "6ae822a0976fbc612172e7b3",
+    "6ae01fdabcf85ad50e2500de",
+    "6ae822a0976fbc612172e7dd",
+    "6ae01fdabcf85ad50e2500fa",
+    "6ae822a1976fbc612172e7e9",
+    "6ae822a1976fbc612172e7ed",
+    "6ae822a1976fbc612172e7ee",
+    "6ae822a1976fbc612172e7f6",
+    "6ae822a1976fbc612172e7f9",
+    "6ae01fdabcf85ad50e250124",
+    "6ae01fdbbcf85ad50e250132",
+    "6ae01fdbbcf85ad50e250148",
+    "6ae01fdbbcf85ad50e25014c",
+    "6ae01fdbbcf85ad50e250158"
+   ]
+  },
+  {
+   "id": "6b0fedba6e8b82d93596c6ee",
+   "name": "Structural – Magesh K",
+   "added": [
+    "DT-25-1596",
+    "DT-26-1992"
+   ],
+   "previousMembers": [
+    "6b03ce1d7310daf8cf13b209",
+    "6b03ce1d7310daf8cf13b20d",
+    "6b03ce1d7310daf8cf13b20f",
+    "6b03ce1d7310daf8cf13b213",
+    "6b03ce1d7310daf8cf13b215",
+    "6b03ce1d7310daf8cf13b217",
+    "6b03ce1d7310daf8cf13b219",
+    "6b03ce1d7310daf8cf13b21b",
+    "6b03ce1d7310daf8cf13b21d",
+    "6b03ce1d7310daf8cf13b21f",
+    "6b03ce1d7310daf8cf13b223",
+    "6b03ce1d7310daf8cf13b225",
+    "6b03ce1d7310daf8cf13b233",
+    "6b03ce1d7310daf8cf13b235",
+    "6b03ce1d7310daf8cf13b245"
+   ]
+  },
+  {
+   "id": "6b0fedba6e8b82d93596c6ef",
+   "name": "Electrical – Mohamed Vasif Ali S",
+   "added": [
+    "DT-18-632"
+   ],
+   "previousMembers": [
+    "6b03ce1d7310daf8cf13b22d",
+    "6b03ce1d7310daf8cf13b22f",
+    "6b03ce1d7310daf8cf13b231",
+    "6b03ce1d7310daf8cf13b237",
+    "6b03ce1d7310daf8cf13b239"
+   ]
+  },
+  {
+   "id": "6b0fedba6e8b82d93596c6f2",
+   "name": "Design Management – Uma Shankar R N",
+   "added": [
+    "DT-25-1626"
+   ],
+   "previousMembers": [
+    "6b03ce1d7310daf8cf13b227"
+   ]
+  }
+ ]
+}

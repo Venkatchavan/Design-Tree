@@ -1,0 +1,29 @@
+{
+ "applied": true,
+ "branch": "DT-West Bengal",
+ "skippedSheets": {
+  "DM": "lead DT-CON-18 Suman Banerjee not in the database",
+  "PHE": "no lead",
+  "FIRE": "no lead",
+  "HVAC": "no lead",
+  "ELE": "no lead",
+  "PHEFIRE": "no lead",
+  "QAQC": "no lead",
+  "BD": "not a service team",
+  "MEP": "empty sheet"
+ },
+ "teams": [
+  {
+   "action": "create",
+   "id": "6b0ff1c0d594d3fe04745ea9",
+   "name": "Structural – Sumita Dey (Kolkata)",
+   "members": 16,
+   "teamLeadLogins": 7,
+   "missing": [
+    "DT-22-1068",
+    "DT-26-1877",
+    "DT-26-1878"
+   ]
+  }
+ ]
+}

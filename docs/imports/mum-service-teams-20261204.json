@@ -1,0 +1,76 @@
+{
+ "mode": "apply",
+ "branch": "DT-Maharashtra",
+ "employeesCreated": [
+  {
+   "id": "6b1239341792295e50c67d18",
+   "empId": "EMP-0905",
+   "firstName": "Abdul Qadir",
+   "department": "HVAC",
+   "designation": "Team Lead - HVAC",
+   "email": "abdulqadir@designtreeconsultants.com",
+   "branch": "DT-Maharashtra",
+   "status": "Active",
+   "remarks": "Added from Mumbai sheet (no EMP ID on sheet)"
+  },
+  {
+   "id": "6b1239341792295e50c67d19",
+   "empId": "EMP-0906",
+   "firstName": "Rohit",
+   "department": "Electrical",
+   "designation": "Sr. Design Engineer - Electrical",
+   "email": "rohitpl@designtreeconsultants.com",
+   "branch": "DT-Maharashtra",
+   "status": "Active",
+   "remarks": "Added from Mumbai sheet (no EMP ID on sheet)"
+  },
+  {
+   "id": "6b1239341792295e50c67d1a",
+   "empId": "EMP-0907",
+   "firstName": "Parag",
+   "department": "Fire & Life Safety",
+   "designation": "Sr. CAD Engineer - F&LS",
+   "email": "parag@designtreeconsultants.com",
+   "branch": "DT-Maharashtra",
+   "status": "Active",
+   "remarks": "Added from Mumbai sheet (no EMP ID on sheet)"
+  },
+  {
+   "id": "6b1239341792295e50c67d1b",
+   "empId": "EMP-0908",
+   "firstName": "Raja",
+   "department": "PHE",
+   "designation": "CAD Engineer - PHE",
+   "branch": "DT-Maharashtra",
+   "status": "Active",
+   "remarks": "Added from Mumbai sheet (no EMP ID on sheet)"
+  },
+  {
+   "id": "6b1239341792295e50c67d1c",
+   "empId": "EMP-0909",
+   "firstName": "Bhushan",
+   "department": "Fire & Life Safety",
+   "designation": "Trainee Engineer - F&LS",
+   "branch": "DT-Maharashtra",
+   "status": "Active",
+   "remarks": "Added from Mumbai sheet (no EMP ID on sheet)"
+  }
+ ],
+ "teamsCreated": [
+  {
+   "id": "6b1239341792295e50c67d1d",
+   "name": "Design Management – Arun Murthy (Mumbai)",
+   "members": 3
+  },
+  {
+   "id": "6b1239341792295e50c67d1e",
+   "name": "Electrical – Rupali Satish Patil (Mumbai)",
+   "members": 6
+  },
+  {
+   "id": "6b1239341792295e50c67d1f",
+   "name": "Mechanical – Abdul Qadir (Mumbai)",
+   "members": 4
+  }
+ ]
+}

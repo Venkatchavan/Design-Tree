@@ -1,0 +1,100 @@
+{
+ "applied": true,
+ "branch": "DT-Telangana",
+ "skippedSheets": {
+  "BIM": "no Team Lead on the sheet",
+  "BD": "not a service team",
+  "ADMIN": "not a service team"
+ },
+ "teams": [
+  {
+   "action": "create",
+   "id": "6b0ff10e94b8bbebcffd8206",
+   "name": "Structural – Bandi Jagadeeswara Reddy (Hyderabad)",
+   "members": 63,
+   "teamLeadLogins": 6,
+   "missing": [
+    "DT-23-1276",
+    "DT-25-1693",
+    "DT-26-1785",
+    "DT-26-1838",
+    "DT-26-1868",
+    "DT-26-1870",
+    "DT-26-1995",
+    "DT-26-1998",
+    "DT-26-2014",
+    "DT-26-2015",
+    "DT-26-2017"
+   ]
+  },
+  {
+   "action": "create",
+   "id": "6b0ff10e94b8bbebcffd8207",
+   "name": "Plumbing – Thanu Kumar K M (Hyderabad)",
+   "members": 32,
+   "teamLeadLogins": 2,
+   "missing": [
+    "DT-26-1964",
+    "DT-26-1993",
+    "DT-26-1996",
+    "DT-26-1997"
+   ]
+  },
+  {
+   "action": "create",
+   "id": "6b0ff10e94b8bbebcffd8208",
+   "name": "Electrical – Harathi Veeravalli (Hyderabad)",
+   "members": 21,
+   "teamLeadLogins": 1,
+   "missing": [
+    "DT-26-1784",
+    "DT-26-1794",
+    "DT-26-1818",
+    "DT-26-1820",
+    "DT-26-1873",
+    "DT-26-1917"
+   ]
+  },
+  {
+   "action": "create",
+   "id": "6b0ff10e94b8bbebcffd8209",
+   "name": "Mechanical – Sayyed Samdani (Hyderabad)",
+   "members": 20,
+   "teamLeadLogins": 4,
+   "missing": [
+    "DT-25-1714",
+    "DT-26-1781",
+    "DT-26-2013",
+    "DT-26-2018"
+   ]
+  },
+  {
+   "action": "create",
+   "id": "6b0ff10e94b8bbebcffd820a",
+   "name": "Fire – Aravind Kumar J (Hyderabad)",
+   "members": 18,
+   "teamLeadLogins": 3,
+   "missing": [
+    "DT-24-1414",
+    "DT-24-1470",
+    "DT-24-1508"
+   ]
+  },
+  {
+   "action": "create",
+   "id": "6b0ff10e94b8bbebcffd820b",
+   "name": "QA/QC – Komari Sapthagiri (Hyderabad)",
+   "members": 13,
+   "teamLeadLogins": 2,
+   "missing": []
+  },
+  {
+   "action": "create",
+   "id": "6b0ff10e94b8bbebcffd820c",
+   "name": "Design Management – Sameer Joshi (Hyderabad)",
+   "members": 7,
+   "teamLeadLogins": 1,
+   "missing": []
+  }
+ ]
+}

@@ -1,0 +1,1188 @@
+{
+ "mode": "apply",
+ "at": "2026-12-03T08:54:44.495Z",
+ "source": "Deeksha-.xlsx",
+ "roleChanges": [
+  {
+   "sheet": "Jyoti",
+   "empId": "DT-19-698",
+   "name": "Jyoti Kumari",
+   "email": "jyotitiwari@designtreeconsultants.com",
+   "from": "engineer_drafter",
+   "to": "coordinator"
+  },
+  {
+   "sheet": "Deeksha",
+   "empId": "DT-25-1679",
+   "name": "Deeksha Reddy S",
+   "email": "deeksha@designtreeconsultants.com",
+   "from": "engineer_drafter",
+   "to": "coordinator"
+  },
+  {
+   "sheet": "Aravind",
+   "empId": "DT-24-1419",
+   "name": "Charan Aravind V V S",
+   "email": "aravindc@designtreeconsultants.com",
+   "from": "engineer_drafter",
+   "to": "coordinator"
+  },
+  {
+   "sheet": "Hitendra",
+   "empId": "DT-25-1542",
+   "name": "Hitendra L",
+   "email": "hitendral@designtreeconsultants.com",
+   "from": "engineer_drafter",
+   "to": "coordinator"
+  },
+  {
+   "sheet": "Soumya",
+   "empId": "DT-26-1961",
+   "name": "Soumya Kukkala",
+   "email": "soumyak@designtreeconsultants.com",
+   "from": "engineer_drafter",
+   "to": "coordinator"
+  }
+ ],
+ "allocations": [
+  {
+   "sheet": "Sameer",
+   "sl": 2,
+   "sheetProject": "Imaginnovate Vishakapatnam",
+   "code": "PRJ-01109",
+   "project": "Imaginnovate IT Campus project @ Kapuluppada, Visakhapatnam - STR &MEP Services",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d478e"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 5,
+   "sheetProject": "Aditya Vantage",
+   "code": "PRJ-00267",
+   "project": "Aditya Vantage Residential Project at Manchirevula,Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d478f"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 6,
+   "sheetProject": "Aditya Homes - Manikonda",
+   "code": "PRJ-01190",
+   "project": "Aditya Manikonda ( survey no. 200 ) Residential Project at Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4790"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 7,
+   "sheetProject": "BVM Hotel",
+   "code": "PRJ-00874",
+   "project": "BVM Resources Commercial Hotel Project, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4791"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 9,
+   "sheetProject": "Urbanrise Rajendra Nagar",
+   "code": "PRJ-00872",
+   "project": "Urbanrise PASHAMBANDA VILLAS - Rajendra Nagar",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4792"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 10,
+   "sheetProject": "Kapil Vizag",
+   "code": "PRJ-00345",
+   "project": "Kapil Group BVM Energy Mixed Development [Mall, Office & Hotel] @ Visakhapatnam",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4793"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 11,
+   "sheetProject": "KRC VIZAG HILL 3",
+   "code": "PRJ-00474",
+   "project": "KRC IT / Commercial Building at Hill 3, Vizag",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4794"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 13,
+   "sheetProject": "Raghava wave",
+   "code": "PRJ-00272",
+   "project": "Raghava Kolluru Residential Project [West Wave]",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4795"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 14,
+   "sheetProject": "Rajapushpa Aurelia",
+   "code": "PRJ-01220",
+   "project": "Rajapushpa Aurelia Residential Apartment @ Tellapur, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4796"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 16,
+   "sheetProject": "Rajapushpa Sierra (Tellapur)",
+   "code": "PRJ-00845",
+   "project": "RAJAPUSHPA SIERRA -  Residential PROJECT (SITE-D), Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4797"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 17,
+   "sheetProject": "Rajapushpa Skyra (Neopolis capus)",
+   "code": "PRJ-00494",
+   "project": "Rajapushpa Skyra Apartment [Plot No.7] @ Neopolis Kokapet, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4798"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 18,
+   "sheetProject": "Sreenivasa construction (Ecorise)",
+   "code": "PRJ-00595",
+   "project": "Sreenivasa Constructions Residential Project",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d4799"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 21,
+   "sheetProject": "Aparna Synergy",
+   "code": "PRJ-00301",
+   "project": "Aparna  Synergy  @ Gandimaisamma, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d479a"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 22,
+   "sheetProject": "Aparna Greenscapes",
+   "code": "PRJ-00306",
+   "project": "Aparna  Greenscapes  @ Jeedimetla, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d479b"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 23,
+   "sheetProject": "Aparna Amber villa",
+   "code": "PRJ-00050",
+   "project": "Aparna Amber Villas at Gopanpally, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d479c"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 24,
+   "sheetProject": "Aparna Newlands",
+   "code": "PRJ-00296",
+   "project": "Aparna Newlands Residential Apartment, Hyderabad  SMEPF",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d479d"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 27,
+   "sheetProject": "KRC building 1",
+   "code": "PRJ-00870",
+   "project": "KRC IT Building No.1, Mindspace, Madhapur,Hyderabad STR",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d479e"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 27,
+   "sheetProject": "KRC building 1",
+   "code": "PRJ-00871",
+   "project": "KRC IT Building No.1, Mindspace, Madhapur,Hyderabad MEP",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d479f"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 29,
+   "sheetProject": "Vensa Breeze",
+   "code": "PRJ-00622",
+   "project": "Vensa Breeze Residential Project at Hyderabad STR",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a0"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 29,
+   "sheetProject": "Vensa Breeze",
+   "code": "PRJ-00636",
+   "project": "Vensa Breeze Residential Project at Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a1"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 30,
+   "sheetProject": "Radha Reality - One down town",
+   "code": "PRJ-01020",
+   "project": "RR & EIPL Commercial & IT building at Narasinghi –Hyderabad One Down Town",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a2"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 34,
+   "sheetProject": "Hirize Elinor",
+   "code": "PRJ-00154",
+   "project": "Hirize Residential Apartment ELINOR @ Tellapur, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a3"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 47,
+   "sheetProject": "Aparna Garnet",
+   "code": "PRJ-01023",
+   "project": "Aparna Garnet Residential Township @ Gopanpally, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a4"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 48,
+   "sheetProject": "Aparna Lavender",
+   "code": "PRJ-00342",
+   "project": "Aparna Lavender Residential Apartment @ Gopanpally, Hyderabad",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a5"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 50,
+   "sheetProject": "Harsha Properties",
+   "code": "PRJ-01254",
+   "project": "Harsha Properties Residential Project at Nowroji Road, Visakhapatnam",
+   "spoc": "DT-19-703",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a6"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 1,
+   "sheetProject": "CMR Mall & Multiplex- Kakinada",
+   "code": "PRJ-00255",
+   "project": "CMR Mall & Multiplex @ Kakinada",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a7"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 3,
+   "sheetProject": "NSL Munirabad",
+   "code": "PRJ-00344",
+   "project": "NSL Residential @ Muneerabad, Hyderabad",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a8"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 5,
+   "sheetProject": "Dukes Deevyashakti Gaganpahad",
+   "code": "PRJ-01257",
+   "project": "Dukes Residential & Commercial @ Gagan Pahad, Hyderabad",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47a9"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 6,
+   "sheetProject": "KIMS VIZAG",
+   "code": "PRJ-00914",
+   "project": "KIMS Hospitals Eenadu, Vizag - MEP+BIM Services",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47aa"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 6,
+   "sheetProject": "KIMS VIZAG",
+   "code": "PRJ-01248",
+   "project": "KIMS Hospitals Eenadu, Vizag - STR+BIM Services",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47ab"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 7,
+   "sheetProject": "Anandam World City",
+   "code": "PRJ-00837",
+   "project": "Anandam World City Highrise Residential Project @ Nagpur",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47ac"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 8,
+   "sheetProject": "My Home Udyan",
+   "code": "PRJ-00596",
+   "project": "My Home Udyan Residential Project [Plant Code : 2158], Hyderabad STR",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47ad"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 8,
+   "sheetProject": "My Home Udyan",
+   "code": "PRJ-00598",
+   "project": "My Home Udyan Residential Project [Plant Code : 2158], Hyderabad MEP",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47ae"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 9,
+   "sheetProject": "CTS Hyderabad",
+   "code": "PRJ-00861",
+   "project": "Cognizant office Campus Development-STR",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47af"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 9,
+   "sheetProject": "CTS Hyderabad",
+   "code": "PRJ-00862",
+   "project": "Cognizant office Campus Development -MEP",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b0"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 12,
+   "sheetProject": "DSR Begumpet",
+   "code": "PRJ-00607",
+   "project": "DSR Residential Project @ Begumpet, Hyderabad",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b1"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 13,
+   "sheetProject": "DSR Kondapur",
+   "code": "PRJ-00655",
+   "project": "DSR Residential Project @ Kondapur, Hyderabad",
+   "spoc": "DT-19-698",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b2"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 2,
+   "sheetProject": "AIG Hospital@Vishakapatnam (Phase-l)",
+   "code": "PRJ-00640",
+   "project": "Edifice AIG Hospital @ Yendada, Vizag, Andhra Pradesh - Phase 1",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c73658c"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 3,
+   "sheetProject": "AMR OFFICE @Banjara Hills",
+   "code": "PRJ-01040",
+   "project": "AMR Office at Banjara Hills, Hyderabad",
+   "spoc": "DT-25-1679",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b3"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 4,
+   "sheetProject": "KRC Building 5",
+   "code": "PRJ-00588",
+   "project": "KRC Building No.5 [Office Building] @ Madhapur, Hyderabad MEP",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c736590"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 4,
+   "sheetProject": "KRC Building 5",
+   "code": "PRJ-00591",
+   "project": "KRC Building No.5 [Office Building] @ Madhapur, Hyderabad STR",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c736594"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 5,
+   "sheetProject": "Moonglade",
+   "code": "PRJ-00643",
+   "project": "IRA River Front [Moon Glade] Residential Project at Hyderabad [Manchirevula]",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c736598"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 7,
+   "sheetProject": "Brigade Enclave (Citadel-ll)",
+   "code": "PRJ-00395",
+   "project": "Brigade Citadel-2 [Residential & Club House] @ Sanathnagar ,Hyderabad STR",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c73659c"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 7,
+   "sheetProject": "Brigade Enclave (Citadel-ll)",
+   "code": "PRJ-00396",
+   "project": "Brigade Citadel-2 [Residential & Club House] @ Sanathnagar ,Hyderabad MEP",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c7365a0"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 8,
+   "sheetProject": "Brigade Manor (Citadel-lll)",
+   "code": "PRJ-00398",
+   "project": "Brigade Citadel-3 [Residential & Club House] @ Sanathnagar ,Hyderabad STR",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c7365a4"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 8,
+   "sheetProject": "Brigade Manor (Citadel-lll)",
+   "code": "PRJ-00399",
+   "project": "Brigade Citadel-3 [Residential & Club House] @ Sanathnagar ,Hyderabad  MEP",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c7365a8"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 12,
+   "sheetProject": "May Fair classic",
+   "code": "PRJ-00289",
+   "project": "Mayfair Classic Residential Project @ Kollur , Hyderabad",
+   "spoc": "DT-25-1679",
+   "result": "already allotted",
+   "id": "6b0fa3149ca8beb55c7365ac"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 3,
+   "sheetProject": "HPS- Begumpet",
+   "code": "PRJ-00420",
+   "project": "HPS ICSE Primary School and Sports Block, Begumpet, Telangana",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b4"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 4,
+   "sheetProject": "KBR Infratech",
+   "code": "PRJ-00905",
+   "project": "KBR SMS Gateway Techpark Mixed Development @ Kandlakoya, Hyderabad",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b5"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 5,
+   "sheetProject": "Osmania University",
+   "code": "PRJ-00940",
+   "project": "Osmania University Building at Hyderabad",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b6"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 7,
+   "sheetProject": "Makuta Developers- Makuta TARANGA",
+   "code": "PRJ-00742",
+   "project": "Makuta Taranga Residential @ Moosapet , Hyderabad STR & MEP",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b7"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 8,
+   "sheetProject": "KRC - Vizag (Hill-02)",
+   "code": "PRJ-00743",
+   "project": "KRC IT Building Hill-02 @ Vizag SMEP",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b8"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 8,
+   "sheetProject": "KRC - Vizag (Hill-02)",
+   "code": "PRJ-00947",
+   "project": "KRC Vizag Hill-2, Plot-23 IT Building STR",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47b9"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 10,
+   "sheetProject": "Tridasa Rise",
+   "code": "PRJ-00560",
+   "project": "Tridasa Multi –Storey Residential Development @ Nallagandla, Hyderabad",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47ba"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 12,
+   "sheetProject": "Commercial Project at Budwel",
+   "code": "PRJ-00815",
+   "project": "IT Office & Commercial Tower @ Budwel, Reajendranagar, Hyderabad",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47bb"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 13,
+   "sheetProject": "IRA EDGE (TRUMP TOWER)",
+   "code": "PRJ-00813",
+   "project": "IRA The Edge Trump Tower Residential Project @ Kokapet, Hyderabad",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47bc"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 16,
+   "sheetProject": "Sumadhura Saroor Nagar (SH-07)",
+   "code": "PRJ-00604",
+   "project": "Sumadhura SH-07 High Rise Residential Project @ Saroor Nagar ,Hyderabad",
+   "spoc": "DT-24-1419",
+   "result": "created",
+   "id": "6b112e540314aed4187d47bd"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 1,
+   "sheetProject": "Vaishno Skyvue",
+   "code": "PRJ-00319",
+   "project": "Vaishno Ventures Cygnus [Skyview] Residential Project [HO 1124] @ Kollur, Hydera",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47be"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 2,
+   "sheetProject": "Sri Sreenivasa Infra- Fortune Grande",
+   "code": "PRJ-00411",
+   "project": "Sri Sreenivasa Infra at Neopolis -Fortune Grande Residential Apartments",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47bf"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 5,
+   "sheetProject": "SAS Puppalguda",
+   "code": "PRJ-00465",
+   "project": "SRIAS Magna [IWA]High rise Residential Project @ Puppalaguda ,Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c0"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 6,
+   "sheetProject": "Vaishno Sapphire",
+   "code": "PRJ-00710",
+   "project": "Vaishno Sapphire Residential Apartment @ Kollur, Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c1"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 7,
+   "sheetProject": "Bhavya Construction- Site A",
+   "code": "PRJ-00748",
+   "project": "Bhavya Avani Residential Project @ Kukat Pally Site A, Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c2"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 8,
+   "sheetProject": "Bhavya Construction- Site B",
+   "code": "PRJ-00749",
+   "project": "Bhavya AARNA Residential Project @ Kukat Pally Site B, Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c3"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 10,
+   "sheetProject": "Honer Signatis",
+   "code": "PRJ-00746",
+   "project": "Residential Development Project “Honer Signatis, Hyderbad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c4"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 15,
+   "sheetProject": "Armonia Villa",
+   "code": "PRJ-00526",
+   "project": "Oorjitha Armonia Phase-II [Villas] @ Budwel, Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c5"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 19,
+   "sheetProject": "Aurobind Anantha",
+   "code": "PRJ-00922",
+   "project": "Aurobindo  Hi-rise Resi. Apartments @ Khajaguda [Altus/Anantha] STR",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c6"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 23,
+   "sheetProject": "GKV projects",
+   "code": "PRJ-00700",
+   "project": "GKV High-Rise Residential Apartments @ Osman Nagar, Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c7"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 24,
+   "sheetProject": "SAS Tiara (Bowrmpet)",
+   "code": "PRJ-00466",
+   "project": "Srias TIARA High rise Residential Towers @ Bowrampet , Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c8"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 25,
+   "sheetProject": "Aura Golden Mile",
+   "code": "PRJ-00848",
+   "project": "Aura Gold Mile Commercial Project at Hyderabad",
+   "spoc": "DT-25-1542",
+   "result": "created",
+   "id": "6b112e540314aed4187d47c9"
+  },
+  {
+   "sheet": "Soumya",
+   "sl": 5,
+   "sheetProject": "Siri Sampada",
+   "code": "PRJ-00424",
+   "project": "Siri Sampada Master Planning, Villa and Apratment Development @ Shadnagar, Hyder",
+   "spoc": "DT-26-1961",
+   "result": "created",
+   "id": "6b112e540314aed4187d47ca"
+  }
+ ],
+ "unmatched": [
+  {
+   "sheet": "Sameer",
+   "sl": 1,
+   "project": "GAR TOWER 8A"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 3,
+   "project": "KPC"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 4,
+   "project": "Radha Reality CN75"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 15,
+   "project": "Rajapushpa casaluxura"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 20,
+   "project": "Urbanrise Bachupally"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 26,
+   "project": "Janapriya"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 28,
+   "project": "Vasavi NJR"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 31,
+   "project": "Anahitha"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 32,
+   "project": "Urbanrise Nizampet"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 33,
+   "project": "Urbanrise Gandimaisamma"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 35,
+   "project": "Mangatram Bodhivriksha"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 36,
+   "project": "MSN Commercial"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 37,
+   "project": "Radha Reality - Bit 3"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 38,
+   "project": "Radha Reality Residential"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 39,
+   "project": "Rajapushpa Site C (Tellapur)"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 40,
+   "project": "Rajapushpa Infina"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 41,
+   "project": "Rasun"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 42,
+   "project": "Trident"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 43,
+   "project": "Lumbini"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 44,
+   "project": "Urbanrise Mekaguda"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 46,
+   "project": "Aparna Cybercrest"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 49,
+   "project": "Dancing daffodils"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 51,
+   "project": "Incor coliving + hotel"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 52,
+   "project": "IRA M3"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 53,
+   "project": "Mangatram Kalpavriksha"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 54,
+   "project": "Pavani Homes - Osman Nagar"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 2,
+   "project": "CMR Mall & Multiplex- Gopal Patnam"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 4,
+   "project": "Anantara"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 11,
+   "project": "Mall of Bhopal"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 16,
+   "project": "Orange Construction"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 17,
+   "project": "Tamara Extension"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 1,
+   "project": "Adani-IT Parl @Vishakapatnam"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 6,
+   "project": "NSL-Phase 2B (Tower C & D)"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 9,
+   "project": "SRIAS Boat Club"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 10,
+   "project": "Mixed use development@Adibatla"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 11,
+   "project": "Mayfair Hotel- Tirupathi"
+  },
+  {
+   "sheet": "Deeksha",
+   "sl": 13,
+   "project": "Remy Park (Kolkata)"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 2,
+   "project": "Fifth Avenue- Beyond concrete"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 9,
+   "project": "Raidurg Commercial project- Sudhir Reddy"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 11,
+   "project": "Aaditris E-Gateway - Vizag"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 14,
+   "project": "NCC Urban - Dollar Hills"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 15,
+   "project": "NCC Urban -1.2 Acers Dollar Hills"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 18,
+   "project": "Terminus Villas"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 19,
+   "project": "Tukkuguda Commercial- Vijaya Holdings"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 20,
+   "project": "Anuktha West Wave"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 22,
+   "project": "Cybercity villas - Kandla koya"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 23,
+   "project": "Giridhari Constructions - Kismatpur"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 24,
+   "project": "Harshika Builders"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 25,
+   "project": "SVS Constructions"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 26,
+   "project": "DSR -Kollur"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 3,
+   "project": "Skyven"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 4,
+   "project": "Nirvana Homes"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 9,
+   "project": "Elegant Nivasa"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 11,
+   "project": "NSL-Phase 2( Tower A & B)"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 12,
+   "project": "Ramky Pocharam (Orion)"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 13,
+   "project": "Ramky One Astra"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 14,
+   "project": "Sri Sreenivasa Infra (Marquise)"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 16,
+   "project": "Aditri Ello - Tirupathi"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 17,
+   "project": "Aspire Atmantan"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 20,
+   "project": "Life Sciences RX propellent (R&D)"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 22,
+   "project": "Life infra Aurum"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 26,
+   "project": "Hyatt Hotel"
+  },
+  {
+   "sheet": "Soumya",
+   "sl": 1,
+   "project": "Proposed Residential Development@Patighanpur"
+  },
+  {
+   "sheet": "Soumya",
+   "sl": 2,
+   "project": "Akshita Villas@ Isnapur"
+  },
+  {
+   "sheet": "Soumya",
+   "sl": 3,
+   "project": "Life Infra Mall & Multiplex@ Angul"
+  },
+  {
+   "sheet": "Soumya",
+   "sl": 4,
+   "project": "Moosapet Commercial - Bdesign studio"
+  }
+ ],
+ "possibleNotApplied": [
+  {
+   "sheet": "Sameer",
+   "sl": 8,
+   "project": "Urbanrise Kompally",
+   "candidate": "PRJ-00887",
+   "note": "Urbanrise Kompally = Alliance Residential @ Kompally (MSB)?"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 12,
+   "project": "Radha Reality - Studio One",
+   "candidate": "PRJ-00601",
+   "note": "Radha Reality Studio One = RR Residential Studio Project @ Manchirevula?"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 19,
+   "project": "Urbanrise Ameenpur phase 2",
+   "candidate": "PRJ-00603",
+   "note": "Urbanrise Ameenpur ph 2 = Alliance The World Of Joy @ Ameenpur Phase II?"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 25,
+   "project": "Honer homes villa",
+   "candidate": "PRJ-00531",
+   "note": "Honer homes villa = Honer Richmont Villa @ Kukatpally?"
+  },
+  {
+   "sheet": "Sameer",
+   "sl": 45,
+   "project": "Urbanrise Shamirpeth",
+   "candidate": "PRJ-00428",
+   "note": "Urbanrise Shamirpeth = 10 Acre Plotted Development @ Shamirpet?"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 10,
+   "project": "Dukes Deevyashakti Neev",
+   "candidate": "PRJ-00599",
+   "note": "Dukes Deevyashakti Neev = Dukes Deevyashakti Residential @ Kokapet?"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 14,
+   "project": "CTS Vizag",
+   "candidate": "PRJ-00802",
+   "note": "CTS Vizag = Cognizant Campus Phase 1A @ Vizag (also PRJ-00796 RSP master planning @ Cognizant Vizag)?"
+  },
+  {
+   "sheet": "Jyoti",
+   "sl": 15,
+   "project": "Nilayam",
+   "candidate": "PRJ-00582",
+   "note": "Nilayam = Nilaya High Rise @ Kollur?"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 1,
+   "project": "Mixed use @ikea (Lemon tree)",
+   "candidate": "PRJ-01091",
+   "note": "Mixed use @ikea (Lemon tree) = Lemon Tree Hotel @ Mindspace?"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 6,
+   "project": "MSN Plot - 1",
+   "candidate": "PRJ-00432",
+   "note": "MSN Plot-1 = MSN Highrise Residential @ Kokapet?"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 17,
+   "project": "Sumadhura Corporate (PLANS REVISED)",
+   "candidate": "PRJ-00718",
+   "note": "Sumadhura Corporate = Sumadhura SH09 Office Building @ Jubilee Hills?"
+  },
+  {
+   "sheet": "Aravind",
+   "sl": 21,
+   "project": "Cybercity Commercial - IDL",
+   "candidate": "PRJ-01130",
+   "note": "Cybercity Commercial - IDL = Cybercity IDL Villas @ Moosapet?"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 18,
+   "project": "Aspire Aarna",
+   "candidate": "PRJ-00414",
+   "note": "Aspire Aarna = Aspire Residential @ Mallampet?"
+  },
+  {
+   "sheet": "Hitendra",
+   "sl": 21,
+   "project": "Mixed Use Puri",
+   "candidate": "PRJ-00285",
+   "note": "Mixed Use Puri = Ananya Mixed-use Commercial, Hotel & Service Apt @ Puri?"
+  },
+  {
+   "sheet": "Soumya",
+   "sl": 6,
+   "project": "Kriya Industries",
+   "candidate": "PRJ-00807",
+   "note": "Kriya Industries = Kriya Warehouse Project?"
+  }
+ ]
+}

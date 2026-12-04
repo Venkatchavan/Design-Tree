@@ -1,0 +1,21 @@
+{
+ "applied": true,
+ "branch": "DT-Maharashtra",
+ "skippedSheets": {
+  "ELE": "no lead on the sheet",
+  "Fire": "no lead on the sheet",
+  "HVAC": "no lead on the sheet",
+  "PHE": "no lead on the sheet",
+  "PHE and FIRE": "no lead on the sheet"
+ },
+ "teams": [
+  {
+   "action": "create",
+   "id": "6b10ff7c863526a2a0aa088b",
+   "name": "Structural – Sagar R D (Pune)",
+   "members": 10,
+   "teamLeadLogins": 0,
+   "missing": []
+  }
+ ]
+}

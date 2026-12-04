@@ -1,0 +1,87 @@
+{
+ "mode": "apply",
+ "created": [
+  {
+   "id": "6b1239b401fea42741135bfe",
+   "empId": "DT-25-1555",
+   "name": "Yovel P",
+   "email": "yovelp@designtreeconsultants.com",
+   "role": "team_lead",
+   "branch": "DT-Tamil Nadu"
+  },
+  {
+   "id": "6b1239b401fea42741135bff",
+   "empId": "DT-19-684",
+   "name": "Deepak Kumar U",
+   "email": "dkumar@designtreeconsultants.com",
+   "role": "engineer_drafter",
+   "branch": "DT-Tamil Nadu"
+  },
+  {
+   "id": "6b1239b401fea42741135c00",
+   "empId": "DT-24-1414",
+   "name": "Bhargav Reddy T",
+   "email": "bhargav@designtreeconsultants.com",
+   "role": "engineer_drafter",
+   "branch": "DT-Telangana"
+  },
+  {
+   "id": "6b1239b401fea42741135c01",
+   "empId": "EMP-0905",
+   "name": "Abdul Qadir",
+   "email": "abdulqadir@designtreeconsultants.com",
+   "role": "team_lead",
+   "branch": "DT-Maharashtra"
+  },
+  {
+   "id": "6b1239b401fea42741135c02",
+   "empId": "EMP-0906",
+   "name": "Rohit",
+   "email": "rohitpl@designtreeconsultants.com",
+   "role": "engineer_drafter",
+   "branch": "DT-Maharashtra"
+  },
+  {
+   "id": "6b1239b401fea42741135c03",
+   "empId": "EMP-0907",
+   "name": "Parag",
+   "email": "parag@designtreeconsultants.com",
+   "role": "engineer_drafter",
+   "branch": "DT-Maharashtra"
+  }
+ ],
+ "noEmail": [
+  "DT-26-1992 Dhanashri R (DT-Tamil Nadu)",
+  "DT-24-1404 Rajesh N (DT-Telangana)",
+  "DT-26-1784 Md Aways Rehan (DT-Telangana)",
+  "DT-26-1794 Lukka Venkata Surendra (DT-Telangana)",
+  "DT-26-1818 Mohammed Abdus Salaam (DT-Telangana)",
+  "DT-26-1820 Hemasree B (DT-Telangana)",
+  "DT-26-1873 Ch Nani (DT-Telangana)",
+  "DT-26-1917 Shakira Shaik (DT-Telangana)",
+  "DT-24-1470 Manda Je Sri Krishna (DT-Telangana)",
+  "DT-25-1714 Shaik Mohammed Sadiq (DT-Telangana)",
+  "DT-26-1781 Ravipati Deepkalyan (DT-Telangana)",
+  "DT-26-2013 Madisetty Nagaraju (DT-Telangana)",
+  "DT-26-2018 Omkumar Jagarajupalli (DT-Telangana)",
+  "DT-26-1964 Nagam Jyothsna (DT-Telangana)",
+  "DT-26-1993 Chilakabathini Bhargavi (DT-Telangana)",
+  "DT-26-1996 Manohar Reddy T V (DT-Telangana)",
+  "DT-26-1997 Deepak H J (DT-Telangana)",
+  "DT-23-1276 Manasa A (DT-Telangana)",
+  "DT-25-1693 Srikanth Badugu (DT-Telangana)",
+  "DT-26-1785 Ginne Naveen Sagar (DT-Telangana)",
+  "DT-26-1838 Prasanth Kumar Gurajala (DT-Telangana)",
+  "DT-26-1868 P Shivani (DT-Telangana)",
+  "DT-26-1870 Sampath Kumar Hiremath (DT-Telangana)",
+  "DT-26-1998 Praveen Kumar M (DT-Telangana)",
+  "DT-26-2014 Dasari Naveena (DT-Telangana)",
+  "DT-26-2015 Nanda Kishore C (DT-Telangana)",
+  "DT-26-2017 Chakka N V Sri Harsha Gupta (DT-Telangana)",
+  "EMP-0903 Suman Adhikari (DT-West Bengal)",
+  "EMP-0904 Subhendu Mondal (DT-West Bengal)",
+  "EMP-0908 Raja (DT-Maharashtra)",
+  "EMP-0909 Bhushan (DT-Maharashtra)"
+ ],
+ "skipped": []
+}

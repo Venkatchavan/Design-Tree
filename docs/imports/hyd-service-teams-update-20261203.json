@@ -1,0 +1,335 @@
+{
+ "mode": "apply",
+ "branch": "DT-Telangana",
+ "employeesCreated": [
+  {
+   "id": "6b11557913dd22bbc3b600c9",
+   "empId": "DT-24-1404",
+   "firstName": "Rajesh N",
+   "department": "Revit",
+   "designation": "Jr.BIM Modeller",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600ca",
+   "empId": "DT-26-1784",
+   "firstName": "Md Aways Rehan",
+   "department": "Electrical",
+   "designation": "Sr. CAD Engineer - Electrical",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600cb",
+   "empId": "DT-26-1794",
+   "firstName": "Lukka Venkata Surendra",
+   "department": "Electrical",
+   "designation": "Trainee CAD Engineer - Electrical",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600cc",
+   "empId": "DT-26-1818",
+   "firstName": "Mohammed Abdus Salaam",
+   "department": "Electrical",
+   "designation": "Jr. CAD Engineer - Electrical",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600cd",
+   "empId": "DT-26-1820",
+   "firstName": "Hemasree B",
+   "department": "Electrical",
+   "designation": "Trainee CAD Engineer - Electrical",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600ce",
+   "empId": "DT-26-1873",
+   "firstName": "Ch Nani",
+   "department": "Electrical",
+   "designation": "Trainee CAD Engineer - Electrical",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600cf",
+   "empId": "DT-26-1917",
+   "firstName": "Shakira Shaik",
+   "department": "Electrical",
+   "designation": "Trainee Engineer - Electrical",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d0",
+   "empId": "DT-24-1414",
+   "firstName": "Bhargav Reddy T",
+   "department": "Fire & Life Safety",
+   "designation": "Jr. Design Engineer – F&LS",
+   "branch": "DT-Telangana",
+   "status": "Active",
+   "email": "bhargav@designtreeconsultants.com"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d1",
+   "empId": "DT-24-1470",
+   "firstName": "Manda Je Sri Krishna",
+   "department": "Fire & Life Safety",
+   "designation": "Trainee Engineer - F&LS",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d2",
+   "empId": "DT-25-1714",
+   "firstName": "Shaik Mohammed Sadiq",
+   "department": "HVAC",
+   "designation": "Trainee Design Engineer – HVAC",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d3",
+   "empId": "DT-26-1781",
+   "firstName": "Ravipati Deepkalyan",
+   "department": "HVAC",
+   "designation": "Trainee Engineer - HVAC",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d4",
+   "empId": "DT-26-2013",
+   "firstName": "Madisetty Nagaraju",
+   "department": "HVAC",
+   "designation": "Jr. Design Engineer - HVAC",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d5",
+   "empId": "DT-26-2018",
+   "firstName": "Omkumar Jagarajupalli",
+   "department": "HVAC",
+   "designation": "Jr. Design Engineer - HVAC",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d6",
+   "empId": "DT-26-1964",
+   "firstName": "Nagam Jyothsna",
+   "department": "PHE",
+   "designation": "Jr. Design Engineer – PHE",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d7",
+   "empId": "DT-26-1993",
+   "firstName": "Chilakabathini Bhargavi",
+   "department": "PHE",
+   "designation": "Asst Design Engineer - PHE",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d8",
+   "empId": "DT-26-1996",
+   "firstName": "Manohar Reddy T V",
+   "department": "PHE",
+   "designation": "Trainee CAD Engineer - PHE",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600d9",
+   "empId": "DT-26-1997",
+   "firstName": "Deepak H J",
+   "department": "PHE",
+   "designation": "Trainee CAD Engineer - PHE",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600da",
+   "empId": "DT-23-1276",
+   "firstName": "Manasa A",
+   "department": "Structure",
+   "designation": "Asst. Design Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600db",
+   "empId": "DT-25-1693",
+   "firstName": "Srikanth Badugu",
+   "department": "Structure",
+   "designation": "Jr. CAD Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600dc",
+   "empId": "DT-26-1785",
+   "firstName": "Ginne Naveen Sagar",
+   "department": "Structure",
+   "designation": "Jr. CAD Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600dd",
+   "empId": "DT-26-1838",
+   "firstName": "Prasanth Kumar Gurajala",
+   "department": "Structure",
+   "designation": "Trainee CAD Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600de",
+   "empId": "DT-26-1868",
+   "firstName": "P Shivani",
+   "department": "Structure",
+   "designation": "Trainee CAD Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600df",
+   "empId": "DT-26-1870",
+   "firstName": "Sampath Kumar Hiremath",
+   "department": "Structure",
+   "designation": "Trainee Design Engineer-Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600e0",
+   "empId": "DT-26-1998",
+   "firstName": "Praveen Kumar M",
+   "department": "Structure",
+   "designation": "Jr. Design Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600e1",
+   "empId": "DT-26-2014",
+   "firstName": "Dasari Naveena",
+   "department": "Structure",
+   "designation": "Trainee CAD Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600e2",
+   "empId": "DT-26-2015",
+   "firstName": "Nanda Kishore C",
+   "department": "Structure",
+   "designation": "Trainee Design Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  },
+  {
+   "id": "6b11557913dd22bbc3b600e3",
+   "empId": "DT-26-2017",
+   "firstName": "Chakka N V Sri Harsha Gupta",
+   "department": "Structure",
+   "designation": "Jr. Design Engineer - Structure",
+   "branch": "DT-Telangana",
+   "status": "Active"
+  }
+ ],
+ "employeesShifted": [
+  {
+   "id": "6b03cff34db1b7be71ba39b8",
+   "empId": "DT-24-1507",
+   "name": "Gurlakunta Suresh Kumar",
+   "before": {
+    "branch": "DT-Andhra Pradesh"
+   },
+   "after": {
+    "branch": "DT-Telangana"
+   }
+  },
+  {
+   "id": "6b03cff34db1b7be71ba39ba",
+   "empId": "DT-26-1780",
+   "name": "Yammala Vidyasagar Sagar",
+   "before": {
+    "branch": "DT-Andhra Pradesh"
+   },
+   "after": {
+    "branch": "DT-Telangana"
+   }
+  }
+ ],
+ "teamsUpdated": {
+  "6b0ff10e94b8bbebcffd8208": {
+   "added": [
+    "DT-26-1784",
+    "DT-26-1794",
+    "DT-26-1818",
+    "DT-26-1820",
+    "DT-26-1873",
+    "DT-26-1917"
+   ],
+   "name": "Electrical – Harathi Veeravalli (Hyderabad)",
+   "membersNow": 27
+  },
+  "6b0ff10e94b8bbebcffd820a": {
+   "added": [
+    "DT-24-1414",
+    "DT-24-1470"
+   ],
+   "name": "Fire – Aravind Kumar J (Hyderabad)",
+   "membersNow": 20
+  },
+  "6b0ff10e94b8bbebcffd8209": {
+   "added": [
+    "DT-25-1714",
+    "DT-26-1781",
+    "DT-26-2013",
+    "DT-26-2018"
+   ],
+   "name": "Mechanical – Sayyed Samdani (Hyderabad)",
+   "membersNow": 24
+  },
+  "6b0ff10e94b8bbebcffd8207": {
+   "added": [
+    "DT-26-1964",
+    "DT-26-1993",
+    "DT-26-1996",
+    "DT-26-1997"
+   ],
+   "name": "Plumbing – Thanu Kumar K M (Hyderabad)",
+   "membersNow": 36
+  },
+  "6b0ff10e94b8bbebcffd8206": {
+   "added": [
+    "DT-23-1276",
+    "DT-25-1693",
+    "DT-26-1785",
+    "DT-26-1838",
+    "DT-26-1868",
+    "DT-26-1870",
+    "DT-26-1998",
+    "DT-26-2014",
+    "DT-26-2015",
+    "DT-26-2017"
+   ],
+   "name": "Structural – Bandi Jagadeeswara Reddy (Hyderabad)",
+   "membersNow": 73
+  }
+ },
+ "notInTeam": [
+  "DT-24-1404 Rajesh N (BIM: no Hyderabad BIM team)"
+ ]
+}

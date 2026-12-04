@@ -1,0 +1,82 @@
+{
+ "mode": "apply",
+ "branch": "DT-West Bengal",
+ "employeesUpdated": [
+  {
+   "id": "6ae01fddbcf85ad50e250230",
+   "before": {
+    "empId": "EMP-0297",
+    "firstName": "Ayman Ashra",
+    "branch": null,
+    "department": null,
+    "designation": null
+   },
+   "after": {
+    "empId": "DT-22-1068",
+    "firstName": "Ayan Kumar Sar",
+    "branch": "DT-West Bengal",
+    "department": "Structure",
+    "designation": "Team Lead - Structure"
+   }
+  }
+ ],
+ "usersUpdated": [
+  {
+   "id": "6ae01fddbcf85ad50e250231",
+   "before": {
+    "name": "Ayman Ashra",
+    "role": "bim"
+   },
+   "after": {
+    "name": "Ayan Kumar Sar",
+    "role": "team_lead"
+   }
+  }
+ ],
+ "employeesCreated": [
+  {
+   "id": "6b11579d8b3df4ee044a43ee",
+   "empId": "EMP-0903",
+   "firstName": "Suman Adhikari",
+   "department": "Structure",
+   "branch": "DT-West Bengal",
+   "status": "Active",
+   "remarks": "Added from Kolkata Structure sheet (no EMP ID / email on sheet)"
+  },
+  {
+   "id": "6b11579d8b3df4ee044a43ef",
+   "empId": "EMP-0904",
+   "firstName": "Subhendu Mondal",
+   "department": "Structure",
+   "branch": "DT-West Bengal",
+   "status": "Active",
+   "remarks": "Added from Kolkata Structure sheet (no EMP ID / email on sheet)"
+  }
+ ],
+ "teamUpdated": {
+  "id": "6b0ff1c0d594d3fe04745ea9",
+  "added": [
+   "6ae01fddbcf85ad50e250230",
+   "6b11579d8b3df4ee044a43ee",
+   "6b11579d8b3df4ee044a43ef"
+  ],
+  "previousMembers": [
+   "6b03ce1e7310daf8cf13b3eb",
+   "6b03ce1e7310daf8cf13b3ed",
+   "6b03ce1e7310daf8cf13b3f1",
+   "6b03ce1e7310daf8cf13b3f3",
+   "6b03ce1e7310daf8cf13b3f5",
+   "6b03ce1e7310daf8cf13b3f7",
+   "6b03ce1e7310daf8cf13b3fb",
+   "6b03ce1e7310daf8cf13b3fd",
+   "6b03ce1e7310daf8cf13b3ff",
+   "6b03ce1e7310daf8cf13b401",
+   "6b03ce1e7310daf8cf13b403",
+   "6b03ce1e7310daf8cf13b405",
+   "6b03ce1e7310daf8cf13b407",
+   "6b03ce1e7310daf8cf13b409",
+   "6b03ce1e7310daf8cf13b413",
+   "6b03ce1e7310daf8cf13b42f"
+  ]
+ }
+}
