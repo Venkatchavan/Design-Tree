@@ -25,7 +25,11 @@ export async function projectScopeIds(user) {
   // are readable too; otherwise assigned work answers "Not found".
   const { derivedProjectLinks } = await import('./derivedProjects.js');
   const derived = await derivedProjectLinks(user);
-  return [...new Set([...teams.flatMap((t) => (t.projects ?? []).map(String)), ...derived.map((d) => d.project)])];
+  // 04 Dec 2026: projects Structural allocated to QS are readable by the QS Head
+  // and the QS team picked on the allocation.
+  const { QsAllocation } = await import('../models/QsAllocation.js');
+  const qs = await QsAllocation.find({ status: { $ne: 'Cancelled' }, $or: [{ qsHead: empId }, { qsTeam: empId }] }).select('project').lean();
+  return [...new Set([...teams.flatMap((t) => (t.projects ?? []).map(String)), ...derived.map((d) => d.project), ...qs.map((a) => String(a.project))])];
 }
 
 // Narrow a Mongo filter on a project-reference field to the allowed ids.

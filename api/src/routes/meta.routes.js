@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { designTeamAccess } from '../utils/designTeam.js';
 import { dtPrAccess } from '../controllers/dtPeerReview.controller.js';
+import { qsAllocationAccess } from '../controllers/qsAllocation.controller.js';
 import {
   ATTENDANCE_LATE_CUTOFF,
   ATTENDANCE_STANDARD_HOURS,
@@ -30,6 +31,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   try {
   const designAccess = await designTeamAccess(req.user);
   const dtPr = await dtPrAccess(req.user);
+  const qsAccess = await qsAllocationAccess(req.user);
   const role = req.user.role;
   const travelManager = TRAVEL_MANAGER_ROLES.includes(role);
   const traveller = !travelManager && ['client', 'architect', 'superuser'].indexOf(role) < 0
@@ -40,6 +42,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     dtPeerReview: dtPr.read && !['founding_director', 'working_director', 'executive_director'].includes(role),
     dtPeerReviewer: dtPr.reviewer,
     peerDashboard: role === 'peer_reviewer' && dtPr.allot,
+    qsAllocation: qsAccess.allocate || qsAccess.qsMember,
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   const home = role === 'peer_reviewer' && dtPr.allot ? 'peer-dashboard' : homeView(role);

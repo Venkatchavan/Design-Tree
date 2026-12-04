@@ -116,6 +116,7 @@ export const VIEWS = {
   'meetings': { path: '/meetings', label: 'Meetings', sub: 'Meeting log of projects under you', phase: 2 },
   'qs-log': { path: '/qs-log', label: 'QS', sub: 'BOQ, area settlement and pending review per project', phase: 4 },
   'work-tracking': { path: '/work-tracking', label: 'Work tracking', sub: 'Service work tracking', phase: 2 },
+  'qs-allocation': { path: '/qs-allocation', label: 'QS Allocation', sub: 'Structural allocates projects to the QS Head with the stage and the work to be done', phase: 4 },
   'escalations': { path: '/escalations', label: 'Escalation', sub: 'Raise, track and resolve SPOC escalations', phase: 4 },
   'settings': { path: '/settings', label: 'Settings', sub: 'Placeholder — no screen behind it yet', phase: 4 },
 };
@@ -407,8 +408,10 @@ export const TRAVEL_WRITER_ROLES = ['receptionist'];
 
 // Nav with resolved labels/paths for a role. `traveller` adds the personal
 // Travel Booking entry for a non-manager who has saved bookings.
-export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false } = {}) {
+export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false } = {}) {
   let items = [...(NAV_BY_ROLE[role] ?? [])];
+  // 04 Dec 2026: Structural AD / TD / ATD / PTL / TL / Sr. TL and the QS department (per login).
+  if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation' });
   // Admin allotters holding the Peer Review role keep the Peer Review dashboard.
   if (peerDashboard) items = items.map((i) => (i.view === 'my-work' && i.label === 'Dashboard' ? { view: 'peer-dashboard', label: 'Dashboard' } : i));
   // The DT Peer Review team logs its daily work from the left nav (27 Nov 2026).
@@ -441,6 +444,8 @@ export function canAccess(role, view) {
   if (!VIEWS[view]) return false;
   if (view === 'stage-timeline') return isSuperRole(role) || ['admin_billing','executive_director','finance','associate_director','technical_director','assoc_technical_director','design_mgmt_head','coordinator','team_lead','engineer_drafter','qs','qaqc','bim','gbs','peer_reviewer'].includes(role);
   if (view === 'escalations') return ESCALATION_NAV_ROLES.includes(role);
+  // Per-login (Structural / QS department); the API checks the employee record.
+  if (view === 'qs-allocation') return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   if (view === 'travel-booking') return TRAVEL_MANAGER_ROLES.includes(role);
   if (view.startsWith('travel-booking-')) return TRAVEL_WRITER_ROLES.includes(role);
   // Retain the existing DMH workflow API while its menu moves under My Team.

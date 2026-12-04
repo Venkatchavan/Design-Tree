@@ -139,6 +139,8 @@ function navIcon(view, label) {
       return UsersRound;
     case 'escalations':
       return Siren;
+    case 'qs-allocation':
+      return Calculator;
     case 'my-coordination':
       return Handshake;
     case 'my-work':

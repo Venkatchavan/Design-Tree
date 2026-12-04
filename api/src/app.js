@@ -27,6 +27,7 @@ import marketingRoutes from './routes/marketing.routes.js';
 import meetingsRoutes from './routes/meetings.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
 import escalationsRoutes from './routes/escalations.routes.js';
+import qsAllocationRoutes from './routes/qsAllocation.routes.js';
 import pushRoutes from './routes/push.routes.js';
 import portalRoutes from './routes/portal.routes.js';
 import reportsRoutes from './routes/reports.routes.js';
@@ -121,6 +122,7 @@ export function createApp() {
   app.use('/api/portal', portalRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/escalations', escalationsRoutes);
+  app.use('/api/qs-allocations', qsAllocationRoutes);
   app.use('/api/push', pushRoutes);
   app.use('/api/announcements', announcementRoutes);
   app.use('/api/reports', reportsRoutes);
