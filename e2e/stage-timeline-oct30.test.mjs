@@ -449,7 +449,8 @@ test('same service alias requests cannot create duplicate trackers and final GFC
     }
   });
   let priorActual = null;
-  for (const [index, stage] of ['CD', 'SD', 'DD', 'TD', 'GFC'].entries()) {
+  // 04 Dec 2026: GFC – Sub Structure ('GFC') is followed by GFC – Super Structure.
+  for (const [index, stage] of ['CD', 'SD', 'DD', 'TD', 'GFC', 'GFC-SUPER'].entries()) {
     const actual = `2026-08-${String(index + 2).padStart(2, '0')}`;
     row = await plan({
       stage,
@@ -461,13 +462,13 @@ test('same service alias requests cannot create duplicate trackers and final GFC
       actualCompletion: actual
     })).item;
     const done = await finalApprove(row);
-    assert.equal(done.nextStage === null, stage === 'GFC');
+    assert.equal(done.nextStage === null, stage === 'GFC-SUPER');
     priorActual = actual;
   }
   const result = await call('td', undefined, 'GET', '/api/billing/stage-timeline?project=' + f.project);
   const summary = result.data.summaries.find(s => s.service === 'Structural');
-  assert.equal(summary.completed, 5);
-  assert.equal(summary.onTime, 5);
+  assert.equal(summary.completed, 6);
+  assert.equal(summary.onTime, 6);
   assert.equal(summary.netVariance, 0);
   assert.equal(summary.currentStage, null);
 });

@@ -1011,12 +1011,11 @@ export default function ProjectDetailPage({ bootstrap }) {
                   <option value="on-hold">On hold</option>
                 </select>
               </div>
-              <Panel title="Stage & Service-wise Status" sub="Live project status, progress & completion, and delay / submission status — by service and stage, covering every service tracked on the Board & Leadership dashboard">
+              <Panel title="Stage & Service-wise Status" sub="Progress & completion, and delay / submission status — by service and stage, covering every service tracked on the Board & Leadership dashboard">
                 <DataTable
                   columns={[
                     { key: 'service', label: 'Service', render: (s) => s.service ?? '—' },
                     { key: 'stage', label: 'Stage', render: (s) => s.stage ?? '—' },
-                    { key: 'live', label: 'Live status', render: (s) => s.currentStatus ?? '—' },
                     { key: 'progress', label: 'Progress / completion', render: (s) => overviewProgress(s) },
                     { key: 'delay', label: 'Delay / submission status', render: (s) => overviewDelay(s) },
                   ]}

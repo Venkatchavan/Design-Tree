@@ -104,7 +104,7 @@ export const claimStatusSchema = z
 
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a calendar date.').refine(value => Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value, 'Enter a valid calendar date.');
 export const stageStatusSchema = z.object({
-  project: objectId, service: z.string().trim().min(1), stage: z.enum(['CD','SD','DD','TD','GFC']),
+  project: objectId, service: z.string().trim().min(1), stage: z.enum(['CD','SD','DD','TD','GFC','GFC-SUPER']),
   expectedVersion: z.number().int().min(0),
   planDates: z.boolean().optional(), startDate: calendarDate.optional(), plannedCompletion: calendarDate.optional(), actualCompletion: calendarDate.optional(), reason: strOpt,
   ptlRemark: strOpt, spocRemark: strOpt, tdRemark: strOpt,

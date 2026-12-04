@@ -1,5 +1,7 @@
 import { expandServices } from '../config/services.js';
-export const STAGES = ['CD', 'SD', 'DD', 'TD', 'GFC'];
+// 04 Dec 2026: GFC is split into GFC – Sub Structure (the existing 'GFC' rows)
+// and GFC – Super Structure ('GFC-SUPER'), each completed and approved on its own.
+export const STAGES = ['CD', 'SD', 'DD', 'TD', 'GFC', 'GFC-SUPER'];
 export const serviceKey = value => expandServices([value]).sort().join('|').toLowerCase();
 export const sameService = (a, b) => serviceKey(a) === serviceKey(b);
 // Mutation authority covers the complete saved tracker, even when the request

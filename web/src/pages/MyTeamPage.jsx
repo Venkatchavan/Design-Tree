@@ -1864,7 +1864,9 @@ function DecideModal({ entry, onClose, decide }) {
 
 function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
   const queryClient=useQueryClient();
-  const [section,setSection]=useState('deliverables');
+  // 04 Dec 2026: the List of Deliverables (and its log) lives only in the
+  // "List of deliverables" tab; Assign work keeps Assign Task / Work Assigned by Me.
+  const [section,setSection]=useState('task');
   const [selMembers,setSelMembers]=useState([]);
   const [chosenProject,setProject]=useState('');
   const project = chosenProject || (teamProjects.length === 1 ? idOf(teamProjects[0]) : '');
@@ -1932,8 +1934,7 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
     });
   }
 
-  return <><Tabs tabs={[{key:'deliverables',label:'List of Deliverables'},{key:'task',label:'Assign Task'},{key:'mine',label:'Work Assigned by Me'}]} active={section} onChange={setSection}/>
-    {section==='deliverables'&&<DeliverableListPanel teamProjects={teamProjects} members={members}/>}
+  return <><Tabs tabs={[{key:'task',label:'Assign Task'},{key:'mine',label:'Work Assigned by Me'}]} active={section} onChange={setSection}/>
     {section==='task'&&(      <Panel title="Assign work to a team member" sub="Creates a task that appears in that designer's “My work” view, grouped by stage">
         <form onSubmit={handleCreate}>
           <div className="form-row">

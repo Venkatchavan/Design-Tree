@@ -195,7 +195,7 @@ export async function stageTimeline(req, res, next) {
       summaries.push({
         service,
         completed: serviceRows.filter(approved).length,
-        total: 5,
+        total: STAGES.length,
         onTime,
         delayed,
         netVariance,
@@ -518,7 +518,7 @@ export async function upsertStage(req, res, next) {
         billingMail = await billingEmail(project, service, doc, req.user);
       } catch {/* The approval stands even if mail fails. */}
     }
-    const target = doc.confirmationStatus === 'TD Approved' && data.stage !== 'GFC' ? targetFor(service, [...serviceRows.filter(r => r.stage !== data.stage), doc], STAGES[STAGES.indexOf(data.stage) + 1]) : null;
+    const target = doc.confirmationStatus === 'TD Approved' && data.stage !== STAGES[STAGES.length - 1] ? targetFor(service, [...serviceRows.filter(r => r.stage !== data.stage), doc], STAGES[STAGES.indexOf(data.stage) + 1]) : null;
     // Only someone who may plan dates (PTL / TD / ATD) is prompted to plan the next
     // stage (canPlan); the SPOC and the Design Management Head are never asked for dates.
     const nextStage = target ? { ...target, canPlan: !!access.plan } : null;
