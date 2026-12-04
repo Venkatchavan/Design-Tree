@@ -90,6 +90,14 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
     return p?.name || p?.code || t.name || 'Project';
   };
   const dirty = picks.length !== savedIds.length || picks.some((p) => !savedIds.includes(p));
+  // 04 Dec 2026: people added from outside the TL's own team are labelled and can
+  // be removed (a wrong pick); the removal takes effect on Save.
+  const outside = (id) => !ownPeople.has(id);
+  const remove = (id) => {
+    setPicks((p) => p.filter((x) => x !== id));
+    setAdded((a) => { const n = new Map(a); n.delete(id); return n; });
+    setMsg('');
+  };
 
   return (
     <Panel title="Select project team members" sub="The SPOC allocated these projects to you as Team Lead. Tick the people who will work on each one and save.">
@@ -124,13 +132,21 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
       ) : (
         <div style={{ display: 'flex', gap: '6px 16px', flexWrap: 'wrap', maxHeight: 260, overflowY: 'auto', padding: 4 }}>
           {listed.map(([id, e]) => (
-            <label key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, minWidth: 220 }}>
-              <input type="checkbox" checked={picks.includes(id)} onChange={() => toggle(id)} />
-              {nameOf(e)}{e?.designation ? ` · ${e.designation}` : ''}
-            </label>
+            <span key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, minWidth: 220 }}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input type="checkbox" checked={picks.includes(id)} onChange={() => toggle(id)} />
+                {nameOf(e)}{e?.designation ? ` · ${e.designation}` : ''}
+              </label>
+              {outside(id) && <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>(outside my team)</span>}
+              {outside(id) && picks.includes(id) && (
+                <button type="button" className="approve-btn" style={{ padding: '2px 8px', fontSize: 12 }} aria-label={`Remove ${nameOf(e)}`} onClick={() => remove(id)}>Remove</button>
+              )}
+            </span>
           ))}
         </div>
       )}
+      <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: '6px 0 0' }}>Added someone by mistake? Click Remove next to them (or untick them), then Save team members.</p>
+      {dirty && <p style={{ fontSize: 12.5, color: 'var(--amber-dark, #8c5900)', margin: '4px 0 0', fontWeight: 600 }}>Unsaved changes — click Save team members to apply them.</p>}
       {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
       {msg && <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>{msg}</p>}
       <button type="button" className="btn-primary" style={{ marginTop: 8 }} disabled={!team || save.isPending || !dirty} onClick={() => save.mutate()}>
