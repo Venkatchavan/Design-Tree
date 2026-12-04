@@ -1,6 +1,6 @@
 import { requireSpocWriter, saveSpocDay, updateSpocEntry } from '../controllers/spocDay.controller.js';
 import { entryDocumentsUpload, attachEntryDocuments, downloadEntryDocument, spocDocumentAccess } from '../controllers/entryDocuments.controller.js';
-import { createFollowUp, listFollowUps, updateFollowUp } from '../controllers/spocFollowUp.controller.js';
+import { FOLLOW_UP_WRITERS, completeFollowUp, createFollowUp, followUpOptions, listFollowUpActivity, listFollowUps, reopenFollowUp, updateFollowUp } from '../controllers/spocFollowUp.controller.js';
 import { Router } from 'express';
 import { requireAuth } from '../middlewares/auth.js';
 import {
@@ -65,10 +65,14 @@ router.post(
   createSpocEntry,
 );
 router.get('/man-hours/status', manHourStatus);
-// 03 Dec 2026: SPOC due dates + follow-up log (project Pending & follow-up tab).
-const FOLLOW_UP_WRITERS = ['coordinator', 'design_mgmt_head', 'technical_director'];
+// 04 Dec 2026: Due Date Tracking (SPOC Dashboard → Pending & Follow-ups). SPOCs
+// write; the Design Management Head and directors read every SPOC's follow-ups.
 router.get('/follow-ups', requireInternal(), listFollowUps);
+router.get('/follow-ups/activity', requireInternal(), listFollowUpActivity);
+router.get('/follow-ups/options', requireRole(...FOLLOW_UP_WRITERS), followUpOptions);
 router.post('/follow-ups', requireRole(...FOLLOW_UP_WRITERS), createFollowUp);
 router.patch('/follow-ups/:id', requireRole(...FOLLOW_UP_WRITERS), updateFollowUp);
+router.post('/follow-ups/:id/complete', requireRole(...FOLLOW_UP_WRITERS), completeFollowUp);
+router.post('/follow-ups/:id/reopen', requireRole(...FOLLOW_UP_WRITERS), reopenFollowUp);
 
 export default router;

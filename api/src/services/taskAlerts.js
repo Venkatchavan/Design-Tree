@@ -57,6 +57,8 @@ export function startTaskAlerts({ intervalMs = 3600000 } = {}) {
   const run = () => {
     runTaskAlerts().catch(() => {});
     import('../controllers/spocFollowUp.controller.js').then((m) => m.runFollowUpAlerts()).catch(() => {});
+    // 04 Dec 2026: escalations awaiting acknowledgement for 24 h get one pending reminder.
+    import('../controllers/escalations.controller.js').then((m) => m.runEscalationReminders()).catch(() => {});
   };
   setTimeout(run, 60000).unref();
   return setInterval(run, intervalMs).unref();

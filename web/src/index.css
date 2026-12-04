@@ -8724,3 +8724,39 @@ input[type="file"]:disabled::file-selector-button {
 .mw-row-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .mw-due { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); background: var(--surface-2, rgba(0,0,0,.05)); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
 @media (max-width: 640px) { .mw-row { flex-direction: column; align-items: flex-start; gap: 8px; } }
+
+/* 04 Dec 2026: Due Date Tracking (SPOC Dashboard → Pending & Follow-ups). */
+.fu-tracker { display: grid; gap: 14px; }
+.fu-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.fu-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); border-left: 4px solid var(--c); background: var(--surface); cursor: pointer; text-align: left; font: inherit; color: var(--ink); }
+.fu-card.active { box-shadow: 0 0 0 2px var(--c); }
+.fu-card.blueprint { --c: var(--blueprint); } .fu-card.amber { --c: var(--amber-dark); }
+.fu-card-label { font-size: 12.5px; color: var(--ink-muted); font-weight: 600; }
+.fu-card-value { font-size: 26px; font-weight: 700; color: var(--c); }
+.fu-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.fu-panel { border-radius: 10px; padding: 10px 14px; border: 1px solid var(--c); background: var(--bg); font-size: 13px; }
+.fu-panel.rust { --c: var(--rust); --bg: var(--rust-bg); } .fu-panel.amber { --c: var(--amber); --bg: var(--amber-bg); }
+.fu-panel h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.fu-panel p { margin: 0; color: var(--ink-muted); }
+.fu-alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.fu-alert-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fu-badge { display: inline-block; min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--rust); color: #fff; font-size: 11.5px; line-height: 18px; text-align: center; margin-left: 6px; }
+.fu-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.fu-filters > .form-input { flex: 1 1 240px; min-width: 0; }
+.fu-filters > select { flex: 0 1 170px; min-width: 0; }
+.fu-row-overdue td { background: var(--rust-bg); }
+.fu-row-overdue td:first-child { box-shadow: inset 3px 0 0 var(--rust); }
+.fu-rev { margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: var(--amber-bg); color: var(--amber-dark); cursor: help; }
+.fu-date-box { background: var(--amber-bg); border: 1px solid var(--amber); border-radius: 10px; padding: 10px 12px; }
+.fu-overdue-pop { border-left: 4px solid var(--rust); background: var(--rust-bg); padding: 10px 12px; border-radius: 8px; }
+@media (max-width: 640px) {
+  table.fu-stack thead { display: none; }
+  table.fu-stack, table.fu-stack tbody, table.fu-stack tr, table.fu-stack td { display: block; width: 100%; }
+  table.fu-stack tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; padding: 6px 10px; }
+  table.fu-stack td { border: 0; padding: 4px 0; }
+  table.fu-stack td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; font-size: 11.5px; color: var(--ink-muted); font-weight: 600; }
+  .fu-row-overdue { border-left: 4px solid var(--rust) !important; }
+}
+/* 04 Dec 2026: Escalation management dashboard breakdowns. */
+.esc-breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+@media (max-width: 400px) { .esc-breakdowns { grid-template-columns: 1fr; } }

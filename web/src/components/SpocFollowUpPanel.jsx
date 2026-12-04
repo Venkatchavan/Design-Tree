@@ -1,164 +1,433 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { spocApi } from '../lib/spocApi.js';
 import { calendarDays, today as todayIst } from '../lib/stageTimeline.js';
 import Panel from './Panel.jsx';
-import DataTable from './DataTable.jsx';
 import StatusPill from './StatusPill.jsx';
 import Modal from './Modal.jsx';
+import Tabs from './Tabs.jsx';
 
-// 03 Dec 2026: the SPOC enters due dates for commitments made in meetings,
-// revision follow-ups and submission follow-ups. Status against the due date is
-// worked out automatically, and every change plus the automatic due / overdue
-// reminders (hourly sweep on the API) are kept as a log.
-const KINDS = ['Meeting commitment', 'Revision follow-up', 'Submission follow-up'];
-const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+// 04 Dec 2026 (DT-MIS Due Date Tracking): SPOC Dashboard → Pending & Follow-ups.
+// SPOCs add, edit, reschedule (reason mandatory), complete and reopen their
+// follow-ups; the Design Management Head sees every SPOC's follow-ups read-only.
+// Status is derived from the due date, refreshed on open and every minute, and
+// every change is written to the append-only Activity Log by the API.
+const TYPES = ['Meeting', 'Drawing Revision', 'Submission', 'Other'];
+const STATUSES = ['Upcoming', 'Due Today', 'Overdue', 'Completed'];
+const TONE = { Upcoming: 'blueprint', 'Due Today': 'amber', Overdue: 'rust', Completed: 'forest' };
+const ORDER = { Overdue: 0, 'Due Today': 1, Upcoming: 2, Completed: 3 };
+const SEEN_KEY = 'dtmis.followUps.overdueSeen';
+
 const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '—');
+const fmtAt = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const mono = { fontFamily: 'var(--font-mono)', fontSize: 12.5 };
+const pname = (f) => f.project?.name || f.project?.code || '—';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-function dueState(f, today) {
-  if (f.status === 'Done') return { tone: 'forest', label: `Done ${fmt(f.doneAt)}` };
-  const n = calendarDays(today, day(f.dueDate));
-  if (n > 0) return { tone: 'rust', label: `Overdue ${n} d` };
-  if (n === 0) return { tone: 'amber', label: 'Due today' };
-  if (n === -1) return { tone: 'amber', label: 'Due tomorrow' };
-  return { tone: 'blueprint', label: `Due in ${-n} d` };
+function statusOf(f, today) {
+  if (f.status !== 'Open') return 'Completed';
+  const due = day(f.dueDate);
+  return due > today ? 'Upcoming' : due === today ? 'Due Today' : 'Overdue';
 }
 
-export default function SpocFollowUpPanel({ projectId, canEdit }) {
-  const queryClient = useQueryClient();
-  const q = useQuery({ queryKey: ['spoc-follow-ups', projectId], queryFn: () => spocApi.followUps(projectId), enabled: !!projectId, refetchInterval: 60000 });
-  const blank = { kind: KINDS[0], item: '', party: '', meetingDate: '', dueDate: '' };
-  const [form, setForm] = useState(blank);
-  const [err, setErr] = useState('');
-  const [edit, setEdit] = useState(null);
-  const [filter, setFilter] = useState('');
-  const today = q.data?.today ?? todayIst();
-  const items = q.data?.items ?? [];
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['spoc-follow-ups', projectId] });
+function readSeen() {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch { return new Set(); }
+}
+function writeSeen(set) {
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...set].slice(-500))); } catch { /* storage unavailable */ }
+}
 
-  const create = useMutation({
-    mutationFn: () => spocApi.followUpCreate({
-      project: projectId,
-      kind: form.kind,
-      item: form.item,
-      ...(form.party.trim() ? { party: form.party.trim() } : {}),
-      ...(form.kind === 'Meeting commitment' && form.meetingDate ? { meetingDate: form.meetingDate } : {}),
-      dueDate: form.dueDate,
-    }),
-    onSuccess: () => { setForm(blank); setErr(''); refresh(); },
+const ErrorLine = ({ error }) => (error ? <div className="login-error" role="alert" style={{ display: 'block' }}>{error.message ?? String(error)}</div> : null);
+
+function FollowUpForm({ initial, options, onClose, onSaved }) {
+  const editing = !!initial;
+  const [form, setForm] = useState(() => (initial ? {
+    project: String(initial.project?._id ?? initial.project ?? ''), kind: initial.kind, item: initial.item,
+    assignee: String(initial.assignee ?? ''), dueDate: day(initial.dueDate), remarks: initial.remarks ?? '', reason: '',
+  } : { project: '', kind: '', item: '', assignee: '', dueDate: '', remarks: '', reason: '' }));
+  const [err, setErr] = useState('');
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const dateChanged = editing && form.dueDate && form.dueDate !== day(initial.dueDate);
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { project: form.project, kind: form.kind, item: form.item.trim(), assignee: form.assignee, dueDate: form.dueDate, remarks: form.remarks.trim() };
+      if (!editing) return spocApi.followUpCreate(body);
+      return spocApi.followUpUpdate(initial._id, { ...body, ...(dateChanged ? { reason: form.reason.trim() } : {}) });
+    },
+    onSuccess: () => onSaved(),
     onError: (e) => setErr(e.message),
   });
-  const update = useMutation({
-    mutationFn: ({ id, body }) => spocApi.followUpUpdate(id, body),
-    onSuccess: () => { setEdit(null); refresh(); },
+  const submit = (e) => {
+    e.preventDefault();
+    const missing = [['project', 'Project Name'], ['kind', 'Follow-up Type'], ['item', 'Description / Action Required'], ['assignee', 'Assigned To'], ['dueDate', 'Due Date']]
+      .filter(([k]) => !String(form[k] ?? '').trim()).map(([, l]) => l);
+    if (missing.length) return setErr(`Fill in: ${missing.join(', ')}.`);
+    if (dateChanged && !form.reason.trim()) return setErr('Reason for date change is mandatory.');
+    setErr('');
+    return save.mutate();
+  };
+  const projects = options?.projects ?? [];
+  const employees = options?.employees ?? [];
+  return (
+    <Modal title={editing ? 'Edit follow-up' : 'Add Follow-up'} onClose={onClose}>
+      <form onSubmit={submit} noValidate>
+        <div className="field-grid">
+          <div className="form-row">
+            <label className="form-label" htmlFor="fu-project">Project Name *</label>
+            <select id="fu-project" className="filter-select" style={{ width: '100%' }} value={form.project} onChange={(e) => set('project', e.target.value)}>
+              <option value="">Select project</option>
+              {projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+            </select>
+          </div>
+          <div className="form-row">
+            <label className="form-label" htmlFor="fu-kind">Follow-up Type *</label>
+            <select id="fu-kind" className="filter-select" style={{ width: '100%' }} value={form.kind} onChange={(e) => set('kind', e.target.value)}>
+              <option value="">Select type</option>
+              {TYPES.map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </div>
+          <div className="form-row" style={{ gridColumn: '1 / -1' }}>
+            <label className="form-label" htmlFor="fu-item">Description / Action Required *</label>
+            <textarea id="fu-item" className="form-input" rows={2} maxLength={1000} value={form.item} onChange={(e) => set('item', e.target.value)} />
+          </div>
+          <div className="form-row">
+            <label className="form-label" htmlFor="fu-assignee">Assigned To *</label>
+            <select id="fu-assignee" className="filter-select" style={{ width: '100%' }} value={form.assignee} onChange={(e) => set('assignee', e.target.value)}>
+              <option value="">Select person</option>
+              {employees.map((e) => <option key={e._id} value={e._id}>{e.name}{e.empId ? ` (${e.empId})` : ''}{e.branch ? ` · ${e.branch}` : ''}</option>)}
+            </select>
+          </div>
+          <div className="form-row">
+            <label className="form-label" htmlFor="fu-due">Due Date *</label>
+            <input id="fu-due" type="date" className="form-input" value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
+          </div>
+          {dateChanged && (
+            <div className="form-row fu-date-box" style={{ gridColumn: '1 / -1' }}>
+              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 6, fontSize: 13 }}>
+                <span>Original: <b style={mono}>{fmt(initial.origDue ?? initial.dueDate)}</b></span>
+                <span>Current: <b style={mono}>{fmt(initial.dueDate)}</b></span>
+                <span>New: <b style={mono}>{fmt(form.dueDate)}</b></span>
+              </div>
+              <label className="form-label" htmlFor="fu-reason">Reason for date change *</label>
+              <input id="fu-reason" className="form-input" maxLength={500} value={form.reason} onChange={(e) => set('reason', e.target.value)} />
+            </div>
+          )}
+          <div className="form-row" style={{ gridColumn: '1 / -1' }}>
+            <label className="form-label" htmlFor="fu-remarks">Remarks</label>
+            <textarea id="fu-remarks" className="form-input" rows={2} maxLength={1000} value={form.remarks} onChange={(e) => set('remarks', e.target.value)} />
+          </div>
+        </div>
+        {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
+        <button type="submit" className="btn-primary" disabled={save.isPending} style={{ marginTop: 8 }}>{save.isPending ? 'Saving…' : 'Save'}</button>
+      </form>
+    </Modal>
+  );
+}
+
+function CompleteDialog({ f, today, onClose, onSaved }) {
+  const [completedOn, setCompletedOn] = useState(today);
+  const [remarks, setRemarks] = useState('');
+  const save = useMutation({ mutationFn: () => spocApi.followUpComplete(f._id, { completedOn, remarks: remarks.trim() }), onSuccess: onSaved });
+  return (
+    <Modal title="Mark as Completed" onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <p style={{ fontSize: 13 }}><b>{pname(f)}</b> · {f.item}</p>
+        <div className="form-row">
+          <label className="form-label" htmlFor="fu-done-on">Completed on</label>
+          <input id="fu-done-on" type="date" className="form-input" required value={completedOn} onChange={(e) => setCompletedOn(e.target.value)} />
+        </div>
+        <div className="form-row">
+          <label className="form-label" htmlFor="fu-done-remarks">Closing remarks</label>
+          <textarea id="fu-done-remarks" className="form-input" rows={2} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+        </div>
+        <ErrorLine error={save.error} />
+        <button type="submit" className="btn-primary" disabled={save.isPending || !completedOn}>{save.isPending ? 'Saving…' : '✓ Complete'}</button>
+      </form>
+    </Modal>
+  );
+}
+
+function ActivityTable({ rows, showProject = true }) {
+  if (!rows.length) return <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>Nothing logged yet.</p>;
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table className="data fu-stack">
+        <thead><tr><th>Date &amp; time</th>{showProject && <th>Project</th>}{showProject && <th>Follow-up</th>}<th>Event</th><th>Detail</th><th>By</th></tr></thead>
+        <tbody>
+          {rows.map((l) => (
+            <tr key={l._id}>
+              <td data-label="Date & time" style={mono}>{fmtAt(l.at)}</td>
+              {showProject && <td data-label="Project">{l.project?.name || l.project?.code || '—'}</td>}
+              {showProject && <td data-label="Follow-up">{l.followUp ? `${l.followUp.kind}: ${l.followUp.item}` : '—'}</td>}
+              <td data-label="Event">{/overdue/i.test(l.action) ? <StatusPill tone="rust">{l.action}</StatusPill> : l.action}</td>
+              <td data-label="Detail" style={{ whiteSpace: 'pre-wrap' }}>{l.detail || '—'}</td>
+              <td data-label="By">{l.byName}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function HistoryDialog({ f, today, canEdit, onClose, onChanged }) {
+  const q = useQuery({ queryKey: ['spoc-follow-up-activity', 'item', f._id], queryFn: () => spocApi.followUpActivity({ followUp: f._id }) });
+  const reopen = useMutation({ mutationFn: () => spocApi.followUpReopen(f._id), onSuccess: () => { q.refetch(); onChanged(); } });
+  const s = statusOf(f, today);
+  return (
+    <Modal title="Follow-up history" onClose={onClose} wide>
+      <p style={{ fontSize: 13.5, marginTop: 0 }}><b>{pname(f)}</b> · {f.kind} · {f.item}</p>
+      <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, fontSize: 13 }}>
+        <div><dt className="form-label">Status</dt><dd style={{ margin: 0 }}><StatusPill tone={TONE[s]}>{s}</StatusPill></dd></div>
+        <div><dt className="form-label">Assigned to</dt><dd style={{ margin: 0 }}>{f.assigneeName || '—'}</dd></div>
+        <div><dt className="form-label">Original due date</dt><dd style={{ margin: 0, ...mono }}>{fmt(f.origDue ?? f.dueDate)}</dd></div>
+        <div><dt className="form-label">Current due date</dt><dd style={{ margin: 0, ...mono }}>{fmt(f.dueDate)}{f.revisions?.length ? ` · Rev ×${f.revisions.length}` : ''}</dd></div>
+        {f.status !== 'Open' && <div><dt className="form-label">Completed</dt><dd style={{ margin: 0 }}><span style={mono}>{fmt(f.completedOn)}</span>{f.completedBy?.name ? ` by ${f.completedBy.name}` : ''}</dd></div>}
+      </dl>
+      {canEdit && f.status !== 'Open' && (
+        <div style={{ margin: '8px 0' }}>
+          <button type="button" className="approve-btn" disabled={reopen.isPending} onClick={() => reopen.mutate()}>{reopen.isPending ? 'Reopening…' : 'Reopen'}</button>
+          <ErrorLine error={reopen.error} />
+        </div>
+      )}
+      <h4 style={{ margin: '12px 0 6px' }}>Timeline</h4>
+      {q.isLoading ? <p>Loading…</p> : <ActivityTable rows={q.data?.items ?? []} showProject={false} />}
+    </Modal>
+  );
+}
+
+function AlertList({ rows, today, tone }) {
+  return (
+    <ul className="fu-alert-list">
+      {rows.map((f) => {
+        const n = calendarDays(today, day(f.dueDate));
+        return (
+          <li key={f._id}>
+            <span><b>{pname(f)}</b> · {f.kind} · {f.item}</span>
+            <span style={{ color: `var(--${tone}-dark)`, whiteSpace: 'nowrap' }}>
+              <span style={mono}>{fmt(f.dueDate)}</span> · {n > 0 ? `${plural(n, 'day')} overdue` : n === 0 ? 'due today' : `${plural(-n, 'day')} left`}
+              {f.assigneeName ? ` · ${f.assigneeName}` : ''}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * `projectId` limits everything to one project (project page); without it the
+ * SPOC sees all their projects and the DMH sees every SPOC's follow-ups.
+ */
+export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow-ups' }) {
+  const queryClient = useQueryClient();
+  const q = useQuery({ queryKey: ['spoc-follow-ups', projectId ?? 'all'], queryFn: () => spocApi.followUps(projectId), refetchInterval: 60000, refetchOnWindowFocus: true });
+  const canEdit = !!q.data?.canEdit;
+  const optionsQ = useQuery({ queryKey: ['spoc-follow-up-options'], queryFn: spocApi.followUpOptions, enabled: canEdit, staleTime: 300000 });
+  const [view, setView] = useState('list');
+  const [search, setSearch] = useState('');
+  const [fProject, setFProject] = useState('');
+  const [fStatus, setFStatus] = useState('');
+  const [fType, setFType] = useState('');
+  const [logProject, setLogProject] = useState(projectId ?? '');
+  const [dialog, setDialog] = useState(null); // { kind: 'add'|'edit'|'complete'|'history'|'alerts', f? }
+  // Status is recomputed every minute even between refetches.
+  const [tick, setTick] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 60000); return () => clearInterval(t); }, []);
+  const today = useMemo(() => todayIst(), [tick, q.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const items = useMemo(() => (q.data?.items ?? []).map((f) => ({ ...f, st: statusOf(f, today) })), [q.data, today]);
+  const sorted = useMemo(() => [...items].sort((a, b) => (ORDER[a.st] - ORDER[b.st])
+    || (a.st === 'Completed' ? String(b.completedOn ?? '').localeCompare(String(a.completedOn ?? '')) : day(a.dueDate).localeCompare(day(b.dueDate)))), [items]);
+  const count = (s) => items.filter((f) => f.st === s).length;
+  const overdue = sorted.filter((f) => f.st === 'Overdue');
+  const soon = sorted.filter((f) => f.st !== 'Completed' && f.st !== 'Overdue' && calendarDays(day(f.dueDate), today) <= 3);
+  const projects = useMemo(() => [...new Map(items.map((f) => [String(f.project?._id ?? f.project), pname(f)])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [items]);
+  const showSpoc = !projectId && !canEdit;
+
+  const needle = search.trim().toLowerCase();
+  const shown = sorted.filter((f) => (!fProject || String(f.project?._id ?? f.project) === fProject)
+    && (!fStatus || f.st === fStatus)
+    && (!fType || f.kind === fType)
+    && (!needle || [pname(f), f.item, f.assigneeName, f.remarks, f.kind].some((v) => String(v ?? '').toLowerCase().includes(needle))));
+
+  const activityQ = useQuery({
+    queryKey: ['spoc-follow-up-activity', 'project', logProject || projectId || 'all'],
+    queryFn: () => spocApi.followUpActivity({ project: logProject || projectId }),
+    enabled: view === 'log',
   });
 
-  const shown = items.filter((f) => !filter || f.kind === filter);
-  const log = items
-    .flatMap((f) => (f.log ?? []).map((l, i) => ({ key: `${f._id}-${i}`, at: l.at, kind: f.kind, item: f.item, text: l.text, auto: l.auto, by: l.by?.name })))
-    .filter((l) => !filter || l.kind === filter)
-    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const open = items.filter((f) => f.status !== 'Done');
-  const overdue = open.filter((f) => calendarDays(today, day(f.dueDate)) > 0).length;
+  // First time an item is found overdue the SPOC gets a red pop-up (once per due date).
+  const [seenTick, setSeenTick] = useState(0);
+  const freshOverdue = useMemo(() => {
+    if (!canEdit) return [];
+    const seen = readSeen();
+    return overdue.filter((f) => !seen.has(`${f._id}:${day(f.dueDate)}`));
+  }, [canEdit, overdue, seenTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dismissOverdue = () => {
+    const seen = readSeen();
+    freshOverdue.forEach((f) => seen.add(`${f._id}:${day(f.dueDate)}`));
+    writeSeen(seen);
+    setSeenTick((n) => n + 1);
+  };
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['spoc-follow-ups'] });
+    queryClient.invalidateQueries({ queryKey: ['spoc-follow-up-activity'] });
+  };
+  const close = () => setDialog(null);
+  const saved = () => { close(); refresh(); };
+  const pickStatus = (s) => { setView('list'); setFStatus((cur) => (cur === s ? '' : s)); };
+  const alertCount = overdue.length + count('Due Today');
 
   return (
-    <>
+    <div className="fu-tracker">
       <Panel
-        title="Due dates & follow-ups"
-        sub={`Commitments from meetings, revision and submission follow-ups · ${open.length} open${overdue ? ` · ${overdue} overdue` : ''}`}
+        title={title}
+        sub={q.isLoading ? 'Loading…' : showSpoc ? 'All SPOCs · read-only' : 'Meetings, drawing revisions and submissions with an owner and a due date'}
         actions={(
-          <select className="form-input panel-search" aria-label="Follow-up type" value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">All types</option>
-            {KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
-          </select>
+          <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="approve-btn fu-alerts-btn" onClick={() => setDialog({ kind: 'alerts' })} aria-label={`Alerts, ${alertCount} overdue or due today`}>
+              Alerts{alertCount > 0 && <span className="fu-badge">{alertCount}</span>}
+            </button>
+            {canEdit && <button type="button" className="btn-primary" onClick={() => setDialog({ kind: 'add' })}>+ Add Follow-up</button>}
+          </span>
         )}
       >
-        {canEdit && (
-          <form onSubmit={(e) => { e.preventDefault(); if (!form.item.trim()) return setErr('Describe the commitment or follow-up.'); if (!form.dueDate) return setErr('Enter the due date.'); create.mutate(); }}>
-            <div className="field-grid">
-              <div className="form-row">
-                <label className="form-label" htmlFor="fu-kind">Type</label>
-                <select id="fu-kind" className="filter-select" style={{ width: '100%' }} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-                  {KINDS.map((k) => <option key={k}>{k}</option>)}
-                </select>
-              </div>
-              <div className="form-row">
-                <label className="form-label" htmlFor="fu-party">Committed by / awaited from</label>
-                <input id="fu-party" className="form-input" placeholder="Client, Architect, PMC, Structural team…" value={form.party} onChange={(e) => setForm({ ...form, party: e.target.value })} />
-              </div>
-              <div className="form-row" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label" htmlFor="fu-item">Commitment / follow-up</label>
-                <input id="fu-item" className="form-input" maxLength={1000} placeholder="e.g. Architect to share revised basement layout" value={form.item} onChange={(e) => setForm({ ...form, item: e.target.value })} />
-              </div>
-              {form.kind === 'Meeting commitment' && (
-                <div className="form-row">
-                  <label className="form-label" htmlFor="fu-meeting">Meeting date</label>
-                  <input id="fu-meeting" type="date" className="form-input" value={form.meetingDate} onChange={(e) => setForm({ ...form, meetingDate: e.target.value })} />
-                </div>
-              )}
-              <div className="form-row">
-                <label className="form-label" htmlFor="fu-due">Due date</label>
-                <input id="fu-due" type="date" className="form-input" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
-              </div>
-            </div>
-            {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
-            <button type="submit" className="btn-primary" disabled={create.isPending} style={{ marginTop: 8 }}>{create.isPending ? 'Saving…' : 'Add due date'}</button>
-          </form>
-        )}
-        <div style={{ marginTop: canEdit ? 16 : 0 }}>
-          <DataTable
-            columns={[
-              { key: 'kind', label: 'Type' },
-              { key: 'item', label: 'Commitment / follow-up' },
-              { key: 'party', label: 'From', render: (f) => f.party || '—' },
-              { key: 'dueDate', label: 'Due date', render: (f) => fmt(f.dueDate) },
-              { key: 'state', label: 'Status', render: (f) => { const s = dueState(f, today); return <StatusPill tone={s.tone}>{s.label}</StatusPill>; } },
-              ...(canEdit ? [{
-                key: 'act', label: '', render: (f) => (
-                  <span style={{ display: 'flex', gap: 6 }}>
-                    <button type="button" className="approve-btn" disabled={update.isPending} onClick={() => update.mutate({ id: f._id, body: { status: f.status === 'Done' ? 'Open' : 'Done' } })}>{f.status === 'Done' ? 'Reopen' : 'Mark done'}</button>
-                    {f.status !== 'Done' && <button type="button" className="approve-btn" onClick={() => setEdit({ f, dueDate: day(f.dueDate), note: '' })}>Change date</button>}
-                  </span>
-                ),
-              }] : []),
-            ]}
-            rows={shown}
-            emptyText={q.isLoading ? 'Loading…' : 'No due dates recorded for this project yet.'}
-          />
+        <ErrorLine error={q.error} />
+        <div className="fu-cards">
+          {['Upcoming', 'Due Today'].map((s) => (
+            <button key={s} type="button" className={`fu-card ${TONE[s]}${fStatus === s ? ' active' : ''}`} onClick={() => pickStatus(s)} aria-pressed={fStatus === s}>
+              <span className="fu-card-label">{s}</span>
+              <span className="fu-card-value">{count(s)}</span>
+            </button>
+          ))}
+        </div>
+        <div className="fu-panels">
+          <section className="fu-panel rust" aria-label="Overdue">
+            <h4>Overdue <span className="fu-badge">{overdue.length}</span></h4>
+            {overdue.length ? <AlertList rows={overdue} today={today} tone="rust" /> : <p>Nothing overdue.</p>}
+          </section>
+          <section className="fu-panel amber" aria-label="Due today and next 3 days">
+            <h4>Due today &amp; next 3 days <span className="fu-badge">{soon.length}</span></h4>
+            {soon.length ? <AlertList rows={soon} today={today} tone="amber" /> : <p>Nothing due in the next 3 days.</p>}
+          </section>
         </div>
       </Panel>
 
-      <Panel title="Follow-up log" sub="Every entry, date change and completion, plus automatic due-tomorrow / due-today / overdue reminders">
-        <DataTable
-          columns={[
-            { key: 'at', label: 'When', render: (l) => fmt(l.at) },
-            { key: 'kind', label: 'Type' },
-            { key: 'item', label: 'Commitment / follow-up' },
-            { key: 'text', label: 'Log', render: (l) => (l.auto ? <StatusPill tone={/overdue/i.test(l.text) ? 'rust' : 'amber'}>{l.text}</StatusPill> : l.text) },
-            { key: 'by', label: 'By', render: (l) => (l.auto ? 'Automatic' : l.by || '—') },
-          ]}
-          rows={log}
-          emptyText="Nothing logged yet."
-        />
-      </Panel>
+      <Tabs tabs={[{ key: 'list', label: 'Follow-ups' }, { key: 'log', label: 'Project Activity Log' }]} active={view} onChange={setView} />
 
-      {edit && (
-        <Modal title="Change due date" onClose={() => setEdit(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); update.mutate({ id: edit.f._id, body: { dueDate: edit.dueDate, note: edit.note } }); }}>
-            <p style={{ fontSize: 13 }}>{edit.f.item}</p>
-            <div className="form-row">
-              <label className="form-label" htmlFor="fu-new-due">New due date</label>
-              <input id="fu-new-due" type="date" className="form-input" required value={edit.dueDate} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value })} />
+      {view === 'list' && (
+        <Panel title="Follow-ups" sub={`${shown.length} of ${items.length} follow-ups`}>
+          <div className="fu-filters">
+            <input className="form-input" aria-label="Search follow-ups" placeholder="Search project, action, assignee, remarks, type" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {!projectId && (
+              <select className="filter-select" aria-label="Project" value={fProject} onChange={(e) => setFProject(e.target.value)}>
+                <option value="">All projects</option>
+                {projects.map(([idv, name]) => <option key={idv} value={idv}>{name}</option>)}
+              </select>
+            )}
+            <select className="filter-select" aria-label="Status" value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+            <select className="filter-select" aria-label="Type" value={fType} onChange={(e) => setFType(e.target.value)}>
+              <option value="">All types</option>
+              {TYPES.map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </div>
+          {!shown.length ? (
+            <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>
+              {q.isLoading ? 'Loading…' : items.length ? 'No follow-ups match the search and filters.' : 'No follow-ups yet.'}
+            </p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="data fu-stack">
+                <thead>
+                  <tr>
+                    {!projectId && <th>Project</th>}<th>Type</th><th>Description / action</th><th>Assigned to</th>{showSpoc && <th>SPOC</th>}<th>Due date</th><th>Status</th><th>Remarks</th><th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((f) => (
+                    <tr key={f._id} className={f.st === 'Overdue' ? 'fu-row-overdue' : undefined}>
+                      {!projectId && <td data-label="Project">{pname(f)}</td>}
+                      <td data-label="Type">{f.kind}</td>
+                      <td data-label="Action">{f.item}</td>
+                      <td data-label="Assigned to">{f.assigneeName || '—'}</td>
+                      {showSpoc && <td data-label="SPOC">{f.spoc?.name || f.createdBy?.name || '—'}</td>}
+                      <td data-label="Due date">
+                        <span style={mono}>{fmt(f.dueDate)}</span>
+                        {f.revisions?.length > 0 && <span className="fu-rev" title={`Original due date: ${fmt(f.origDue)}`}>Rev ×{f.revisions.length}</span>}
+                      </td>
+                      <td data-label="Status">
+                        <StatusPill tone={TONE[f.st]}>{f.st}</StatusPill>
+                        {f.st === 'Completed' && f.completedOn && <div style={{ ...mono, fontSize: 11.5, marginTop: 2 }}>{fmt(f.completedOn)}{f.completedBy?.name ? ` · ${f.completedBy.name}` : ''}</div>}
+                      </td>
+                      <td data-label="Remarks">{f.remarks || '—'}</td>
+                      <td data-label="">
+                        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {canEdit && f.status === 'Open' && <button type="button" className="approve-btn" onClick={() => setDialog({ kind: 'edit', f })}>Edit</button>}
+                          {canEdit && f.status === 'Open' && <button type="button" className="approve-btn" onClick={() => setDialog({ kind: 'complete', f })}>✓ Complete</button>}
+                          <button type="button" className="approve-btn" onClick={() => setDialog({ kind: 'history', f })}>History</button>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="form-row">
-              <label className="form-label" htmlFor="fu-note">Reason</label>
-              <input id="fu-note" className="form-input" required maxLength={500} value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} />
-            </div>
-            {update.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{update.error.message}</div>}
-            <button type="submit" className="btn-primary" disabled={update.isPending}>{update.isPending ? 'Saving…' : 'Save'}</button>
-          </form>
+          )}
+        </Panel>
+      )}
+
+      {view === 'log' && (
+        <Panel
+          title="Project Activity Log"
+          sub="Every follow-up entry and update, newest first. Entries cannot be edited or deleted."
+          actions={!projectId && (
+            <select className="filter-select panel-search" aria-label="Activity log project" value={logProject} onChange={(e) => setLogProject(e.target.value)}>
+              <option value="">All projects</option>
+              {projects.map(([idv, name]) => <option key={idv} value={idv}>{name}</option>)}
+            </select>
+          )}
+        >
+          <ErrorLine error={activityQ.error} />
+          {activityQ.isLoading ? <p>Loading…</p> : <ActivityTable rows={activityQ.data?.items ?? []} showProject={!projectId && !logProject} />}
+        </Panel>
+      )}
+
+      {(dialog?.kind === 'add' || dialog?.kind === 'edit') && (
+        <FollowUpForm initial={dialog.f} options={optionsQ.data} onClose={close} onSaved={saved} />
+      )}
+      {dialog?.kind === 'complete' && <CompleteDialog f={dialog.f} today={today} onClose={close} onSaved={saved} />}
+      {dialog?.kind === 'history' && (
+        <HistoryDialog
+          f={items.find((x) => x._id === dialog.f._id) ?? dialog.f}
+          today={today}
+          canEdit={canEdit}
+          onClose={close}
+          onChanged={refresh}
+        />
+      )}
+      {dialog?.kind === 'alerts' && (
+        <Modal title="Alerts" onClose={close}>
+          <h4 style={{ margin: '0 0 4px', color: 'var(--rust-dark)' }}>Overdue ({overdue.length})</h4>
+          {overdue.length ? <AlertList rows={overdue} today={today} tone="rust" /> : <p>Nothing overdue.</p>}
+          <h4 style={{ margin: '12px 0 4px', color: 'var(--amber-dark)' }}>Due today &amp; next 3 days ({soon.length})</h4>
+          {soon.length ? <AlertList rows={soon} today={today} tone="amber" /> : <p>Nothing due in the next 3 days.</p>}
         </Modal>
       )}
-    </>
+      {!dialog && freshOverdue.length > 0 && (
+        <Modal title="Follow-ups overdue" onClose={dismissOverdue}>
+          <div className="fu-overdue-pop" role="alert">
+            <p style={{ marginTop: 0 }}>{plural(freshOverdue.length, 'follow-up')} {freshOverdue.length === 1 ? 'is' : 'are'} now overdue:</p>
+            <AlertList rows={freshOverdue} today={today} tone="rust" />
+          </div>
+          <button type="button" className="btn-primary" onClick={dismissOverdue} style={{ marginTop: 8 }}>OK</button>
+        </Modal>
+      )}
+    </div>
   );
 }

@@ -19,6 +19,7 @@ import Field from '../components/Field.jsx';
 import { meetingsApi } from '../lib/phase4bApi.js';
 import SpocMeetings from '../components/meetings/SpocMeetings.jsx';
 import { filterProjects } from '../lib/projectSearch.js';
+import SpocFollowUpPanel from '../components/SpocFollowUpPanel.jsx';
 
 const SpocDailyWork = lazy(() => import('../components/work/SpocDailyWork.jsx'));
 
@@ -983,11 +984,13 @@ export default function MyCoordinationPage({ bootstrap, user }) {
           { key: 'services', label: 'Services' },
           { key: 'other', label: 'Other projects' },
           { key: 'handover', label: 'Service handover' },
+          { key: 'follow-ups', label: 'Pending & Follow-ups' },
         ]}
         active={tab}
         onChange={setTab}
       />
       {tab === 'handover' && <SpocServiceHandover canSend={roleKey === 'coordinator'} />}
+      {tab === 'follow-ups' && <SpocFollowUpPanel />}
       {tab === 'daily' && <Suspense fallback={<p>Loading daily work…</p>}><SpocDailyWork myAllocs={myAllocs} activeProjects={activeProjects} canWrite={['coordinator', 'design_mgmt_head'].includes(roleKey)} /></Suspense>}
       {tab === 'services' && <SpocServicesPanel myAllocs={myAllocs} canEdit={isSuper || ['coordinator', 'design_mgmt_head', 'technical_director'].includes(roleKey)} />}
       {tab === 'other' && <OtherProjectsTab myAllocs={myAllocs} activeProjects={activeProjects} activeLoading={activeQ.isLoading} />}

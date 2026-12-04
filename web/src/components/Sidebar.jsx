@@ -24,6 +24,7 @@ import {
   GitBranch,
   Globe,
   Handshake,
+  Siren,
   LayoutDashboard,
   Leaf,
   LifeBuoy,
@@ -136,6 +137,8 @@ function navIcon(view, label) {
       return Crown;
     case 'my-team':
       return UsersRound;
+    case 'escalations':
+      return Siren;
     case 'my-coordination':
       return Handshake;
     case 'my-work':

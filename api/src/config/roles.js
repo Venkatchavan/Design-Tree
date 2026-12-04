@@ -116,6 +116,7 @@ export const VIEWS = {
   'meetings': { path: '/meetings', label: 'Meetings', sub: 'Meeting log of projects under you', phase: 2 },
   'qs-log': { path: '/qs-log', label: 'QS', sub: 'BOQ, area settlement and pending review per project', phase: 4 },
   'work-tracking': { path: '/work-tracking', label: 'Work tracking', sub: 'Service work tracking', phase: 2 },
+  'escalations': { path: '/escalations', label: 'Escalation', sub: 'Raise, track and resolve SPOC escalations', phase: 4 },
   'settings': { path: '/settings', label: 'Settings', sub: 'Placeholder — no screen behind it yet', phase: 4 },
 };
 
@@ -381,6 +382,13 @@ export const NAV_BY_ROLE = {
   architect: [{ view: 'project-portal' }],
 };
 
+// 04 Dec 2026: Escalation Management Module — one common "Escalation" entry for
+// SPOCs (raise and track) and TL/PTL, ATD/TD, Associate Director, Executive and
+// Founding Directors (acknowledge, act, forward, assign, resolve). Engineers /
+// Drafters and every other role have no access.
+export const ESCALATION_NAV_ROLES = ['coordinator', 'team_lead', 'assoc_technical_director', 'technical_director', 'associate_director', 'executive_director', 'founding_director'];
+for (const role of ESCALATION_NAV_ROLES) NAV_BY_ROLE[role] = [...NAV_BY_ROLE[role], { view: 'escalations' }];
+
 export function roleLabel(role) {
   return ROLES.find((r) => r.key === role)?.label ?? role;
 }
@@ -432,6 +440,7 @@ export const INTERNAL_ROLES = ROLE_KEYS.filter(
 export function canAccess(role, view) {
   if (!VIEWS[view]) return false;
   if (view === 'stage-timeline') return isSuperRole(role) || ['admin_billing','executive_director','finance','associate_director','technical_director','assoc_technical_director','design_mgmt_head','coordinator','team_lead','engineer_drafter','qs','qaqc','bim','gbs','peer_reviewer'].includes(role);
+  if (view === 'escalations') return ESCALATION_NAV_ROLES.includes(role);
   if (view === 'travel-booking') return TRAVEL_MANAGER_ROLES.includes(role);
   if (view.startsWith('travel-booking-')) return TRAVEL_WRITER_ROLES.includes(role);
   // Retain the existing DMH workflow API while its menu moves under My Team.

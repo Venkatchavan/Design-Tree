@@ -1137,7 +1137,7 @@ export default function ProjectDetailPage({ bootstrap }) {
             )
           )}
 
-          {coord === 'pending' && <SpocFollowUpPanel projectId={id} canEdit={['coordinator', 'design_mgmt_head', 'technical_director'].includes(role)} />}
+          {coord === 'pending' && <SpocFollowUpPanel projectId={id} />}
           {coord === 'pending' && (
             isTD ? (
             <Panel title="Pending and follow-up" sub="By source">

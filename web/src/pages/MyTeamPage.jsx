@@ -34,6 +34,7 @@ import { spocApi } from '../lib/spocApi.js';
 import { SUPER_ROLES } from '../lib/session.js';
 import Panel from '../components/Panel.jsx';
 import Tabs from '../components/Tabs.jsx';
+import SpocFollowUpPanel from '../components/SpocFollowUpPanel.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
@@ -304,8 +305,10 @@ export default function MyTeamPage(props) {
 
 function MyTeamBody(props) {
   const standalone = !props.projectId && !props.projectWorkspace;
-  if (props.bootstrap?.capabilities?.designTeam) return <><DesignTeamPage />{standalone && <ExtraHoursApprovals/>}</>;
   const role=props.bootstrap?.role?.key;
+  // 04 Dec 2026 (Due Date Tracking): the Design Management Head monitors every SPOC's follow-ups, read-only.
+  const followUps = standalone && role === 'design_mgmt_head' && <SpocFollowUpPanel title="SPOC Pending & Follow-ups" />;
+  if (props.bootstrap?.capabilities?.designTeam) return <><DesignTeamPage />{standalone && <ExtraHoursApprovals/>}{followUps}</>;
   if (['associate_director','technical_director'].includes(role)) return <><DirectorTeamsPage/>{standalone && <TeamStageHoursPanel/>}{standalone && <ExtraHoursApprovals/>}</>;
   // ATDs, the ED and department heads also get their saved reporting team (only
   // rendered when that chain has people). 06 Nov 2026: PTL / TL / Sr. TL no longer
@@ -313,7 +316,7 @@ function MyTeamBody(props) {
   // 25 Nov 2026: nor do ATDs — the log and Projects panels repeated under Assign
   // work (List of deliverables, Assign task, Work assigned by me) and the My team
   // overview. ATDs keep the full log on their People tab.
-  return <><WorkingTeamPage {...props}/>{!props.projectId && !props.projectWorkspace && !['team_lead', 'assoc_technical_director'].includes(role) && <DirectorTeamsPage embedded/>}</>;
+  return <><WorkingTeamPage {...props}/>{!props.projectId && !props.projectWorkspace && !['team_lead', 'assoc_technical_director'].includes(role) && <DirectorTeamsPage embedded/>}{followUps}</>;
 }
 
 function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace = false }) {

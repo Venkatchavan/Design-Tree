@@ -48,6 +48,7 @@ import TravelBookingPage from './pages/TravelBookingPage.jsx'
 const StageTimelinePage = lazy(() => import('./pages/StageTimelinePage.jsx'))
 const TravelBookingActionPage = lazy(() => import('./pages/TravelBookingActionPage.jsx'))
 import AnnouncementsPage from './pages/AnnouncementsPage.jsx'
+import EscalationsPage from './pages/EscalationsPage.jsx'
 
 const VIEW_COMPONENTS = {
   'peer-dashboard': PeerDashboardPage,
@@ -67,6 +68,7 @@ const VIEW_COMPONENTS = {
   'update-work-progress': UpdateWorkProgressPage,
   'admin-work-update': AdminWorkUpdatePage,
   'my-coordination': MyCoordinationPage,
+  escalations: EscalationsPage,
   'my-meetings': MyMeetingsPage,
   meetings: MyMeetingsPage,
   'qs-log': QSLogPage,
