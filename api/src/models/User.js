@@ -21,6 +21,8 @@ const userSchema = new mongoose.Schema(
       default: 'founding_director',
     },
     isActive: { type: Boolean, default: true },
+    // 07 Dec 2026: sessions issued before this time are rejected (sign out everywhere).
+    sessionsValidAfter: { type: Date },
     employee: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
   },
   { timestamps: true },

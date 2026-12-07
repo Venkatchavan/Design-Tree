@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, CircleAlert, Lock, Mail } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { loginApi } from '../lib/api.js';
+import { resetUserCache } from '../lib/session.js';
 import { attendanceApi } from '../lib/api.js';
 import Modal from '../components/Modal.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
@@ -28,6 +29,8 @@ export default function LoginPage() {
   const login = useMutation({
     mutationFn: loginApi,
     onSuccess: (data) => {
+      // 07 Dec 2026: nothing cached for a previous login on this browser survives.
+      resetUserCache(queryClient);
       const att = data?.attendance;
       if (att?.late && !att?.reasonGiven && att?.workingDay !== false) {
         setLateOpen(true);

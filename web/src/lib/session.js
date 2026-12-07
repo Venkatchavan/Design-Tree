@@ -94,6 +94,14 @@ export async function performLogout(queryClient, body) {
   // Don't keep alerting this device for the user who just signed out.
   void forgetPushOnLogout();
   queryClient.setQueryData(['me'], null);
-  queryClient.removeQueries({ queryKey: ['bootstrap'] });
+  resetUserCache(queryClient);
   return { ok: true };
+}
+
+// 07 Dec 2026: drop everything cached for the previous login (teams, projects,
+// dashboards…) so the next person signing in on the same browser never sees it.
+// ['me'] is kept so the sign-in gate stays mounted; it is refetched right after.
+export function resetUserCache(queryClient) {
+  queryClient.cancelQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
 }

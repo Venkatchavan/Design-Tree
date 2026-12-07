@@ -248,7 +248,9 @@ function AuthGate() {
   })
 
   if (isLoading) return <Splash />
-  if (!isError && data?.user) return <ShellRoutes user={data.user} />
+  // Keyed by the login: a different user signing in on this browser gets a fresh
+  // shell, never the previous person's mounted pages.
+  if (!isError && data?.user) return <ShellRoutes key={data.user.id} user={data.user} />
   return <LoginPage />
 }
 

@@ -79,6 +79,14 @@ export function createApp() {
     }),
   );
   app.use(cookieParser());
+  // 07 Dec 2026: API answers are per signed-in user. Never let the browser, a
+  // shared PC or a proxy on the plain-HTTP LAN address reuse one user's response
+  // for another.
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store, private');
+    res.set('Vary', 'Cookie');
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ ok: true });

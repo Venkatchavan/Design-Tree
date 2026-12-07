@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Server } from 'socket.io';
 import { config } from '../config/config.js';
+import { sessionUserFromPayload } from '../middlewares/auth.js';
 
 let io = null;
 
@@ -26,18 +27,16 @@ export function initRealtime(httpServer) {
     cors: { origin: config.clientOrigins, credentials: true },
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const cookies = parseCookies(socket.handshake.headers.cookie ?? '');
       const token = cookies[config.cookieName];
       if (!token) return next(new Error('unauthorized'));
       const payload = jwt.verify(token, config.jwtSecret);
-      if (!payload?.sub) return next(new Error('unauthorized'));
-      socket.data.user = {
-        id: String(payload.sub),
-        email: payload.email,
-        role: payload.role,
-      };
+      // Same check as requireAuth: current role, active login, session not revoked.
+      const user = await sessionUserFromPayload(payload);
+      if (!user) return next(new Error('unauthorized'));
+      socket.data.user = user;
       return next();
     } catch {
       return next(new Error('unauthorized'));

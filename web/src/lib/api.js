@@ -1,3 +1,5 @@
+import { queryClient } from './queryClient.js';
+
 export const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
 async function fetchApi(path, options) {
@@ -18,6 +20,9 @@ export async function request(path, options = {}) {
     ...options,
   });
   const data = await res.json().catch(() => ({}));
+  // 07 Dec 2026: a session that ended (signed out elsewhere, revoked, expired)
+  // goes straight back to the sign-in page instead of showing stale pages.
+  if (res.status === 401 && !path.startsWith('/api/auth/')) queryClient.invalidateQueries({ queryKey: ['me'] });
   if (!res.ok) {
     const err = new Error(data.message ?? 'Request failed.');
     err.status = res.status;
