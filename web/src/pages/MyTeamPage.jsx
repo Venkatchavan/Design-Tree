@@ -784,7 +784,24 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
       <div className="page-head">
         <div className="page-title">{projectWorkspace ? 'Project team workspace' : isTL || isATD ? 'My team' : 'My projects and team'}</div>
         <div className="page-sub">
-          {selectedTeam ? `${(selectedTeam.lead && selectedTeam.lead && typeof selectedTeam.lead === 'object' ? [selectedTeam.lead.firstName, selectedTeam.lead.lastName].filter(Boolean).join(' ') : selectedTeam.lead) || 'Team Lead'} · ${selectedTeam.service ?? 'Structural'}` : (teamsQ.data?.items?.[0] ? `${(teamsQ.data.items[0].lead && typeof teamsQ.data.items[0].lead === 'object' ? [teamsQ.data.items[0].lead.firstName, teamsQ.data.items[0].lead.lastName].filter(Boolean).join(' ') : teamsQ.data.items[0].lead) || 'Team Lead'} · ${teamsQ.data.items[0].service ?? 'Structural'}` : (me ? `${empName(selfEmployee ?? me.employee ?? me)} · ${bootstrap?.role?.label ?? role}` : (teamsQ.isLoading ? 'Loading…' : `role ${role || '—'}`)))}
+          {(() => {
+            // 7 Dec 2026: the heading names the person signed in (e.g. Madhu C on an
+            // ATD dashboard), not the project's team lead — a project team led by a
+            // TL under the ATD used to put the TL's name here. The team lead is shown
+            // separately when it is someone else.
+            const team = selectedTeam ?? teamsQ.data?.items?.[0] ?? null;
+            const lead = team?.lead;
+            const leadName = (lead && typeof lead === 'object' ? [lead.firstName, lead.lastName].filter(Boolean).join(' ') : lead) || '';
+            const selfName = selfEmployee ? empName(selfEmployee)
+              : me?.employee && typeof me.employee === 'object' ? empName(me.employee)
+              : me ? (me.name || empName(me)) : '';
+            const roleLabel = bootstrap?.role?.label ?? role;
+            if (!team) return me ? `${selfName} · ${roleLabel}` : (teamsQ.isLoading ? 'Loading…' : `role ${role || '—'}`);
+            const service = team.service ?? 'Structural';
+            if (superUser || !selfName || selfName === '—') return `${leadName || 'Team Lead'} · ${service}`;
+            const sameAsLead = leadName && leadName.trim().toLowerCase() === selfName.trim().toLowerCase();
+            return `${selfName} · ${roleLabel} · ${service}${leadName && !sameAsLead ? ` · Team lead: ${leadName}` : ''}`;
+          })()}
         </div>
       </div>
       {teamsQ.isError && (
