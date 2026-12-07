@@ -2,7 +2,7 @@ import { Employee } from '../models/Employee.js';
 import { OPEN_STATUSES, Project } from '../models/Project.js';
 import { Task } from '../models/Task.js';
 import { User } from '../models/User.js';
-import { expandServices } from '../config/services.js';
+import { expandServices, isPeerReviewService } from '../config/services.js';
 import { employeeOwnership } from './directorTeams.js';
 
 const id = value => String(value?._id ?? value ?? '');
@@ -108,16 +108,17 @@ export async function ptlHierarchyProjects(employeeId) {
   if (chain.length) {
     const chainSet = new Set(chain);
     const [projects, teams, dashboards] = await Promise.all([
-      Project.find({ status: { $in: OPEN_STATUSES } }).select('principalTeamLeads.employee principalTeamLeads.nominatedBy principalTeamLeads.approvalStatus activation.teamLead').lean(),
+      Project.find({ status: { $in: OPEN_STATUSES } }).select('principalTeamLeads.employee principalTeamLeads.nominatedBy principalTeamLeads.approvalStatus principalTeamLeads.service activation.teamLead activation.service').lean(),
       Team.find({ active: { $ne: false }, lead: { $in: chain } }).select('projects').lean(),
       ServiceDashboard.find({ technicalDirector: { $exists: true, $ne: '' } }).select('project technicalDirector').lean(),
     ]);
     const open = new Set(projects.map((p) => id(p)));
     const out = new Set();
     for (const p of projects) {
-      if (chainSet.has(id(p.activation?.teamLead))) out.add(id(p));
+      // 07 Dec 2026: Peer Review assignments live under DT Peer Review, not here.
+      if (chainSet.has(id(p.activation?.teamLead)) && !isPeerReviewService(p.activation?.service)) out.add(id(p));
       for (const r of p.principalTeamLeads ?? []) {
-        if (r.approvalStatus === 'Proposed') continue;
+        if (r.approvalStatus === 'Proposed' || isPeerReviewService(r.service)) continue;
         if (chainSet.has(id(r.employee)) || (r.nominatedBy && chainSet.has(resolve(r.nominatedBy)))) out.add(id(p));
       }
     }

@@ -221,6 +221,52 @@ export const create = handle(async (req, res) => {
   return respond(req, res, doc, 201);
 });
 
+// 07 Dec 2026: a project assigned for Peer Review (Activate project / team
+// allocation with the "Peer Review" service) is listed under DT Peer Review and
+// opened to the Peer Review team, instead of becoming a regular project team
+// under the chosen lead. Creates the package once (idempotent) with the
+// designated reviewers; Admin (Sandeep N / Arpitha) can re-allot it later.
+export async function ensurePeerReviewPackage(projectId, actorUserId) {
+  if (!mongoose.isValidObjectId(projectId)) return null;
+  const existing = await DtPeerReview.findOne({ project: projectId }).select('_id').lean();
+  if (existing) return { created: false, id: String(existing._id) };
+  const reviewers = await Employee.find({ empId: { $in: DT_PR_REVIEWER_EMP_IDS }, status: { $ne: 'Exited' } }).select('_id').lean();
+  const by = actorUserId ? await actor({ user: { id: actorUserId } }) : { employee: null, name: 'System' };
+  try {
+    const doc = await DtPeerReview.create({
+      project: projectId,
+      reviewTeam: reviewers.map((e) => e._id),
+      allottedBy: stampOf(by),
+      deliverableStage: 'GFC',
+      stages: DT_PR_STAGES.map((s) => ({ ...s })),
+      checklist: DT_PR_CHECKLIST.map(([stage, item]) => ({ stage, item })),
+      approvals: DT_PR_DELIVERABLES.map((deliverable) => ({ deliverable })),
+      createdBy: actorUserId || undefined,
+    });
+    try {
+      const { notify, userIdsForEmployees } = await import('../models/Notification.js');
+      const project = await Project.findById(projectId).select('name code').lean();
+      const allotters = await User.find({ email: { $in: DT_PR_ALLOTTER_EMAILS } }).select('_id').lean();
+      await notify({
+        users: [...await userIdsForEmployees(reviewers.map((e) => e._id)), ...allotters.map((u) => u._id)],
+        roles: ['peer_review_head'],
+        project: projectId,
+        link: { view: 'dt-peer-review', id: String(doc._id) },
+        title: `Project assigned for DT Peer Review: ${project?.name ?? ''}`.trim(),
+        detail: `${project?.code ?? ''} is listed under DT Peer Review for the Peer Review team.`.trim(),
+        type: 'project-allocated',
+      });
+    } catch {
+      /* best-effort */
+    }
+    return { created: true, id: String(doc._id) };
+  } catch (err) {
+    // Two saves racing on the unique project index: the package already exists.
+    if (err?.code === 11000) return { created: false };
+    throw err;
+  }
+}
+
 // Admin changes who the project is allotted to.
 export const setTeam = handle(async (req, res) => {
   const a = await dtPrAccess(req.user);

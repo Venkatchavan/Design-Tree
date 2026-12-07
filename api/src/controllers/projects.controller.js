@@ -4,7 +4,7 @@ import { eligibleSpocs } from '../utils/spocOptions.js';
 import { Team } from '../models/Team.js';
 import { Employee } from '../models/Employee.js';
 import { User } from '../models/User.js';
-import { expandServices } from '../config/services.js';
+import { expandServices, isPeerReviewService } from '../config/services.js';
 import {
   OPEN_STATUSES,
   PROJECT_STATUSES,
@@ -83,15 +83,26 @@ export async function notifyNewlyAllocated(project, previousRows = [], actorUser
   }
 }
 
-export async function syncProjectLeadTeams(project) {
+export async function syncProjectLeadTeams(project, actorUserId) {
   const groups = new Map();
   const unresolvedServices = new Set((project.principalTeamLeads ?? [])
     .filter(row => !row.employee && row.approvalStatus !== 'Proposed' && (row.name || row.names?.length))
     .map(row => expandServices([row.service]).join(' + ') || row.service));
+  // 07 Dec 2026: a Peer Review assignment is not a regular project team under the
+  // chosen lead (it showed in Sandeep's / Arpitha's own project lists). It goes to
+  // DT Peer Review for the Peer Review team; any Peer Review team made before is
+  // retired below with the other services no longer allocated.
+  const peerReview = (project.principalTeamLeads ?? []).some(row => row.approvalStatus !== 'Proposed' && isPeerReviewService(row.service))
+    || (project.activation?.teamLead && isPeerReviewService(project.activation?.service));
+  if (peerReview) {
+    const { ensurePeerReviewPackage } = await import('./dtPeerReview.controller.js');
+    await ensurePeerReviewPackage(project._id, actorUserId);
+  }
   for (const row of project.principalTeamLeads ?? []) {
     if (!row.employee || row.approvalStatus === 'Proposed') continue;
     const service = expandServices([row.service]).join(' + ') || row.service;
     if (!service || unresolvedServices.has(service)) continue;
+    if (isPeerReviewService(service)) continue;
     if (!groups.has(service)) groups.set(service, []);
     groups.get(service).push(row);
   }
@@ -158,7 +169,7 @@ export async function reconcileProjectTeam(req, res, next) {
     const resolved = await resolveAllocationNames(project.principalTeamLeads ?? []);
     project.principalTeamLeads = resolved.rows;
     await project.save();
-    await syncProjectLeadTeams(project);
+    await syncProjectLeadTeams(project, req.user?.id);
     return res.json({ project, allocationWarnings: resolved.warnings });
   } catch (err) { return next(err); }
 }
@@ -493,7 +504,7 @@ export async function createProject(req, res, next) {
       },
     });
     if (project.principalTeamLeads?.some((row) => row.employee && row.approvalStatus !== 'Proposed')) {
-      await syncProjectLeadTeams(project);
+      await syncProjectLeadTeams(project, req.user?.id);
     }
     if (selectedSpoc) {
       const { SpocAllocation } = await import('../models/SpocAllocation.js');
@@ -743,7 +754,7 @@ export async function saveTeamLeads(req, res, next) {
       runValidators: true,
     });
     if (!project) return res.status(404).json({ message: 'Project not found.' });
-    if (set.principalTeamLeads) await syncProjectLeadTeams(project);
+    if (set.principalTeamLeads) await syncProjectLeadTeams(project, req.user?.id);
     // 03 Dec 2026: only the people newly allocated (SPOC → PTL/TL) hear about it.
     await notifyNewlyAllocated(project, previousRows, req.user.id);
     return res.status(200).json({ project, allocationWarnings: allocation?.warnings ?? [] });
@@ -842,13 +853,17 @@ export async function activateProject(req, res, next) {
       teamLead: teamLeadId ?? undefined,
     };
     await project.save();
-    if (teamLeadId || priorLeadId) await syncProjectLeadTeams(project);
+    if (teamLeadId || priorLeadId) await syncProjectLeadTeams(project, req.user?.id);
 
     try {
       // 03 Dec 2026: TD → SPOC allocation notifies only the allocated SPOC (no
       // broadcast to every coordinator); single-service → only the Team Lead.
       const { notify, userIdsForEmployees, allocatedToYou } = await import('../models/Notification.js');
-      if (teamLeadId && (!wasActivated || String(teamLeadId) !== priorLeadId)) {
+      // A Peer Review assignment is announced to the Peer Review team by
+      // ensurePeerReviewPackage (DT Peer Review), not as a regular team allocation.
+      if (teamLeadId && isPeerReviewService(parsed.data.service)) {
+        /* notified via DT Peer Review */
+      } else if (teamLeadId && (!wasActivated || String(teamLeadId) !== priorLeadId)) {
         const serviceLabel = expandServices([parsed.data.service]).join(' + ') || parsed.data.service;
         await notify({
           users: await userIdsForEmployees([teamLeadId]),
@@ -1091,7 +1106,7 @@ export async function saveLeadTeamMembers(req, res, next) {
     }
     project.principalTeamLeads = kept;
     await project.save();
-    await syncProjectLeadTeams(project);
+    await syncProjectLeadTeams(project, req.user?.id);
     await notifyNewlyAllocated(project, previousRows, req.user.id);
     const members = kept.filter((r) => svcKey(r.service) === key && !isLeadRow(r) && String(r.employee ?? '') !== myEmp).length;
     return res.status(200).json({ project, members });

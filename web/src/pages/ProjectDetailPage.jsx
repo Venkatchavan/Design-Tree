@@ -875,7 +875,11 @@ export default function ProjectDetailPage({ bootstrap }) {
                   {teamLeadOptions.isLoading && <p>Loading Team Leads…</p>}
                   {teamLeadOptions.isError && <div role="alert">{teamLeadOptions.error.message} <button type="button" onClick={() => teamLeadOptions.refetch()}>Retry Team Lead list</button></div>}
                   {!teamLeadOptions.isLoading && !teamLeadOptions.isError && !teamLeadCandidates.length && <p>No Team Leads are available.</p>}
-                  <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>A single-service project goes straight to that service's Team Lead. No coordinator is needed.</p>
+                  <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                    {/^peer review$/i.test(String(allocService ?? '').trim())
+                      ? 'A Peer Review project is listed under DT Peer Review for the Peer Review team, not in the Team Lead\'s own project list.'
+                      : 'A single-service project goes straight to that service\'s Team Lead. No coordinator is needed.'}
+                  </p>
                 </>
               ) : (
                 <>

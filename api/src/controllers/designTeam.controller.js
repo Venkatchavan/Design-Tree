@@ -466,7 +466,7 @@ async function assignServiceLead(req, res, b) {
     approvalStatus: 'Approved'
   }];
   await project.save();
-  await syncProjectLeadTeams(project);
+  await syncProjectLeadTeams(project, req.user?.id);
   await event(req, previous.length ? 'Service reassigned' : 'Service assigned', p._id, [], {
     service: b.option,
     reason: b.reason ?? '',

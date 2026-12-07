@@ -14,3 +14,9 @@ export function expandServices(values = []) {
     return BUNDLES[key] ?? [ALIASES[key] ?? part.trim()];
   })).filter(Boolean))];
 }
+
+// 07 Dec 2026: Peer Review assignments go to DT Peer Review, never to a regular
+// project team or a lead's own project list.
+export function isPeerReviewService(value) {
+  return !!value && expandServices([value]).some((s) => s === 'Peer Review');
+}
