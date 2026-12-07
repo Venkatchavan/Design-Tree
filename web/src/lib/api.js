@@ -114,6 +114,8 @@ export const projectsApi = {
   list: (params = {}) => request(`/api/projects${toQuery(params)}`),
   // 03 Dec 2026: Engineer / Drafter — projects up their TL's reporting hierarchy.
   ptlHierarchy: () => request('/api/projects/ptl-hierarchy'),
+  // 07 Dec 2026: Engineer / Drafter — every running project, for "Add other projects".
+  workLogOptions: () => request('/api/projects/work-log-options'),
   stats: () => request('/api/projects/stats'),
   filters: () => request('/api/projects/filters'),
   get: (id) => request(`/api/projects/${id}`),

@@ -1,7 +1,7 @@
 import { canReadProject, narrowByProject, projectScopeIds } from '../utils/projectScope.js';
 import { nextNumber } from '../models/Counter.js';
 import { Employee } from '../models/Employee.js';
-import { Project } from '../models/Project.js';
+import { Project, RUNNING_STATUSES } from '../models/Project.js';
 import { Team } from '../models/Team.js';
 import { Task } from '../models/Task.js';
 import { expandServices } from '../config/services.js';
@@ -111,8 +111,12 @@ export async function createWorkEntry(req, res, next) {
       const fallback = await Project.findOne({ name: /internal \/ non-billable/i });
       if (fallback) projectId = fallback._id;
     }
-    if (projectId && !await canReadProject(req.user, projectId)) return res.status(403).json({ message: 'Project is not assigned to you.' });
-    for (const row of parsed.data.otherHours ?? []) if (!await canReadProject(req.user, row.project)) return res.status(403).json({ message: 'Other project is not assigned to you.' });
+    // 07 Dec 2026: an Engineer / Drafter may add any running DT-MIS project
+    // ("Add other projects") and log work on it, not only projects in their scope.
+    const canLogOn = async (pid) => await canReadProject(req.user, pid)
+      || (req.user?.role === 'engineer_drafter' && !!await Project.exists({ _id: pid, status: { $in: RUNNING_STATUSES } }).catch(() => null));
+    if (projectId && !await canLogOn(projectId)) return res.status(403).json({ message: 'Project is not assigned to you.' });
+    for (const row of parsed.data.otherHours ?? []) if (!await canLogOn(row.project)) return res.status(403).json({ message: 'Other project is not assigned to you.' });
     const project = projectId ? await Project.findById(projectId) : null;
     if (!project) return res.status(404).json({ message: 'Project not found.' });
     // Extra-hours gate: the day's total (existing entries + this one) over
@@ -218,7 +222,9 @@ export async function listWorkEntries(req, res, next) {
       for (const id of await leadProjectTeamIds(req.user, me?.employee)) ids.add(id);
       ids.delete(own);
       leadTeam = [...ids];
-    } else {
+    } else if (mine !== 'true') {
+      // My own entries stay listed even on a project outside my scope (one added
+      // through "Add other projects"); everyone else's are narrowed to my projects.
       narrowByProject(filter, 'project', await projectScopeIds(req.user));
     }
     if (status) filter.status = status;

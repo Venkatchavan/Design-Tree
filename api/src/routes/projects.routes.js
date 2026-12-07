@@ -56,6 +56,19 @@ router.get('/filters', requireRole(...PROJECT_READERS), projectFilters);
 router.get('/status-summary', requireRole(...PROJECT_READERS), projectSummary);
 // 03 Dec 2026: Engineer / Drafter "Projects under my PTL" (TL reporting hierarchy).
 router.get('/ptl-hierarchy', requireRole('engineer_drafter'), ptlHierarchyList);
+// 07 Dec 2026: Engineer / Drafter "Add other projects" — every running project in
+// DT-MIS (not just the ones in their scope), so they can log work on any of them.
+router.get('/work-log-options', requireRole('engineer_drafter'), async (req, res, next) => {
+  try {
+    const items = await Project.find({ status: { $in: RUNNING_STATUSES } })
+      .select('name code jobNumber status branch clientName currentStage services')
+      .sort({ name: 1 })
+      .lean();
+    return res.json({ items, total: items.length });
+  } catch (err) {
+    return next(err);
+  }
+});
 router.get('/next-code', denyRoles(...NO_PROJECT_WRITES), requireRole('admin_billing'), nextProjectCode);
 router.get('/next-job-number', denyRoles(...NO_PROJECT_WRITES), requireRole('admin_billing'), nextJobNumber);
 // 27 Nov 2026: also shown inside DT Peer Review, so every login with DT Peer

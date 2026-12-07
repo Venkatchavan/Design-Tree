@@ -126,10 +126,11 @@ function useBootstrapProp(prop) {
   return prop ?? q.data ?? null;
 }
 
-export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], activeProjects, myTasks = [], teams = [] }) {
+export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allProjects = [], activeProjects, myTasks = [], teams = [] }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [project, setProject] = useState('');
+  const [projectSearch, setProjectSearch] = useState('');
   const [assignedId, setAssignedId] = useState('');
   const [hours, setHours] = useState('');
   const [drawing, setDrawing] = useState('');
@@ -152,6 +153,9 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], active
   // 03 Dec 2026: "Projects under my PTL" = my team projects + everything allotted up
   // my TL's reporting hierarchy; "Add other projects" = the remaining projects I
   // can access. No project appears in both lists.
+  // 07 Dec 2026: "Add other projects" = every running DT-MIS project except the ones
+  // already assigned to me (Projects under my PTL); one search box filters both lists
+  // by project name, code or job number.
   const pid = (p) => String(p?._id ?? p?.id ?? '');
   const underPtl = useMemo(
     () => [...new Map([...(ptlProjects ?? []), ...(hierarchyProjects ?? [])].map((p) => [pid(p), p])).values()]
@@ -160,9 +164,15 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], active
   );
   const otherProjects = useMemo(() => {
     const taken = new Set(underPtl.map(pid));
-    return [...new Map((activeProjects ?? []).filter((p) => !taken.has(pid(p))).map((p) => [pid(p), p])).values()]
+    return [...new Map([...(activeProjects ?? []), ...(allProjects ?? [])].filter((p) => !taken.has(pid(p))).map((p) => [pid(p), p])).values()]
       .sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
-  }, [underPtl, activeProjects]);
+  }, [underPtl, activeProjects, allProjects]);
+  const searchText = projectSearch.trim().toLowerCase();
+  const matchesSearch = (p) => !searchText
+    || [p.name, p.code, p.jobNumber, p.clientName].some((v) => String(v ?? '').toLowerCase().includes(searchText));
+  // The selected project stays in its list even when the search no longer matches it.
+  const shownUnderPtl = underPtl.filter((p) => pid(p) === project || matchesSearch(p));
+  const shownOther = otherProjects.filter((p) => pid(p) === project || matchesSearch(p));
   const selectedOption = [...underPtl, ...otherProjects, ...(activeProjects ?? [])].find((p) => pid(p) === project);
   const pickedOther = otherProjects.some((p) => pid(p) === project) && !underPtl.some((p) => pid(p) === project);
   const previewQ = useQuery({
@@ -279,12 +289,24 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], active
         </div>
       )}
       <Panel title="1. Select project">
+        <div className="form-row" style={{ marginBottom: 6 }}>
+          <label className="form-label" htmlFor="mw-project-search">Search projects</label>
+          <input
+            id="mw-project-search"
+            type="search"
+            className="form-input"
+            style={{ width: '100%' }}
+            placeholder="Search by project name or code"
+            value={projectSearch}
+            onChange={(e) => setProjectSearch(e.target.value)}
+          />
+        </div>
         <div className="field-grid">
           <div className="form-row" style={{ marginBottom: 6 }}>
             <label className="form-label" htmlFor="mw-ptl-project">Projects under my PTL</label>
             <select id="mw-ptl-project" className="filter-select" style={{ width: '100%' }} value={pickedOther ? '' : project} onChange={(e) => pickProject(e.target.value)}>
-              <option value="">{underPtl.length ? 'Select project' : 'No projects under your PTL yet'}</option>
-              {underPtl.map((p) => (
+              <option value="">{!underPtl.length ? 'No projects under your PTL yet' : shownUnderPtl.length ? `Select project (${shownUnderPtl.length})` : 'No matching projects'}</option>
+              {shownUnderPtl.map((p) => (
                 <option key={pid(p)} value={pid(p)}>{optionLabel(p)}</option>
               ))}
             </select>
@@ -292,8 +314,8 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], active
           <div className="form-row" style={{ marginBottom: 6 }}>
             <label className="form-label" htmlFor="mw-other-project">Add other projects</label>
             <select id="mw-other-project" className="filter-select" style={{ width: '100%' }} value={pickedOther ? project : ''} onChange={(e) => pickProject(e.target.value)}>
-              <option value="">{otherProjects.length ? 'Select another project' : 'No other projects available'}</option>
-              {otherProjects.map((p) => (
+              <option value="">{!otherProjects.length ? 'No other projects available' : shownOther.length ? `Select another project (${shownOther.length})` : 'No matching projects'}</option>
+              {shownOther.map((p) => (
                 <option key={pid(p)} value={pid(p)}>{optionLabel(p)}</option>
               ))}
             </select>
@@ -383,7 +405,7 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], active
                   onChange={(e) => setOtherRows((rs) => rs.map((x, j) => (j === i ? { ...x, project: e.target.value } : x)))}
                 >
                   <option value="">Select project</option>
-                  {(activeProjects ?? []).filter((p) => String(p._id ?? p.id) !== project).map((p) => (
+                  {[...underPtl, ...otherProjects].filter((p) => String(p._id ?? p.id) !== project).map((p) => (
                     <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>
                       {p.name}
                     </option>
@@ -992,6 +1014,13 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
     enabled: role === 'engineer_drafter',
     staleTime: 60000,
   });
+  // 07 Dec 2026: "Add other projects" lists every running DT-MIS project.
+  const allProjectsQ = useQuery({
+    queryKey: ['work-log-project-options'],
+    queryFn: projectsApi.workLogOptions,
+    enabled: role === 'engineer_drafter',
+    staleTime: 60000,
+  });
 
   const teams = teamsQ.data?.items ?? EMPTY_LIST;
   const me = meQ.data?.user ?? user ?? {};
@@ -1560,7 +1589,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
       )}
 
       {tab === 'update' && (
-        <UpdateProgressForm ptlProjects={ptlProjects} hierarchyProjects={hierarchyQ.data?.items ?? EMPTY_LIST} activeProjects={activeProjects} myTasks={myTasks} teams={teams} />
+        <UpdateProgressForm ptlProjects={ptlProjects} hierarchyProjects={hierarchyQ.data?.items ?? EMPTY_LIST} allProjects={allProjectsQ.data?.items ?? EMPTY_LIST} activeProjects={activeProjects} myTasks={myTasks} teams={teams} />
       )}
 
       {tab === 'submissions' && (
