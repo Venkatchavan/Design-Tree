@@ -1,0 +1,333 @@
+{
+ "mode": "apply",
+ "at": "2026-12-07T06:18:28.261Z",
+ "source": "Shruthi N.xlsx (sheet: Shruthi)",
+ "spoc": {
+  "empId": "EMP-0911",
+  "name": "Shruthi N",
+  "email": "shruthin@designtreeconsultants.com",
+  "role": "coordinator"
+ },
+ "allocations": [
+  {
+   "sheet": "Shruthi",
+   "sl": 2,
+   "sheetProject": "Vaswani Starlight",
+   "code": "PRJ-00019",
+   "project": "Vaswani Starlight Residential project @ Pattandur",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21af"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 7,
+   "sheetProject": "RV University Blocks",
+   "code": "PRJ-00772",
+   "project": "Specified Buildings @ RV University, Mysore Campus Nanjangud - STR",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b0"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 7,
+   "sheetProject": "RV University Blocks",
+   "code": "PRJ-00771",
+   "project": "Specified Buildings @ RV University, Mysore Campus Nanjangud - MEPF",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b1"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 8,
+   "sheetProject": "775 Keys Combo Hotel BHAL (TAJ & Ginger)",
+   "code": "PRJ-01263",
+   "project": "BAHL - Combo Hotel at Airport (Taj Vivanta), Bengaluru - STR",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b2"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 8,
+   "sheetProject": "775 Keys Combo Hotel BHAL (TAJ & Ginger)",
+   "code": "PRJ-01264",
+   "project": "BAHL - Combo Hotel at Airport (Taj Vivanta), Bengaluru - MEP",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b3"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 12,
+   "sheetProject": "Ramky lumina (Old Skylark project)",
+   "code": "PRJ-01019",
+   "project": "Ramky Lumina Residential Project @ Bangalore",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b4"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 14,
+   "sheetProject": "Triveni Turvines",
+   "code": "PRJ-00155",
+   "project": "Dederive Triveni Turbines Factory Campus Phase – 3, Bengaluru",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b5"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 16,
+   "sheetProject": "Divyasree A07",
+   "code": "PRJ-01084",
+   "project": "Divyasree Technopark A7 @ K.R. Puram, Bangalore",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b6"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 17,
+   "sheetProject": "Mahendra Homes",
+   "code": "PRJ-00418",
+   "project": "Mahendra  Residential Project @ Hulimangala, Bangalore - STR",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b7"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 17,
+   "sheetProject": "Mahendra Homes",
+   "code": "PRJ-00417",
+   "project": "Mahendra  Residential Project @ Hulimangala, Bangalore  - MEP",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b8"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 18,
+   "sheetProject": "Vaswani Belmount",
+   "code": "PRJ-00985",
+   "project": "Vaswani Belmont Residential Project @ Aerospace Park, Devanahalli, Bengaluru",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21b9"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 19,
+   "sheetProject": "Sattva OMR",
+   "code": "PRJ-00639",
+   "project": "Sattva OMR Commercial Building , Chennai",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21ba"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 20,
+   "sheetProject": "JRC Prestige",
+   "code": "PRJ-01143",
+   "project": "Prestige JRC Signature Towers @ Bangalore",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21bb"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 23,
+   "sheetProject": "Disha Residential",
+   "code": "PRJ-00442",
+   "project": "Disha Residential Apartment @ Kadugodi, Bangalore",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21bc"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 24,
+   "sheetProject": "At One Commercial",
+   "code": "PRJ-00844",
+   "project": "At One Commercial Project @ Bellandur Village",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21bd"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 25,
+   "sheetProject": "At One Manipal Hospital",
+   "code": "PRJ-00659",
+   "project": "At One Manipal Hospital (BTS) near Budigere, Bangalore",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21be"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 27,
+   "sheetProject": "Pullman Hotel",
+   "code": "PRJ-01305",
+   "project": "Pull Man Hotel at Varanasi, Uttar Pradesh - SMEP",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21bf"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 29,
+   "sheetProject": "Prestige WS Industries",
+   "code": "PRJ-00783",
+   "project": "Prestige WSI Falcon Project @ Porur, Chennai",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21c0"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 31,
+   "sheetProject": "Western Site A",
+   "code": "PRJ-00811",
+   "project": "Western IT Project @ Site A, Hyderabad",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21c1"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 34,
+   "sheetProject": "TaJ GVK Hotel",
+   "code": "PRJ-00354",
+   "project": "GVK Hotel at Yalahanka",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21c2"
+  },
+  {
+   "sheet": "Shruthi",
+   "sl": 35,
+   "sheetProject": "Purva Windermere",
+   "code": "PRJ-00752",
+   "project": "Purva Windermere Phase 3 [Residential], Chennai",
+   "spoc": "EMP-0911",
+   "result": "created",
+   "id": "6b164fa9390ad487d5ce21c3"
+  }
+ ],
+ "skipped": [
+  {
+   "sheet": "Shruthi",
+   "sl": 28,
+   "project": "L&T Commercial @ Whitefield",
+   "codes": [
+    "PRJ-00995",
+    "PRJ-00996"
+   ],
+   "note": "Already allotted to SPOC Pramod Kumar K R (activated) - not changed"
+  }
+ ],
+ "possibleNotApplied": [
+  {
+   "sl": 3,
+   "project": "Birla Estates - Sarjapur road",
+   "candidate": "PRJ-00065 / PRJ-00812",
+   "note": "= Vardhita (Birla) Residential @ Sarjapur STR/MEP?"
+  },
+  {
+   "sl": 4,
+   "project": "Kalyani LivingTree Residential Phase 2 (4Block)",
+   "candidate": "PRJ-00583",
+   "note": "= Residential R7 [Living Tree], Bangalore?"
+  },
+  {
+   "sl": 6,
+   "project": "RV University Master Plan",
+   "candidate": "PRJ-00767",
+   "note": "= RV University Plotted Development, Nanjangud?"
+  },
+  {
+   "sl": 9,
+   "project": "NH Hospital",
+   "candidate": "PRJ-01170 / PRJ-00766",
+   "note": "Bannerghatta Road or Soulspace Marathahalli?"
+  },
+  {
+   "sl": 10,
+   "project": "NVT College (ISME)",
+   "candidate": "PRJ-00491",
+   "note": "= NVT Lake View @ Attibele?"
+  },
+  {
+   "sl": 11,
+   "project": "Birla Trimaya Phase 3",
+   "candidate": "PRJ-01134 / PRJ-00493 / PRJ-00764",
+   "note": "Trimaya (Arnaa) P3-P5 STR, Infra Works MEPF, or Phase 3 ELV?"
+  },
+  {
+   "sl": 13,
+   "project": "Kalyani Aerospace Hotel",
+   "candidate": "PRJ-01194",
+   "note": "= Hotel @ Aerospace Park, Bangalore?"
+  },
+  {
+   "sl": 17,
+   "project": "Mahendra Homes",
+   "candidate": "PRJ-00620",
+   "note": "Third Mahendra Hulimangala job (KA-2627-5021); PRJ-00417/00418 allotted"
+  },
+  {
+   "sl": 21,
+   "project": "Birla Trimaya Phase 4",
+   "candidate": "PRJ-01134 / PRJ-00493 / PRJ-00762",
+   "note": "as Phase 3"
+  },
+  {
+   "sl": 26,
+   "project": "Sattva Knowledge District",
+   "candidate": "PRJ-01285 / PRJ-00714",
+   "note": "Knowledge Point TCS or Knowledge Centre (Airport)?"
+  },
+  {
+   "sl": 36,
+   "project": "Soul space",
+   "candidate": "PRJ-00766",
+   "note": "= NH Hospital Soulspace @ Marathahalli?"
+  }
+ ],
+ "unmatched": [
+  {
+   "sl": 1,
+   "project": "Western Site C"
+  },
+  {
+   "sl": 5,
+   "project": "Radisson ASSETS Hotel"
+  },
+  {
+   "sl": 15,
+   "project": "Bricks & Milestone Hennur"
+  },
+  {
+   "sl": 22,
+   "project": "Dayananda Sagar University block B & D"
+  },
+  {
+   "sl": 30,
+   "project": "Vaswani Sunningdale (Mayfair)"
+  },
+  {
+   "sl": 32,
+   "project": "Western Site B"
+  },
+  {
+   "sl": 33,
+   "project": "Sumadhura Capitol Residences"
+  }
+ ]
+}
