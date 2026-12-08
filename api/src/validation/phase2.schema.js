@@ -34,7 +34,8 @@ export const taskSchema = z
     status: z.enum(TASK_STATUSES).optional(),
   })
   .strict();
-export const taskUpdateSchema = taskSchema.partial();
+// 08 Dec 2026: a due date changes only through Extend or Edit task (each keeps its history), never a plain PUT.
+export const taskUpdateSchema = taskSchema.omit({ dueDate: true }).partial();
 
 export const deliverableSchema = z
   .object({
@@ -86,6 +87,8 @@ export const drawingSchema = z
     stage: strOpt,
     rev: strOpt,
     date: dateOpt,
+    // First-prepared date of the drawing number; set server-side on create.
+    drawingDate: dateOpt,
     issuedTo: strOpt,
     method: strOpt,
     status: z.enum(DRAWING_STATUSES).optional(),
@@ -94,7 +97,7 @@ export const drawingSchema = z
     awaitingOn: z.enum(AWAITING_TARGETS).optional(),
   })
   .strict();
-export const drawingUpdateSchema = drawingSchema.partial();
+export const drawingUpdateSchema = drawingSchema.omit({ drawingDate: true }).partial();
 
 export const recruitmentSchema = z
   .object({

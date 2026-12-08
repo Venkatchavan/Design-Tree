@@ -1118,18 +1118,17 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
 
           {tab === 'drawings' && (
             <>
-              {isLeadView&&<DrawingEntryPanel teamProjects={teamProjects} revisionValues={teamDrawings.map(d=>d.rev||d.revNo).filter(Boolean)}/>}
+              {isLeadView&&<DrawingEntryPanel teamProjects={teamProjects} revisionValues={teamDrawings.map(d=>d.rev||d.revNo).filter(Boolean)} existingDrawings={teamDrawings}/>}
               <Panel title="Drawing register" sub="Uploaded by design engineers and drafters, across my projects">
               <DataTable
                 columns={[
                   { key: 'project', label: 'Project', render: (d) => projLabel(d.project) },
-                  { key: 'service', label: 'Service', render: (d) => d.service ?? '—' },
-                  { key: 'stage', label: 'Stage', render: (d) => d.stage ?? '—' },
                   { key: 'drawingNo', label: 'Drawing no.', render: (d) => d.drawingNo ?? d.drawing ?? '—' },
+                  { key: 'title', label: 'Title', render: (d) => d.title ?? '—' },
+                  { key: 'stage', label: 'Stage', render: (d) => d.stage ?? '—' },
                   { key: 'rev', label: 'Rev', render: (d) => d.rev ?? d.revNo ?? '—' },
-                  { key: 'date', label: 'Date', render: (d) => fmtDate(d.date ?? d.createdAt) },
-                  { key: 'issuedTo', label: 'To', render: (d) => d.issuedTo ?? '—' },
-                  { key: 'method', label: 'Method', render: (d) => d.method ?? '—' },
+                  { key: 'date', label: 'Revision date', render: (d) => fmtDate(d.date ?? d.createdAt) },
+                  { key: 'drawingDate', label: 'Drawing date', render: (d) => fmtDate(d.drawingDate ?? d.date ?? d.createdAt) },
                   {
                     key: 'status',
                     label: 'Status',
@@ -1227,9 +1226,6 @@ const TL_DELIVERABLE_STATUSES = ['Planned', 'In Progress', 'Submitted', 'Approve
 const TL_STAGES = ['CD', 'SD', 'DD', 'TD', 'GFC'];
 const DRAWING_STATUSES = ['Approved', 'Revise', 'Awaiting'];
 const AWAITING_TARGETS = ['Client', 'Architect', 'Peer Review', 'STR', 'PHE', 'ELE', 'HVAC', 'F&LS'];
-const TL_SERVICES = ['SMEPF', 'SMEP', 'MEP', 'STR', 'PHE', 'ELE', 'HVAC', 'FIRE', 'BIM', 'GBS', 'Peer Review'];
-const TL_ISSUED_TO = ['Client', 'Architect', 'PMC', 'Contractor', 'Authority', 'Other'];
-const TL_METHODS = ['Portal', 'Email', 'Courier', 'Hand delivery', 'Transmittal'];
 
 function dateInput(v) {
   return v ? String(v).slice(0, 10) : '';
@@ -1435,16 +1431,28 @@ function DeliverableListPanel({ teamProjects }) {
 }
 
 function blankDrawing() {
-  return { drawingNo: '', title: '', service: '', stage: '', rev: '', date: '', issuedTo: '', method: '' };
+  return { drawingNo: '', title: '', stage: '', rev: 'R0', date: '', drawingDate: '' };
 }
 
-function DrawingEntryPanel({ teamProjects, revisionValues=[] }) {
+// 08 Dec 2026: the register entry keeps Drawing no., Title, Stage, Revision no.,
+// Revision date and Drawing date. The service comes from the team allocation, and
+// the drawing date is fixed by the first entry of a drawing number.
+function DrawingEntryPanel({ teamProjects, revisionValues=[], existingDrawings=[] }) {
   const queryClient = useQueryClient();
   const [projectId, setProjectId] = useState('');
   const [rows, setRows] = useState([blankDrawing()]);
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const activeProject = projectId || String(teamProjects[0]?._id ?? teamProjects[0]?.id ?? '');
+  const firstDateOf = (no) => {
+    const key = String(no ?? '').trim();
+    if (!key) return '';
+    return existingDrawings
+      .filter((d) => idOf(d.project) === activeProject && String(d.drawingNo ?? '').trim() === key)
+      .map((d) => dateInput(d.drawingDate ?? d.date ?? d.createdAt))
+      .filter(Boolean)
+      .sort()[0] ?? '';
+  };
   const save = useMutation({
     mutationFn: async () => {
       const valid = rows.filter((r) => r.drawingNo.trim() && r.title.trim());
@@ -1454,12 +1462,10 @@ function DrawingEntryPanel({ teamProjects, revisionValues=[] }) {
           project: activeProject,
           drawingNo: r.drawingNo.trim(),
           title: r.title.trim(),
-          service: r.service || undefined,
           stage: r.stage || undefined,
           rev: r.rev || undefined,
           date: r.date || undefined,
-          issuedTo: r.issuedTo || undefined,
-          method: r.method || undefined,
+          drawingDate: firstDateOf(r.drawingNo) || r.drawingDate || undefined,
         });
       }
       return valid.length;
@@ -1476,7 +1482,7 @@ function DrawingEntryPanel({ teamProjects, revisionValues=[] }) {
     setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   }
   return (
-    <Panel title="Enter drawing details" sub="No file to upload? Type the drawing details straight into the register. Leave unused rows blank.">
+    <Panel title="Enter drawing details" sub="No file to upload? Type the drawing details straight into the register. Leave unused rows blank. Service is taken from your team allocation. The drawing date stays the same on every revision of a drawing number.">
       <div className="form-row" style={{ maxWidth: 360 }}>
         <label className="form-label">Project</label>
         <select className="filter-select" style={{ width: '100%' }} value={activeProject} onChange={(e) => setProjectId(e.target.value)}>
@@ -1489,43 +1495,28 @@ function DrawingEntryPanel({ teamProjects, revisionValues=[] }) {
         <table className="data">
           <thead>
             <tr>
-              <th>Drawing no. *</th><th>Title *</th><th>Service</th><th>Stage</th><th>Rev</th><th>Date</th><th>Issued to</th><th>Method</th><th></th>
+              <th>Drawing number *</th><th>Drawing title *</th><th>Stage</th><th>Revision no.</th><th>Revision date</th><th>Drawing date</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <td><input className="form-input" value={r.drawingNo} placeholder="e.g. S-302" onChange={(e) => patchRow(i, { drawingNo: e.target.value })} /></td>
-                <td><input className="form-input" value={r.title} onChange={(e) => patchRow(i, { title: e.target.value })} /></td>
-                <td>
-                  <select className="filter-select" value={r.service} onChange={(e) => patchRow(i, { service: e.target.value })}>
-                    <option value="">—</option>
-                    {TL_SERVICES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </td>
-                <td>
-                  <select className="filter-select" value={r.stage} onChange={(e) => patchRow(i, { stage: e.target.value })}>
-                    <option value="">—</option>
-                    {TL_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </td>
-                <td><select aria-label="Drawing revision" className="filter-select" value={r.rev} onChange={e=>patchRow(i,{rev:e.target.value})}>{[...new Set([r.rev,...revisionValues,...Array.from({length:100},(_,n)=>`R${String(n).padStart(2,'0')}`)])].map(v=><option key={v}>{v}</option>)}</select></td>
-                <td><input type="date" className="form-input" value={r.date} onChange={(e) => patchRow(i, { date: e.target.value })} /></td>
-                <td>
-                  <select className="filter-select" value={r.issuedTo} onChange={(e) => patchRow(i, { issuedTo: e.target.value })}>
-                    <option value="">—</option>
-                    {TL_ISSUED_TO.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </td>
-                <td>
-                  <select className="filter-select" value={r.method} onChange={(e) => patchRow(i, { method: e.target.value })}>
-                    <option value="">—</option>
-                    {TL_METHODS.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </td>
-                <td><button type="button" className="approve-btn" onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))} disabled={rows.length <= 1}>Remove</button></td>
-              </tr>
-            ))}
+            {rows.map((r, i) => {
+              const locked = firstDateOf(r.drawingNo);
+              return (
+                <tr key={i}>
+                  <td><input className="form-input" value={r.drawingNo} placeholder="e.g. S-302" onChange={(e) => patchRow(i, { drawingNo: e.target.value })} /></td>
+                  <td><input className="form-input" value={r.title} onChange={(e) => patchRow(i, { title: e.target.value })} /></td>
+                  <td>
+                    <select className="filter-select" value={r.stage} onChange={(e) => patchRow(i, { stage: e.target.value })}>
+                      <option value="">—</option>
+                      {TL_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </td>
+                  <td><select aria-label="Revision number" className="filter-select" value={r.rev} onChange={(e) => patchRow(i, { rev: e.target.value })}>{[...new Set([r.rev, ...revisionValues, ...Array.from({ length: 21 }, (_, n) => `R${n}`)])].filter(Boolean).map((v) => <option key={v}>{v}</option>)}</select></td>
+                  <td><input type="date" aria-label="Revision date" className="form-input" value={r.date} onChange={(e) => patchRow(i, { date: e.target.value })} /></td>
+                  <td><input type="date" aria-label="Drawing date" className="form-input" value={locked || r.drawingDate} readOnly={!!locked} title={locked ? 'Set when this drawing was first entered; it stays the same on every revision.' : undefined} onChange={(e) => patchRow(i, { drawingDate: e.target.value })} /></td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -1941,6 +1932,7 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
   const [err,setErr]=useState('');
   const [extendTask,setExtendTask]=useState(null);
   const [editTask,setEditTask]=useState(null);
+  const [historyTask,setHistoryTask]=useState(null);
   const roster = useQuery({ queryKey: ['task-assignees', project], queryFn: () => tasksApi.assignees(project), enabled: !!project, retry: false, refetchInterval: 10000 });
   const eligible = (roster.data?.items ?? []).filter(member => includeLeads || !member.isLead);
   const members = [...new Map(eligible.map(member => [memberId(member) + (includeLeads ? ':' + member.service : ''), member])).values()];
@@ -2100,7 +2092,16 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
               { key: 'due', label: 'Due', render: (t) => fmtDate(t.dueDate) },
               { key: 'priority', label: 'Priority', render: (t) => t.priority ?? '—' },
               { key: 'status', label: 'Status', render: (t) => <StatusPill tone={toneFor(t.status)}>{t.status ?? '—'}</StatusPill> },
-              { key: 'extend', label: 'Due date', render: (t) => t.status === 'Approved' ? '—' : <button type="button" className="approve-btn" onClick={() => setExtendTask(t)}>Extend</button> },
+              { key: 'extend', label: 'Due date', render: (t) => {
+                const hasHistory = !!(t.dueDateHistory?.length || t.editHistory?.length);
+                if (t.status === 'Approved' && !hasHistory) return '—';
+                return (
+                  <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {t.status !== 'Approved' && <button type="button" className="approve-btn" onClick={() => setExtendTask(t)}>Extend</button>}
+                    {hasHistory && <button type="button" className="approve-btn" onClick={() => setHistoryTask(t)}>{t.dueDateHistory?.length ? `History (${t.dueDateHistory.length})` : 'History'}</button>}
+                  </span>
+                );
+              } },
               { key: 'edit', label: 'Edit', render: (t) => t.status === 'Approved' ? '—' : <button type="button" className="approve-btn" onClick={() => setEditTask(t)}>Edit</button> },
             ]}
             rows={myTasks}
@@ -2110,6 +2111,7 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
       </Panel>
 )}
     {extendTask && <ExtendDueDateModal task={extendTask} onClose={() => setExtendTask(null)} />}
+    {historyTask && <TaskHistoryModal task={historyTask} onClose={() => setHistoryTask(null)} />}
     {editTask && <EditTaskModal task={editTask} teamProjects={teamProjects} includeLeads={includeLeads} onClose={() => setEditTask(null)} />}
   </>;
 }
@@ -2145,6 +2147,65 @@ function ExtendDueDateModal({ task, onClose }) {
           {extend.isPending ? 'Saving…' : 'Extend due date'}
         </button>
       </form>
+    </Modal>
+  );
+}
+
+// 08 Dec 2026: every revision of a task's due date (Extend and Edit) with the
+// reason, who changed it and when, plus the task's other edits.
+function TaskHistoryModal({ task, onClose }) {
+  const what = [task.stage, task.deliverable].filter(Boolean).join(' · ') || 'Task';
+  const byName = (b) => (b && typeof b === 'object' ? (b.name ?? '—') : '—');
+  const when = (v) => {
+    const d = v ? new Date(v) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  };
+  const revs = [...(task.dueDateHistory ?? [])].sort((a, b) => new Date(a.at) - new Date(b.at));
+  const others = (task.editHistory ?? [])
+    .flatMap((e) => (e.changes ?? []).filter((c) => c.field !== 'dueDate').map((c) => ({ ...c, reason: e.reason, by: e.by, at: e.at })))
+    .sort((a, b) => new Date(a.at) - new Date(b.at));
+  const FIELD_LABELS = { members: 'Assigned to', project: 'Project', stage: 'Stage', deliverable: 'Deliverable', priority: 'Priority' };
+  const memberNames = new Map((task.members ?? []).map((m) => [idOf(m), empName(typeof m === 'object' ? (m.employee ?? m) : m)]));
+  const showValue = (field, v) => {
+    if (field === 'members') return (Array.isArray(v) ? v : []).map((id) => memberNames.get(String(id)) ?? '(former member)').join(', ') || '—';
+    if (field === 'project') return v && String(v) === idOf(task.project) ? projLabel(task.project) : 'Another project';
+    return String(v || '—');
+  };
+  return (
+    <Modal title={`Due date history — ${what}`} onClose={onClose}>
+      <p>Original due date: <b>{fmtDate(revs[0]?.from ?? task.dueDate)}</b></p>
+      <p>Current due date: <b>{fmtDate(task.dueDate)}</b></p>
+      <div className="section-label">Due date revisions</div>
+      <DataTable
+        columns={[
+          { key: 'n', label: '#', render: (r) => revs.indexOf(r) + 1 },
+          { key: 'from', label: 'Previous due', render: (r) => fmtDate(r.from) },
+          { key: 'to', label: 'Revised due', render: (r) => fmtDate(r.to) },
+          { key: 'type', label: 'Type', render: (r) => (r.source === 'edit' ? 'Edit' : 'Extension') },
+          { key: 'reason', label: 'Reason', render: (r) => r.reason || '—' },
+          { key: 'by', label: 'Changed by', render: (r) => byName(r.by) },
+          { key: 'at', label: 'Changed on', render: (r) => when(r.at) },
+        ]}
+        rows={revs}
+        emptyText="The due date has not been revised."
+      />
+      {others.length > 0 && (
+        <>
+          <div className="section-label" style={{ marginTop: 16 }}>Other edits</div>
+          <DataTable
+            columns={[
+              { key: 'field', label: 'Field', render: (c) => FIELD_LABELS[c.field] ?? c.field },
+              { key: 'from', label: 'From', render: (c) => showValue(c.field, c.from) },
+              { key: 'to', label: 'To', render: (c) => showValue(c.field, c.to) },
+              { key: 'reason', label: 'Reason', render: (c) => c.reason || '—' },
+              { key: 'by', label: 'Changed by', render: (c) => byName(c.by) },
+              { key: 'at', label: 'Changed on', render: (c) => when(c.at) },
+            ]}
+            rows={others}
+            emptyText="No other edits."
+          />
+        </>
+      )}
     </Modal>
   );
 }
@@ -2384,7 +2445,6 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
   const [revNo, setRevNo] = useState('');
   const [details, setDetails] = useState('');
   const [resubmissionDue, setResubmissionDue] = useState('');
-  const [assignedTo, setAssignedTo] = useState('');
   const [raisedBy, setRaisedBy] = useState('Internal');
   const [service, setService] = useState('');
   const [otherDrawing, setOtherDrawing] = useState(false);
@@ -2427,7 +2487,7 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
     );
   }
   return (
-    <Panel title="Revision entry" sub="Log a revision as it happens. It is added to the Revision log and the designer's own dashboard, and email notifications go out to the concerned people automatically on submit.">
+    <Panel title="Revision entry" sub="Log a revision as it happens. It is added to the Revision log, and email notifications go out to the concerned people automatically on submit.">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -2435,10 +2495,6 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
           setEmailLog(null);
           if (!project) {
             setErr('Select a project.');
-            return;
-          }
-          if (!assignedTo) {
-            setErr('Select the team member this revision is assigned to.');
             return;
           }
           if (!stage) {
@@ -2460,7 +2516,6 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
             stage: stage || undefined,
             drawing: drawing || undefined,
             revNo: revNo || undefined,
-            assignedTo: assignedTo || undefined,
             resubmissionDue: resubmissionDue || undefined,
             details: details.trim(),
             priority,
@@ -2471,7 +2526,7 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
         <div className="field-grid">
           <div className="form-row">
             <label className="form-label">Project *</label>
-            <select className="filter-select" style={{ width: '100%' }} value={project} onChange={(e) => { setProject(e.target.value); setAssignedTo(''); }}>
+            <select className="filter-select" style={{ width: '100%' }} value={project} onChange={(e) => setProject(e.target.value)}>
               <option value="">Select project</option>
               {teamProjects.map((p) => (
                 <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>
@@ -2519,12 +2574,6 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
           <div className="form-row">
             <label className="form-label">Revision no.</label>
             <input className="form-input" value={revNo} onChange={(e) => setRevNo(e.target.value)} />
-          </div>
-          <div className="form-row">
-            <label className="form-label">Assigned to *</label>
-            {!project ? <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Select a project to load its team members.</p> : rosterQ.isLoading ? <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Loading the project team…</p> : (
-              <EmployeeSelect employees={members} aria-label="Revision assigned to" className="filter-select" value={assignedTo} onChange={e=>setAssignedTo(e.target.value)}><option value="">Select team member</option>{members.map(m=><option key={memberId(m)} value={memberId(m)}>{memberName(m)}</option>)}</EmployeeSelect>
-            )}
           </div>
           <div className="form-row">
             <label className="form-label">Raised by</label>

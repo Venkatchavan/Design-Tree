@@ -16,6 +16,7 @@ function monthStart() {
 
 // 13 Nov 2026: TL and above see the man-hours spent on each project stage and
 // the login hours (sign-in → sign-out) of the people in their scope.
+// 08 Dec 2026: one panel (client: club both and keep it simple).
 export default function TeamStageHoursPanel({ project }) {
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(ymd(new Date()));
@@ -28,37 +29,23 @@ export default function TeamStageHoursPanel({ project }) {
   const people = q.data?.people ?? [];
   const totalMan = stages.reduce((s, r) => s + Number(r.hours ?? 0), 0);
   const totalLogin = people.reduce((s, r) => s + Number(r.loginHours ?? 0), 0);
+  const periodLabel = from && to ? `${from} to ${to}` : 'All dates';
   return (
-    <>
-      <Panel title="Man-hours by project stage" sub={`Hours logged on each project stage · ${hrs(totalMan)} in the period`}>
-        <div className="field-grid" style={{ marginBottom: 12 }}>
-          <div className="form-row">
-            <label className="form-label" htmlFor="tsh-from">From</label>
-            <input id="tsh-from" type="date" className="form-input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-          </div>
-          <div className="form-row">
-            <label className="form-label" htmlFor="tsh-to">To</label>
-            <input id="tsh-to" type="date" className="form-input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-          </div>
+    <Panel
+      title="Man-hours & login hours"
+      sub={`${periodLabel} · ${hrs(totalMan)} man-hours · ${hrs(totalLogin)} login hours`}
+      actions={(
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <input id="tsh-from" type="date" className="form-input" aria-label="From" style={{ maxWidth: 160 }} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          <span className="page-sub">to</span>
+          <input id="tsh-to" type="date" className="form-input" aria-label="To" style={{ maxWidth: 160 }} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </div>
-        {q.isLoading ? <EmptyState text="Loading hours…" /> : q.isError ? (
-          <div className="login-error" role="alert" style={{ display: 'block' }}>{q.error.message}</div>
-        ) : (
-          <DataTable
-            rows={stages}
-            emptyText="No man-hours logged in this period."
-            columns={[
-              { key: 'project', label: 'Project', render: (r) => projName(r.project) },
-              { key: 'stage', label: 'Stage' },
-              { key: 'hours', label: 'Man-hours', render: (r) => hrs(r.hours) },
-              { key: 'people', label: 'People' },
-              { key: 'entries', label: 'Updates' },
-            ]}
-          />
-        )}
-      </Panel>
-      <Panel title="Login hours and man-hours" sub={`Per person · ${hrs(totalLogin)} login hours in the period`}>
-        {q.isLoading ? <EmptyState text="Loading hours…" /> : q.isError ? null : (
+      )}
+    >
+      {q.isLoading ? <EmptyState text="Loading hours…" /> : q.isError ? (
+        <div className="login-error" role="alert" style={{ display: 'block' }}>{q.error.message}</div>
+      ) : (
+        <>
           <DataTable
             rows={people}
             emptyText="No sign-in or work hours in this period."
@@ -70,8 +57,21 @@ export default function TeamStageHoursPanel({ project }) {
               { key: 'manHours', label: 'Man-hours', render: (r) => hrs(r.manHours) },
             ]}
           />
-        )}
-      </Panel>
-    </>
+          {stages.length > 0 && (
+            <>
+              <div className="section-label" style={{ marginTop: 16 }}>By project stage</div>
+              <DataTable
+                rows={stages}
+                columns={[
+                  { key: 'project', label: 'Project', render: (r) => projName(r.project) },
+                  { key: 'stage', label: 'Stage' },
+                  { key: 'hours', label: 'Man-hours', render: (r) => hrs(r.hours) },
+                ]}
+              />
+            </>
+          )}
+        </>
+      )}
+    </Panel>
   );
 }

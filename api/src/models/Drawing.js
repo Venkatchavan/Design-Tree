@@ -23,6 +23,8 @@ const drawingSchema = new mongoose.Schema(
     stage: { type: String, trim: true },
     rev: { type: String, trim: true },
     date: { type: Date, default: Date.now },
+    // 08 Dec 2026: date the drawing was first prepared; `date` is the revision date. Same on every revision of a drawing number (set server-side).
+    drawingDate: { type: Date },
     issuedTo: { type: String, trim: true },
     method: { type: String, trim: true },
     // Email proof screenshot / PDF for a drawing submission (§4.2).

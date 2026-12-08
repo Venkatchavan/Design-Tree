@@ -41,6 +41,8 @@ const taskSchema = new mongoose.Schema(
       reason: { type: String, trim: true, maxlength: 1000 },
       by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       at: Date,
+      // 08 Dec 2026: 'extend' = Extend due date; 'edit' = due date changed through Edit task.
+      source: { type: String, enum: ['extend', 'edit'] },
     }],
     // Corrections to the assigned fields, each with the reason chosen.
     editHistory: [{

@@ -1564,7 +1564,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                 { key: 'project', label: 'Project', render: (t) => projLabel(t.project) },
                 { key: 'stage', label: 'Stage', render: (t) => t.stage ?? '—' },
                 { key: 'deliverable', label: 'Deliverable', render: (t) => t.deliverable ?? t.notes ?? '—' },
-                { key: 'due', label: 'Due', render: (t) => displayDate(t.dueDate) },
+                { key: 'due', label: 'Due', render: (t) => <>{displayDate(t.dueDate)}{t.dueDateHistory?.length ? <span className="load-badge" style={{ marginLeft: 6 }} title={`Original due ${displayDate(t.dueDateHistory[0].from)} · revised ${t.dueDateHistory.length}×`}>Revised</span> : null}</> },
                 { key: 'priority', label: 'Priority', render: (t) => (t.priority ? <StatusPill tone={String(t.priority).toLowerCase() === 'high' ? 'amber' : 'neutral'}>{t.priority}</StatusPill> : '—') },
                 { key: 'status', label: 'Status', render: (t) => <StatusPill tone={toneFor(t.status)}>{t.status ?? '—'}</StatusPill> },
               ]}

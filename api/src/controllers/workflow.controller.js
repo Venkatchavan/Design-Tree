@@ -35,6 +35,8 @@ import {
 } from '../validation/phase2.schema.js';
 
 const POP_EMP = 'firstName lastName empId designation';
+// Who changed a due date / edited a task (User.name), for the due date history.
+const POP_HISTORY = [{ path: 'dueDateHistory.by', select: 'name' }, { path: 'editHistory.by', select: 'name' }];
 const POP_PROJ = 'name code branch';
 
 export async function taskAssignees(req, res, next) {
@@ -77,6 +79,7 @@ const taskCrud = makeCrud(Task, {
   populate: [
     { path: 'members', select: POP_EMP },
     { path: 'project', select: POP_PROJ },
+    ...POP_HISTORY,
   ],
 });
 
@@ -132,6 +135,7 @@ export async function myTasks(req, res, next) {
     if (!me?.employee) return res.status(200).json({ items: [], total: 0 });
     const items = await Task.find({ members: me.employee })
       .populate('project', POP_PROJ)
+      .populate(POP_HISTORY)
       .sort({ createdAt: -1 })
       .limit(100);
     return res.status(200).json({ items, total: items.length });
@@ -532,8 +536,14 @@ const drawingCrud = makeCrud(Drawing, {
     if (req.method === 'POST') {
       // Engineers / drafters choose one of their team's individual services
       // (validated in drawings.create). Others may send one or get the team's.
-      const service = data.service || await deriveUserService(req.user, data.project);
-      return { ...data, ...(service ? { service } : {}), sharedBy: req.user.id };
+      // 08 Dec 2026: the TL form no longer sends a service, so store the team's short code(s) (STR, HVAC, ...) like engineers' drawings.
+      const codes = data.service ? [] : await deriveUserServiceOptions(req.user, data.project);
+      const service = data.service || codes.join(' + ') || await deriveUserService(req.user, data.project);
+      // 08 Dec 2026: the drawing date is the date the drawing number was first entered and is the same on every revision.
+      const first = await Drawing.findOne({ project: data.project, drawingNo: data.drawingNo })
+        .sort({ drawingDate: 1, date: 1, createdAt: 1 }).select('drawingDate date createdAt').lean();
+      const drawingDate = first ? (first.drawingDate ?? first.date ?? first.createdAt) : (data.drawingDate ?? data.date ?? new Date());
+      return { ...data, ...(service ? { service } : {}), drawingDate, sharedBy: req.user.id };
     }
     // Leaving "Awaiting" clears who it was waiting on.
     if (data.status !== undefined && data.status !== 'Awaiting') return { ...data, $unset: { awaitingOn: 1 } };
@@ -675,7 +685,7 @@ export async function extendTaskDueDate(req, res, next) {
       return res.status(400).json({ message: 'The new due date must be after the current due date.' });
     }
     task.dueDate = to;
-    task.dueDateHistory.push({ from, to, reason: parsed.data.reason, by: req.user.id, at: new Date() });
+    task.dueDateHistory.push({ from, to, reason: parsed.data.reason, by: req.user.id, at: new Date(), source: 'extend' });
     // The due-soon / overdue bell alerts fire once per due date; re-arm them.
     task.dueSoonNotifiedAt = undefined;
     task.overdueNotifiedAt = undefined;
@@ -691,7 +701,7 @@ export async function extendTaskDueDate(req, res, next) {
         });
       }
     } catch { /* The saved extension stays; the bell notice is best effort. */ }
-    const item = await Task.findById(task._id).populate([{ path: 'members', select: POP_EMP }, { path: 'project', select: POP_PROJ }]);
+    const item = await Task.findById(task._id).populate([{ path: 'members', select: POP_EMP }, { path: 'project', select: POP_PROJ }, ...POP_HISTORY]);
     return res.status(200).json({ item });
   } catch (err) {
     return next(err);
@@ -749,6 +759,8 @@ export async function correctTask(req, res, next) {
         task.members = c.to;
       } else if (c.field === 'dueDate') {
         task.dueDate = c.to ? new Date(`${c.to}T00:00:00.000Z`) : undefined;
+        // 08 Dec 2026: every due date revision is kept in its own history.
+        task.dueDateHistory.push({ from: c.from ? new Date(`${c.from}T00:00:00.000Z`) : null, to: task.dueDate ?? null, reason, by: req.user.id, at: new Date(), source: 'edit' });
         // The due-soon / overdue bell alerts fire once per due date; re-arm them.
         task.dueSoonNotifiedAt = undefined;
         task.overdueNotifiedAt = undefined;
@@ -777,7 +789,7 @@ export async function correctTask(req, res, next) {
         });
       }
     } catch { /* The saved correction stays; the bell notice is best effort. */ }
-    const item = await Task.findById(task._id).populate([{ path: 'members', select: POP_EMP }, { path: 'project', select: POP_PROJ }]);
+    const item = await Task.findById(task._id).populate([{ path: 'members', select: POP_EMP }, { path: 'project', select: POP_PROJ }, ...POP_HISTORY]);
     return res.status(200).json({ item });
   } catch (err) {
     return next(err);

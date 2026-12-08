@@ -3,12 +3,14 @@ import { Project } from '../models/Project.js';
 import { Team } from '../models/Team.js';
 import { User } from '../models/User.js';
 import { isSuperRole } from '../config/roles.js';
+import { expandServices } from '../config/services.js';
 import { directorTeams, employeeOwnership, isTeamDirector } from './directorTeams.js';
 
 // Who may approve / sees an employee's request (extra hours, Sunday work):
 //  - the saved reporting chain (reportingManager / director links),
 //  - a TL / Sr. TL / PTL: everyone in a team they lead and everyone in a team
-//    working a project they are the approved Principal Team Lead of,
+//    of the same service working a project they are the approved Principal Team
+//    Lead of (a PTL row with no service covers every team on that project),
 //  - an Associate / Technical / Assoc. Technical Director: the same chain plus
 //    the teams they own through the Technical Director mapping,
 //  - the Design Management head (Technical Director of Design Management
@@ -17,6 +19,7 @@ import { directorTeams, employeeOwnership, isTeamDirector } from './directorTeam
 //  - Founding / Working / Executive Directors: everyone.
 // 07 Nov 2026: before this, only the saved reporting link counted, so a TL whose
 // people were on their team but not linked as reportees never saw the request.
+// 08 Dec 2026 fix: a Structural PTL no longer sees the HVAC / Fire teams on the same project.
 const APPROVER_ROLES = ['team_lead', 'associate_director', 'technical_director', 'assoc_technical_director', 'design_mgmt_head'];
 const id = (v) => String(v?._id ?? v ?? '');
 const norm = (v) => String(v ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -33,7 +36,7 @@ async function loadContext() {
     Employee.find({ status: { $ne: 'Exited' } })
       .select('firstName middleName lastName empId email director reportingManager teamViewOf headOfDepartments department designation status').lean(),
     User.find({}).select('name email employee role').lean(),
-    Team.find({ active: { $ne: false } }).select('lead members.employee projects').lean(),
+    Team.find({ active: { $ne: false } }).select('lead members.employee projects service').lean(),
     Project.find({ 'principalTeamLeads.0': { $exists: true } }).select('principalTeamLeads').lean(),
   ]);
   return { employees, users, teams, projects };
@@ -44,12 +47,27 @@ function scopeFor(user, ctx) {
   if (!active.has(own)) return new Set();
   const ids = new Set(reporting);
   if (user.role === 'team_lead') {
-    const ptlProjects = new Set(ctx.projects
-      .filter((p) => (p.principalTeamLeads ?? []).some((t) => id(t.employee) === own && t.approvalStatus !== 'Proposed'))
-      .map(id));
+    // projectId -> Set of services this person is approved PTL for (null = any service).
+    const ptlServices = new Map();
+    for (const p of ctx.projects) {
+      for (const t of p.principalTeamLeads ?? []) {
+        if (id(t.employee) !== own || t.approvalStatus === 'Proposed') continue;
+        const svcs = expandServices([t.service]);
+        if (ptlServices.get(id(p)) === null) continue;
+        if (!svcs.length) { ptlServices.set(id(p), null); continue; }
+        const set = ptlServices.get(id(p)) ?? new Set();
+        svcs.forEach((s) => set.add(s));
+        ptlServices.set(id(p), set);
+      }
+    }
     for (const t of ctx.teams) {
       const led = id(t.lead) === own;
-      const ptl = (t.projects ?? []).some((p) => ptlProjects.has(id(p)));
+      const teamSvcs = expandServices([t.service]);
+      const ptl = (t.projects ?? []).some((p) => {
+        if (!ptlServices.has(id(p))) return false;
+        const s = ptlServices.get(id(p));
+        return s === null || teamSvcs.some((x) => s.has(x));
+      });
       if (!led && !ptl) continue;
       for (const m of t.members ?? []) ids.add(id(m.employee));
     }
