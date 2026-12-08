@@ -61,6 +61,12 @@ export default function MyMeetingsPage({ viewKey, bootstrap }) {
     const withMine = MY_MEETINGS_SUBTAB_ROLES.includes(bootstrap?.role?.key);
     return <SpocMeetings readOnly extraTabs={withMine ? [{ key: 'mine', label: 'My meetings', render: () => <EmployeeMeetings embedded /> }] : []} />;
   }
+  // Team Leads may schedule meetings: their Meetings page is the project
+  // meetings log (with the Schedule button) and their own invitations/log/actions
+  // sit in the "My meetings" sub-tab, opened by default.
+  if (bootstrap?.role?.key === 'team_lead') {
+    return <SpocMeetings readOnly initialTab="mine" extraTabs={[{ key: 'mine', label: 'My meetings', render: () => <EmployeeMeetings embedded /> }]} />;
+  }
   return <EmployeeMeetings />;
 }
 

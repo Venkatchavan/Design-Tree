@@ -552,6 +552,7 @@ export function ProjectAudit({ projectId }) {
           },
           { key: 'recordType', label: 'Record' },
           { key: 'action', label: 'Action' },
+          { key: 'reason', label: 'Reason', render: (r) => r.reason || '—' },
           {
             key: 'changes',
             label: 'Changed information',

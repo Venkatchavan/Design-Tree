@@ -140,6 +140,7 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
   const [date, setDate] = useState(todayISO());
   const [extraHoursReason, setExtraHoursReason] = useState('');
   const [err, setErr] = useState('');
+  const [showTeam, setShowTeam] = useState(false);
   const pendingLogout = isPendingLogout();
   // Day's extra-hours threshold mirrors EXTRA_HOURS_THRESHOLD in
   // api/src/config/attendance.js; the server enforces it as well.
@@ -236,6 +237,7 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
   function pickProject(id) {
     setProject(id);
     setAssignedId('');
+    setShowTeam(false);
   }
 
   function handleSubmit(e) {
@@ -329,14 +331,22 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
               <Field label="Branch" value={preview?.branch} />
               <Field label="Current stage" value={preview?.currentStage ?? preview?.stage} />
             </div>
-            <div className="field-label" style={{ marginTop: 14, marginBottom: 8 }}>Project team</div>
-            {projectTeam.length === 0 ? (
+            <button
+              type="button"
+              className="approve-btn"
+              style={{ marginTop: 14, marginBottom: 8 }}
+              aria-expanded={showTeam}
+              onClick={() => setShowTeam((v) => !v)}
+            >
+              Project team ({projectTeam.length}) {showTeam ? '▾' : '▸'}
+            </button>
+            {showTeam && (projectTeam.length === 0 ? (
               <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>No team data available.</div>
             ) : (
               projectTeam.map((line) => (
                 <div key={line} style={{ fontSize: 14 }}>{line}</div>
               ))
-            )}
+            ))}
           </>
         )}
       </Panel>
@@ -990,6 +1000,9 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   const [awaitErr, setAwaitErr] = useState('');
   const [taskStage, setTaskStage] = useState('');
   const [subStatus, setSubStatus] = useState('');
+  const [workDay, setWorkDay] = useState(todayISO());
+  const [drawFrom, setDrawFrom] = useState('');
+  const [drawTo, setDrawTo] = useState('');
 
   const meQ = useQuery({ queryKey: ['me'], queryFn: meApi });
   const teamsQ = useQuery({ queryKey: ['my-teams'], queryFn: teamsMineApi.list, refetchInterval: 10000 });
@@ -1080,11 +1093,17 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   const myTransmittals = transmittalsMineQ.data?.items ?? EMPTY_LIST;
 
   const today = todayISO();
-  const todayEntries = useMemo(
-    () => myEntries.filter((e) => String(e.date ?? '').slice(0, 10) === today),
-    [myEntries, today],
+  const dayEntriesQ = useQuery({
+    queryKey: ['my-work-entries', 'day', workDay],
+    queryFn: () => workEntriesApi.list({ mine: true, from: workDay, to: `${workDay}T23:59:59.999Z` }),
+    enabled: workDay !== today,
+  });
+  const dayEntries = useMemo(
+    () => (workDay === today ? myEntries : (dayEntriesQ.data?.items ?? EMPTY_LIST))
+      .filter((e) => String(e.date ?? '').slice(0, 10) === workDay),
+    [workDay, today, myEntries, dayEntriesQ.data],
   );
-  const todayHours = todayEntries.reduce((s, e) => s + Number(e.hours ?? 0), 0);
+  const dayHours = dayEntries.reduce((s, e) => s + Number(e.hours ?? 0), 0);
 
   const weekStart = useMemo(() => {
     const d = new Date();
@@ -1138,7 +1157,10 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
     () => myTasks.filter((t) => !['completed', 'cleared', 'approved', 'done'].includes(String(t.status ?? '').toLowerCase())),
     [myTasks],
   );
-  const extraHoursToday = Math.max(0, todayHours - 8);
+  const extraHoursDay = Math.max(0, dayHours - 8);
+  const dayPendingTasks = workDay === today
+    ? pendingTasks
+    : pendingTasks.filter((t) => !t.createdAt || String(t.createdAt).slice(0, 10) <= workDay);
   const leadFirst = String(leadName ?? '').split(' ')[0] || 'Team lead';
 
   const myEntryStatuses = entriesMineQ.data?.statusCounts ?? myEntries.reduce((counts, entry) => {
@@ -1235,7 +1257,11 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
     if (ptlProjectIds.size === 0) return drawings;
     return drawings.filter((d) => ptlProjectIds.has(idOf(d.project)));
   }, [drawings, ptlProjectIds]);
-  const gfcDrawings = myProjectDrawings.filter((d) =>
+  const datedDrawings = useMemo(
+    () => myProjectDrawings.filter((d) => inDateRange(d.date ?? d.createdAt, drawFrom, drawTo)),
+    [myProjectDrawings, drawFrom, drawTo],
+  );
+  const gfcDrawings = datedDrawings.filter((d) =>
     String(d.stage ?? '').toLowerCase().includes('gfc'),
   );
 
@@ -1446,15 +1472,32 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
       {tab === 'progress' && (
         <>
           <Panel
-            title="Work logged today"
-            sub={todayEntries.length === 0 ? 'Nothing logged yet today' : `${todayEntries.length} update(s) logged today`}
+            title={workDay === today ? 'Work logged today' : `Work logged on ${displayDate(workDay)}`}
+            sub={dayEntries.length === 0
+              ? (workDay === today ? 'Nothing logged yet today' : 'Nothing logged on this date')
+              : `${dayEntries.length} update(s) logged ${workDay === today ? 'today' : 'on this date'}`}
+            actions={(
+              <input
+                type="date"
+                aria-label="Work log date"
+                className="form-input"
+                style={{ maxWidth: 170 }}
+                max={today}
+                value={workDay}
+                onChange={(e) => setWorkDay(e.target.value || today)}
+              />
+            )}
           >
-            <div className="field-grid">
-              <div className="field"><div className="field-label">Hours logged today</div><div className="field-value mono">{todayHours.toFixed(1)}</div></div>
-              <div className="field"><div className="field-label">Updates logged today</div><div className="field-value mono">{todayEntries.length}</div></div>
-              <div className="field"><div className="field-label">Extra hours (beyond 8h)</div><div className="field-value mono">{extraHoursToday.toFixed(1)}</div></div>
-              <div className="field"><div className="field-label">Pending / overdue tasks</div><div className="field-value mono" style={pendingTasks.length > 0 ? { color: 'var(--rust)' } : undefined}>{pendingTasks.length}</div></div>
-            </div>
+            {dayEntriesQ.isLoading && workDay !== today ? (
+              <EmptyState text="Loading…" />
+            ) : (
+              <div className="field-grid">
+                <div className="field"><div className="field-label">Hours logged</div><div className="field-value mono">{dayHours.toFixed(1)}</div></div>
+                <div className="field"><div className="field-label">Updates logged</div><div className="field-value mono">{dayEntries.length}</div></div>
+                <div className="field"><div className="field-label">Extra hours (beyond 8h)</div><div className="field-value mono">{extraHoursDay.toFixed(1)}</div></div>
+                <div className="field"><div className="field-label">Pending / overdue tasks</div><div className="field-value mono" style={dayPendingTasks.length > 0 ? { color: 'var(--rust)' } : undefined}>{dayPendingTasks.length}</div></div>
+              </div>
+            )}
           </Panel>
           <div className="two-col">
             <Panel title="Stage-wise progress">
@@ -1535,9 +1578,44 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
       {tab === 'deliverables' && (
         <>
           <ProjectDeliverables projects={availableProjects} showList={false} />
+          <Panel title="Filter by date">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label" htmlFor="mw-draw-from">From</label>
+                <input
+                  id="mw-draw-from"
+                  type="date"
+                  className="form-input"
+                  max={drawTo || undefined}
+                  value={drawFrom}
+                  onChange={(e) => setDrawFrom(e.target.value)}
+                />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label" htmlFor="mw-draw-to">To</label>
+                <input
+                  id="mw-draw-to"
+                  type="date"
+                  className="form-input"
+                  min={drawFrom || undefined}
+                  value={drawTo}
+                  onChange={(e) => setDrawTo(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="approve-btn"
+                disabled={!drawFrom && !drawTo}
+                onClick={() => { setDrawFrom(''); setDrawTo(''); }}
+              >
+                Clear
+              </button>
+            </div>
+          </Panel>
           <Panel title="Drawing submission status" sub="Stage-wise, drawings I submitted">
             <DataTable
               columns={[
+                { key: 'date', label: 'Date', render: (d) => displayDate(d.date ?? d.createdAt) },
                 { key: 'project', label: 'Project', render: (d) => projLabel(d.project) },
                 { key: 'stage', label: 'Stage', render: (d) => d.stage ?? '—' },
                 { key: 'drawingNo', label: 'Drawing no.', render: (d) => d.drawingNo ?? d.drawing ?? '—' },
@@ -1553,19 +1631,20 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                   return /late|overdue|blocked/i.test(String(v)) ? <span style={{ color: 'var(--rust)' }}>{v}</span> : v;
                 } },
               ]}
-              rows={myProjectDrawings}
-              emptyText="You have not submitted any drawings yet."
+              rows={datedDrawings}
+              emptyText={drawFrom || drawTo ? 'No drawings in this date range.' : 'You have not submitted any drawings yet.'}
             />
           </Panel>
           <Panel title="GFC drawing status">
             <DataTable
               columns={[
+                { key: 'date', label: 'Date', render: (d) => displayDate(d.date ?? d.createdAt) },
                 { key: 'drawing', label: 'Drawing', render: (d) => d.title ?? d.drawingNo ?? d.drawing ?? '—' },
                 { key: 'project', label: 'Project', render: (d) => projLabel(d.project) },
                 { key: 'status', label: 'Status', render: (d) => (d.progressPct != null && d.status == null ? `${d.progressPct}% complete` : <StatusPill tone={toneFor(d.status === 'Resubmit' ? 'Awaiting' : d.status ?? DRAWING_SUBMITTED)}>{drawingSubmissionLabel(d)}</StatusPill>) },
               ]}
               rows={gfcDrawings}
-              emptyText="No GFC drawings for your projects."
+              emptyText={drawFrom || drawTo ? 'No drawings in this date range.' : 'No GFC drawings for your projects.'}
             />
           </Panel>
           <Panel title="Pending / awaiting responses">
@@ -1583,7 +1662,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
             )}
           </Panel>
           <Panel title="Transmittal details">
-            <MyTransmittals />
+            <MyTransmittals from={drawFrom} to={drawTo} />
           </Panel>
         </>
       )}
@@ -1633,12 +1712,35 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   );
 }
 
-function MyTransmittals() {
+// YYYY-MM-DD key of a date-ish value, or '' when missing/invalid.
+function dateKeyOf(v) {
+  if (!v) return '';
+  const s = String(v);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+}
+
+// True when `v` falls inside the optional from / to (inclusive) range.
+function inDateRange(v, from, to) {
+  if (!from && !to) return true;
+  const k = dateKeyOf(v);
+  if (!k) return false;
+  if (from && k < from) return false;
+  if (to && k > to) return false;
+  return true;
+}
+
+function MyTransmittals({ from = '', to = '' }) {
   const scopeQ = useQuery({
     queryKey: ['transmittals-mine'],
     queryFn: () => transmittalsApi.teamScope(),
   });
-  const rows = scopeQ.data?.items ?? [];
+  const allRows = scopeQ.data?.items ?? EMPTY_LIST;
+  const rows = useMemo(
+    () => allRows.filter((r) => inDateRange(r.date, from, to)),
+    [allRows, from, to],
+  );
   if (scopeQ.isLoading) return <EmptyState text="Loading…" />;
   if (scopeQ.isError) {
     return <EmptyState text="Transmittal details are unavailable for this role." />;
@@ -1652,7 +1754,7 @@ function MyTransmittals() {
         { key: 'ack', label: 'Ack. status', render: (r) => <StatusPill tone={toneFor(r.status)}>{r.status ?? '—'}</StatusPill> },
       ]}
       rows={rows}
-      emptyText="No transmittals for your projects yet."
+      emptyText={from || to ? 'No transmittals in this date range.' : 'No transmittals for your projects yet.'}
     />
   );
 }

@@ -31,8 +31,8 @@ import {
 const router = Router();
 router.use(requireAuth);
 
-const SCHEDULERS = ['coordinator'];
-const onlySpoc = (req, res, next) => req.user.role === 'coordinator' ? next() : res.status(403).json({ message: 'Only the assigned SPOC schedules meetings.' });
+const SCHEDULERS = ['coordinator', 'team_lead', 'assoc_technical_director'];
+const onlySpoc = (req, res, next) => SCHEDULERS.includes(req.user.role) ? next() : res.status(403).json({ message: 'Only the SPOC, Team Leads and ATDs schedule meetings.' });
 
 router.get('/', requireInternal(), listMeetings);
 router.get('/absence-log', requireInternal(), absenceLog);

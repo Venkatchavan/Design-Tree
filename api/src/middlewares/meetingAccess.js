@@ -25,8 +25,9 @@ export async function meetingAccess(req, res, next) {
       if (!await Meeting.exists(filter)) return res.status(404).json({ message: 'Meeting not found.' });
     }
     const personal = /\/respond$|\/actions\/[^/]+(?:\/note)?$/.test(req.path);
-    if (req.method !== 'GET' && !personal && req.user.role !== 'coordinator') {
-      return res.status(403).json({ message: 'Only the assigned SPOC manages meetings.' });
+    const owner = ['team_lead', 'assoc_technical_director'].includes(req.user.role) && String(doc.createdBy) === String(req.user.id);
+    if (req.method !== 'GET' && !personal && req.user.role !== 'coordinator' && !owner) {
+      return res.status(403).json({ message: 'Only the SPOC or the person who scheduled this meeting manages it.' });
     }
     return next();
   } catch (err) { return next(err); }

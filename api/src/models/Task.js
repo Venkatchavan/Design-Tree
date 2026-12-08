@@ -9,6 +9,14 @@ export const TASK_STATUSES = [
   'Needs Attention',
 ];
 export const TASK_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
+// Reasons offered when the person who assigned a task corrects it.
+export const TASK_EDIT_REASONS = [
+  'Selecting the wrong Engineer/Drafter or team member with a similar name',
+  'Assigning work to the wrong project',
+  'Selecting the wrong project stage (CD, SD, DD, TD, GFC)',
+  'Entering incorrect task details or scope of work',
+  'Assigning work to an employee who is already overloaded or unavailable',
+];
 
 const taskSchema = new mongoose.Schema(
   {
@@ -31,6 +39,19 @@ const taskSchema = new mongoose.Schema(
       from: Date,
       to: Date,
       reason: { type: String, trim: true, maxlength: 1000 },
+      by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      at: Date,
+    }],
+    // Corrections to the assigned fields, each with the reason chosen.
+    editHistory: [{
+      _id: false,
+      changes: [{
+        _id: false,
+        field: String,
+        from: mongoose.Schema.Types.Mixed,
+        to: mongoose.Schema.Types.Mixed,
+      }],
+      reason: { type: String, enum: TASK_EDIT_REASONS },
       by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       at: Date,
     }],

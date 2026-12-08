@@ -4,6 +4,7 @@ import { Team } from '../models/Team.js';
 import { TransmittalRecord } from '../models/TransmittalRecord.js';
 import { User } from '../models/User.js';
 import { makeCrud } from '../utils/crud.js';
+import { directorTeams } from '../utils/directorTeams.js';
 import {
   transmittalRecordSchema,
   transmittalRecordUpdateSchema,
@@ -64,6 +65,8 @@ export async function listRecords(req, res, next) {
       filter.project = { $in: allowed ? selected.filter(id => allowed.includes(id)) : selected };
     }
     for (const key of ['docType', 'print', 'dept']) if (req.query[key]) filter[key] = req.query[key];
+    // "Others" also covers custom print types typed in by the user.
+    if (req.query.print === 'Others') filter.print = { $exists: true, $nin: ['', null, 'Blue Prints', 'White Prints', 'Original Tracings', 'Document'] };
     if (req.query.from || req.query.to) filter.date = { ...(req.query.from ? { $gte: new Date(req.query.from) } : {}), ...(req.query.to ? { $lte: new Date(req.query.to + 'T23:59:59.999Z') } : {}) };
     if (req.query.format === 'pdf') {
       const rows = await TransmittalRecord.find(filter).populate('project', 'name code').sort({ date: -1 });
@@ -115,8 +118,13 @@ export async function createRecord(req, res, next) {
     return res.status(400).json({ message: 'Invalid data.' });
   }
   try {
-    if (req.user.role === 'team_lead') {
+    if (req.user.role === 'team_lead' || req.user.role === 'assoc_technical_director') {
       const assignedProjects = await scopedProjectIds(req.user.id);
+      if (req.user.role === 'assoc_technical_director') {
+        for (const t of (await directorTeams(req.user)) ?? []) {
+          for (const p of t.projects ?? []) assignedProjects.push(String(p?._id ?? p));
+        }
+      }
       if (!assignedProjects.includes(String(parsed.data.project))) {
         return res.status(403).json({ message: 'You can only log transmittals for your assigned team projects.' });
       }

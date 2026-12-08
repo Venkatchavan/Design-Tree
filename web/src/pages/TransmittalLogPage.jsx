@@ -23,7 +23,10 @@ const REG_TABS = [
 
 const DIRECTOR_ROLES = new Set(['founding_director', 'working_director', 'executive_director', 'associate_director', 'technical_director', 'assoc_technical_director', 'design_mgmt_head']);
 const DIR_DOC_TYPES = ['GFC', 'AMD', 'SAN', 'ADV', 'DD', 'SUB', 'TENDER', 'BOQ', 'STAB', 'CONCEPT', 'EXEC', 'APR', 'FEAS', 'FIRESAN', 'BWSSB', 'BESCOM', 'REF', 'WORK', 'INFO'];
-const DIR_PRINT_TYPES = ['Blue Prints', 'White Prints', 'Original Tracings', 'CD', 'Document', 'Others'];
+const DIR_PRINT_TYPES = ['Blue Prints', 'White Prints', 'Original Tracings', 'Document', 'Others'];
+// Custom print types typed under "Others" are stored as free text, so the
+// "Others" filter also matches any value outside the fixed list.
+const printMatches = (value, filter) => !filter || value === filter || (filter === 'Others' && !!value && !DIR_PRINT_TYPES.includes(value));
 const DIR_SERVICES = ['Sanction', 'BOQ & DBR', 'GFC', 'PHE', 'Electrical', 'FIRE', 'HVAC', 'MEPF'];
 
 function fmtRegisterDate(v) {
@@ -68,7 +71,7 @@ export default function TransmittalLogPage({ bootstrap }) {
   const summary = register.data?.summary ?? {};
   const rows = useMemo(() => items.filter((r) =>
     (!docType || r.docType === docType) &&
-    (!printType || r.print === printType) &&
+    printMatches(r.print, printType) &&
     (!service || r.service === service),
   ), [items, docType, printType, service]);
 
@@ -89,7 +92,7 @@ export default function TransmittalLogPage({ bootstrap }) {
   ];
 
   if (isDirector) {
-    return <DirectorRegisterView />;
+    return <DirectorRegisterView canLog={roleKey === 'assoc_technical_director'} />;
   }
 
   if (roleKey === 'hr') {
@@ -144,8 +147,9 @@ export default function TransmittalLogPage({ bootstrap }) {
   );
 }
 
-function LogTransmittalForm({ onDone }) {
+function LogTransmittalForm({ onDone, projectIds = null }) {
   const qc = useQueryClient();
+  const [printOther, setPrintOther] = useState('');
   const [form, setForm] = useState({
     project: '', date: new Date().toISOString().slice(0, 10), projectName: '',
     dept: '', print: '', docType: '', service: '', team: '', trNo: '',
@@ -161,6 +165,7 @@ function LogTransmittalForm({ onDone }) {
       qc.invalidateQueries({ queryKey: ['transmittal-register'] });
       qc.invalidateQueries({ queryKey: ['transmittal-register-all'] });
       setForm((f) => ({ ...f, trNo: '', qty: '', sets: '', rev: '', reason: '' }));
+      setPrintOther('');
       onDone?.();
     },
   });
@@ -168,8 +173,11 @@ function LogTransmittalForm({ onDone }) {
   function submit(e) {
     e.preventDefault();
     const selected = (projects.data?.items ?? []).find((p) => p._id === form.project);
+    const print = form.print === 'Others' ? printOther.trim() : form.print;
+    if (!print) return;
     add.mutate({
       ...form,
+      print,
       projectName: selected?.name ?? form.projectName,
       qty: Number(form.qty) || 0,
       sets: Number(form.sets) || 0,
@@ -182,14 +190,14 @@ function LogTransmittalForm({ onDone }) {
         <label className="form-label">Project *</label>
         <select className="filter-select" style={{ width: '100%' }} required value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value })}>
           <option value="">Select project</option>
-          {(projects.data?.items ?? []).map((p) => <option key={p._id} value={p._id}>{p.name} ({p.code})</option>)}
+          {(projects.data?.items ?? []).filter((p) => !projectIds || projectIds.has(String(p._id))).map((p) => <option key={p._id} value={p._id}>{p.name} ({p.code})</option>)}
         </select>
       </div>
       <div className="form-row"><label className="form-label">Date *</label><input className="form-input" type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
       <div className="form-row"><label className="form-label">TR no. *</label><input className="form-input" required value={form.trNo} onChange={(e) => setForm({ ...form, trNo: e.target.value })} /></div>
       <div className="form-row"><label className="form-label">Department *</label><select className="filter-select" style={{ width: '100%' }} required value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value })}><option value="">Select department</option>{services.map((s) => <option key={s}>{s}</option>)}</select></div>
       <div className="form-row"><label className="form-label">Team member</label><EmployeeFilter employees={employees.data?.items ?? []} selectedIds={[form.team]} getId={e => `${e.firstName ?? ''} ${e.lastName ?? ''}`.trim() || e.empId} label="Transmittal member">{shown => <><input className="form-input" list="tr-team-emps" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} placeholder="Select or type" /><datalist id="tr-team-emps">{shown.map((e) => { const n = `${e.firstName ?? ''} ${e.lastName ?? ''}`.trim() || e.empId; return <option key={e._id ?? e.id} value={n} />; })}</datalist></>}</EmployeeFilter></div>
-      <div className="form-row"><label className="form-label">Type of print *</label><select className="filter-select" style={{ width: '100%' }} required value={form.print} onChange={(e) => setForm({ ...form, print: e.target.value })}><option value="">Select print</option>{DIR_PRINT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
+      <div className="form-row"><label className="form-label">Type of print *</label><select className="filter-select" style={{ width: '100%' }} required value={form.print} onChange={(e) => setForm({ ...form, print: e.target.value })}><option value="">Select print</option>{DIR_PRINT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select>{form.print === 'Others' && <input className="form-input" style={{ marginTop: 6 }} required placeholder="Enter the print type" aria-label="Specify print type" value={printOther} onChange={(e) => setPrintOther(e.target.value)} />}</div>
       <div className="form-row"><label className="form-label">Document type *</label><select className="filter-select" style={{ width: '100%' }} required value={form.docType} onChange={(e) => setForm({ ...form, docType: e.target.value })}><option value="">Select type</option>{DIR_DOC_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
       <div className="form-row"><label className="form-label">Service</label><select className="filter-select" style={{ width: '100%' }} value={form.service} onChange={(e) => setForm({ ...form, service: e.target.value })}><option value="">Select service</option>{services.map((s) => <option key={s}>{s}</option>)}</select></div>
       <div className="form-row"><label className="form-label">Qty (sheets) *</label><input className="form-input" type="number" min="0" required value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} /></div>
@@ -239,7 +247,7 @@ function AssignedRegisterView({ roleKey }) {
         const projName = String(r.project?.name ?? r.projectName ?? '').toLowerCase();
         return (
           (!docType || r.docType === docType) &&
-          (!printType || r.print === printType) &&
+          printMatches(r.print, printType) &&
           (!service || r.service === service) &&
           (!search.trim() || projName.includes(search.trim().toLowerCase()))
         );
@@ -313,12 +321,19 @@ function AssignedRegisterView({ roleKey }) {
   );
 }
 
-function DirectorRegisterView({ scoped = false }) {
+function DirectorRegisterView({ scoped = false, canLog = false }) {
   const [search, setSearch] = useState('');
   const [docType, setDocType] = useState('');
   const [printType, setPrintType] = useState('');
   const [service, setService] = useState('');
   const [logOpen, setLogOpen] = useState(false);
+  const teamsQ = useQuery({ queryKey: ['teams-mine-transmittal'], queryFn: teamsMineApi.list, enabled: canLog });
+  const allowedIds = useMemo(() => {
+    const teams = teamsQ.data?.items ?? teamsQ.data?.teams ?? (Array.isArray(teamsQ.data) ? teamsQ.data : []);
+    const ids = [];
+    for (const t of teams) for (const p of t.projects ?? []) ids.push(String(p?._id ?? p?.id ?? p ?? ''));
+    return new Set(ids.filter(Boolean));
+  }, [teamsQ.data]);
   const register = useQuery({
     queryKey: ['transmittal-register-all'],
     queryFn: () => transmittalRegisterApi.list({}),
@@ -330,7 +345,7 @@ function DirectorRegisterView({ scoped = false }) {
         const projName = String(r.project?.name ?? r.projectName ?? '').toLowerCase();
         return (
           (!docType || r.docType === docType) &&
-          (!printType || r.print === printType) &&
+          printMatches(r.print, printType) &&
           (!service || r.service === service) &&
           (!search.trim() || projName.includes(search.trim().toLowerCase()))
         );
@@ -389,7 +404,7 @@ function DirectorRegisterView({ scoped = false }) {
           <select className="filter-select" value={docType} onChange={(e) => setDocType(e.target.value)}><option value="">All document types</option>{DIR_DOC_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select>
           <select className="filter-select" value={printType} onChange={(e) => setPrintType(e.target.value)}><option value="">All print types</option>{DIR_PRINT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select>
           <select className="filter-select" value={service} onChange={(e) => setService(e.target.value)}><option value="">All services</option>{DIR_SERVICES.map((t) => <option key={t} value={t}>{t}</option>)}</select>
-          {scoped && <button type="button" className="btn-primary" onClick={() => setLogOpen(true)}>Log transmittal</button>}
+          {(scoped || canLog) && <button type="button" className="btn-primary" onClick={() => setLogOpen(true)}>Log transmittal</button>}
           <button type="button" className="approve-btn" onClick={() => downloadCsv(rows, columns.map((c) => ({ key: c.key, label: c.label, value: c.render ? (r) => {
             if (c.key === 'date') return fmtRegisterDate(r.date);
             if (c.key === 'project') return r.project?.name ?? r.projectName;
@@ -402,9 +417,9 @@ function DirectorRegisterView({ scoped = false }) {
           <DataTable columns={columns} rows={rows} emptyText="No transmittals match these filters." />
         )}
       </Panel>
-      {scoped && logOpen && (
+      {(scoped || canLog) && logOpen && (
         <Modal title="Log transmittal" onClose={() => setLogOpen(false)} wide>
-          <LogTransmittalForm onDone={() => setLogOpen(false)} />
+          <LogTransmittalForm onDone={() => setLogOpen(false)} projectIds={canLog ? allowedIds : null} />
         </Modal>
       )}
     </div>
@@ -448,7 +463,7 @@ function HrTransmittalView() {
         const projName = String(r.project?.name ?? r.projectName ?? '').toLowerCase();
         return (
           (!docType || r.docType === docType) &&
-          (!printType || r.print === printType) &&
+          printMatches(r.print, printType) &&
           (!service || r.service === service) &&
           (!search.trim() || projName.includes(search.trim().toLowerCase()))
         );

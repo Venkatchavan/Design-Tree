@@ -6,7 +6,7 @@ import { narrowByProject, projectScopeIds } from '../utils/projectScope.js';
 import { z } from 'zod';
 import { Deliverable, DeliverableLog } from '../models/Deliverable.js';
 import { Employee } from '../models/Employee.js';
-import { TASK_STATUSES } from '../models/Task.js';
+import { TASK_EDIT_REASONS, TASK_PRIORITIES, TASK_STATUSES } from '../models/Task.js';
 
 const zTaskStatus = z
   .object({ status: z.enum(TASK_STATUSES) })
@@ -31,6 +31,7 @@ import {
   revisionUpdateSchema,
   taskSchema,
   taskUpdateSchema,
+  normaliseStage,
 } from '../validation/phase2.schema.js';
 
 const POP_EMP = 'firstName lastName empId designation';
@@ -690,6 +691,92 @@ export async function extendTaskDueDate(req, res, next) {
         });
       }
     } catch { /* The saved extension stays; the bell notice is best effort. */ }
+    const item = await Task.findById(task._id).populate([{ path: 'members', select: POP_EMP }, { path: 'project', select: POP_PROJ }]);
+    return res.status(200).json({ item });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+const HEX24 = /^[0-9a-fA-F]{24}$/;
+const zTaskCorrect = z
+  .object({
+    members: z.array(z.string().regex(HEX24, 'Select a valid team member.')).min(1, 'Select at least one team member.').optional(),
+    project: z.string().regex(HEX24, 'Select a valid project.').optional(),
+    stage: z.string().trim().transform(normaliseStage).optional(),
+    deliverable: z.string().trim().min(1, 'Enter the deliverable.').max(500).optional(),
+    dueDate: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid due date.'), z.literal('')]).optional(),
+    priority: z.enum(TASK_PRIORITIES).optional(),
+    reason: z.enum(TASK_EDIT_REASONS, { message: 'Select a reason for the change.' }),
+  })
+  .strict();
+
+const CORRECT_LABELS = { members: 'Assigned to', project: 'Project', stage: 'Stage', deliverable: 'Deliverable', dueDate: 'Due date', priority: 'Priority' };
+
+// A Team Lead / ATD corrects the fields of a task they assigned, choosing a
+// reason. The reason is stored on the task and in the project activity log.
+export async function correctTask(req, res, next) {
+  try {
+    const parsed = zTaskCorrect.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Invalid data.' });
+    const { reason, ...body } = parsed.data;
+    const task = await Task.findById(req.params.id);
+    if (!task || !await canReadProject(req.user, task.project)) return res.status(404).json({ message: 'Task not found.' });
+    if (String(task.createdBy) !== String(req.user.id)) return res.status(403).json({ message: 'Only the person who assigned this task can edit it.' });
+    if (task.status === 'Approved') return res.status(409).json({ message: 'An approved task cannot be edited.' });
+
+    const changes = [];
+    const dayOf = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+    if (body.members) {
+      const from = (task.members ?? []).map(String).sort();
+      const to = [...new Set(body.members.map(String))].sort();
+      if (JSON.stringify(from) !== JSON.stringify(to)) changes.push({ field: 'members', from, to });
+    }
+    if (body.project !== undefined && String(task.project) !== body.project) changes.push({ field: 'project', from: String(task.project), to: body.project });
+    for (const f of ['stage', 'deliverable', 'priority']) {
+      if (body[f] !== undefined && String(task[f] ?? '') !== body[f]) changes.push({ field: f, from: String(task[f] ?? ''), to: body[f] });
+    }
+    if (body.dueDate !== undefined) {
+      if (body.dueDate && Number.isNaN(new Date(`${body.dueDate}T00:00:00.000Z`).getTime())) return res.status(400).json({ message: 'Enter a valid due date.' });
+      if (dayOf(task.dueDate) !== body.dueDate) changes.push({ field: 'dueDate', from: dayOf(task.dueDate), to: body.dueDate });
+    }
+    if (!changes.length) return res.status(400).json({ message: 'No changes to save.' });
+
+    const removed = [];
+    for (const c of changes) {
+      if (c.field === 'members') {
+        removed.push(...c.from.filter((m) => !c.to.includes(m)));
+        task.members = c.to;
+      } else if (c.field === 'dueDate') {
+        task.dueDate = c.to ? new Date(`${c.to}T00:00:00.000Z`) : undefined;
+        // The due-soon / overdue bell alerts fire once per due date; re-arm them.
+        task.dueSoonNotifiedAt = undefined;
+        task.overdueNotifiedAt = undefined;
+      } else task[c.field] = c.to;
+    }
+    task.editHistory.push({ changes, reason, by: req.user.id, at: new Date() });
+    req.auditReason = reason;
+    await task.save();
+
+    try {
+      const what = task.deliverable || task.stage || 'Task';
+      const gone = await userIdsForEmployees(removed);
+      if (gone.length) {
+        await notify({
+          users: gone, project: task.project, link: { view: 'my-work' }, type: 'task-corrected',
+          title: `Task reassigned: ${what}`,
+          detail: `Removed from your list. Reason: ${reason}`,
+        });
+      }
+      const users = await userIdsForEmployees(task.members ?? []);
+      if (users.length) {
+        await notify({
+          users, project: task.project, link: { view: 'my-work' }, type: 'task-corrected',
+          title: `Task updated: ${what}`,
+          detail: `${changes.map((c) => CORRECT_LABELS[c.field]).join(', ')} changed. Reason: ${reason}`,
+        });
+      }
+    } catch { /* The saved correction stays; the bell notice is best effort. */ }
     const item = await Task.findById(task._id).populate([{ path: 'members', select: POP_EMP }, { path: 'project', select: POP_PROJ }]);
     return res.status(200).json({ item });
   } catch (err) {

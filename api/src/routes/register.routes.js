@@ -16,7 +16,7 @@ router.use(requireAuth, requireView('transmittal-log'));
 router.get('/', listRecords);
 router.get('/:id', getRecord);
 const registerAdminWriter=(req,res,next)=>req.user.role==='admin_billing'?next():res.status(403).json({message:'The transmittal register is read-only for this role.'});
-const registerEntryWriter=(req,res,next)=>['admin_billing','team_lead'].includes(req.user.role)?next():res.status(403).json({message:'Only Team Leads can log transmittals.'});
+const registerEntryWriter=(req,res,next)=>['admin_billing','team_lead','assoc_technical_director'].includes(req.user.role)?next():res.status(403).json({message:'Only Team Leads and Associate Technical Directors can log transmittals.'});
 router.post('/', registerEntryWriter, createRecord);
 router.put('/:id', registerAdminWriter, updateRecord);
 

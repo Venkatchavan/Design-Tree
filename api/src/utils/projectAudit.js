@@ -81,6 +81,7 @@ async function record(Model, before, after) {
       actorName: user?.name || req.user?.email || 'External workflow',
       at: new Date(),
       changes: diff,
+      ...(req.auditReason ? { reason: req.auditReason } : {}),
     })),
   );
 }

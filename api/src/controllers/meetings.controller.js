@@ -158,6 +158,7 @@ export async function createMeeting(req, res, next) {
     return res.status(400).json({ message: invalidMessage(parsed) });
   }
   try {
+    if (parsed.data.category === 'Sudden' && req.user.role !== 'coordinator' && !isSuperRole(req.user.role)) return res.status(403).json({ message: 'Only the SPOC records sudden meetings.' });
     if (!parsed.data.project || !await canReadProject(req.user, parsed.data.project)) return res.status(403).json({ message: 'Project is not assigned to you.' });
     const project = await Project.findById(parsed.data.project).lean();
     if (!project) return res.status(404).json({ message: 'Project not found.' });
@@ -460,7 +461,7 @@ export async function setActionStatus(req, res, next) {
     const empId = await myEmployeeId(req.user.id);
     const mine =
       empId != null && action.owner?.toString?.() === empId.toString();
-    const manager = req.user.role === 'coordinator';
+    const manager = req.user.role === 'coordinator' || String(doc.createdBy) === String(req.user.id);
     if (!mine && !manager) {
       return res.status(403).json({
         message: 'Only the assigned owner can change this action item.',
@@ -510,7 +511,7 @@ export async function setActionNote(req, res, next) {
     const empId = await myEmployeeId(req.user.id);
     const mine =
       empId != null && action.owner?.toString?.() === empId.toString();
-    const manager = req.user.role === 'coordinator';
+    const manager = req.user.role === 'coordinator' || String(doc.createdBy) === String(req.user.id);
     if (!mine && !manager) {
       return res.status(403).json({
         message: 'Only the assigned owner can update this action item.',

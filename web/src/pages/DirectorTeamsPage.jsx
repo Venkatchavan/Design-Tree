@@ -25,8 +25,9 @@ export default function DirectorTeamsPage({company=false,embedded=false}) {
  const memberOptions=employees.filter(e=>(!service||serviceNames([e.department]).includes(service)||assignments.some(a=>a.employee===id(e)&&a.service===service))&&
    ((!project&&!projectSearch)||assignments.some(a=>a.employee===id(e)&&projectIds.has(a.project)&&(!service||a.service===service))));
  const shown=memberOptions.filter(e=>(!member||id(e)===member)&&`${name(e)} ${e.designation??''}`.toLowerCase().includes(memberSearch.toLowerCase()));
- // Embedded (TL / Sr. TL) has no filter panel (05 Nov 2026), so the log lists the whole saved team.
- const hasFilter=embedded||Boolean(service||project||member||projectSearch.trim()||memberSearch.trim()||(company&&branch));
+ // The log stays empty until something is picked. Company view: any filter. My Team
+ // (and embedded) view: a team member or a project from the dropdowns above.
+ const hasFilter=company?Boolean(service||project||member||projectSearch.trim()||memberSearch.trim()||branch):Boolean(member||project);
  const projectFilter=Boolean(project||projectSearch.trim());
  const hoursByPair=new Map((data.hours??[]).map(h=>[h.employee+':'+h.project,h.hours]));
  const projectById=new Map(projects.map(p=>[id(p),p]));
@@ -41,12 +42,12 @@ export default function DirectorTeamsPage({company=false,embedded=false}) {
  return <>
   {!embedded&&<div className="page-head"><div className="page-title">{company?'Teams':'My Team'}</div><div className="page-sub">{company?'Company services, projects and employees by branch':'People in your saved director, reporting and team assignments'}</div></div>}
   {q.isError?<div role="alert">{q.error.message} <button type="button" onClick={()=>q.refetch()}>Retry directory</button></div>:q.isLoading?<EmptyState text="Loading directory…"/>:<>
-   {!embedded&&<Panel title={company?'Find company teams':'Find your team'}><div className="field-grid">
+   <Panel title={company?'Find company teams':'Find your team'}><div className="field-grid">
     {company&&<div className="form-row"><label className="form-label" htmlFor="director-branch">Branch</label><select id="director-branch" className="filter-select" value={branch} onChange={e=>{setBranch(e.target.value);setService('');setProject('');setProjectSearch('');resetMembers();}}><option value="">All branches</option>{(data.branches??[]).map(b=><option key={b}>{b}</option>)}</select></div>}
     <div className="form-row"><label className="form-label" htmlFor="director-service">Department / Service</label><select id="director-service" className="filter-select" value={service} onChange={e=>chooseService(e.target.value)}><option value="">All services</option>{(data.services??[]).map(s=><option key={s}>{s}</option>)}</select></div>
     <div className="form-row"><label className="form-label" htmlFor="director-project-search">Search projects</label><input id="director-project-search" className="form-input" value={projectSearch} onChange={e=>{setProjectSearch(e.target.value);resetMembers();}}/><label className="form-label" htmlFor="director-project">Project</label><select id="director-project" className="filter-select" value={project} onChange={e=>{setProject(e.target.value);resetMembers();}}><option value="">All projects</option>{projectOptions.filter(p=>projectLabel(p).toLowerCase().includes(projectSearch.toLowerCase())||id(p)===project).map(p=><option key={id(p)} value={id(p)}>{projectLabel(p)}</option>)}</select></div>
     <div className="form-row"><label className="form-label" htmlFor="director-member-search">Search team members</label><input id="director-member-search" className="form-input" value={memberSearch} onChange={e=>{setMemberSearch(e.target.value);setMember('');}}/><label className="form-label" htmlFor="director-member">Team Members</label><select id="director-member" className="filter-select" value={member} onChange={e=>setMember(e.target.value)}><option value="">All listed members</option>{memberOptions.filter(e=>name(e).toLowerCase().includes(memberSearch.toLowerCase())||id(e)===member).map(e=><option key={id(e)} value={id(e)}>{name(e)}</option>)}</select></div>
-   </div><p aria-live="polite">{projects.length} projects · {shown.length} members</p></Panel>}
+   </div><p aria-live="polite">{projects.length} projects · {shown.length} members</p></Panel>
    {/* 02 Nov 2026: a log of project team assignments driven by the filters
        above, not the whole employee list. No job number column. */}
    <Panel title="Project team log" sub={hasFilter?`${logRows.length} entries`:undefined}>{hasFilter?<DataTable rows={logRows} emptyText={company?'No project team entries match these filters.':'No project team entries match these filters or saved reporting links. Ask the allocation owner to verify the existing relationships.'} columns={[
@@ -59,7 +60,7 @@ export default function DirectorTeamsPage({company=false,embedded=false}) {
     {key:'experience',label:'Experience',render:r=>experienceText(r.employee)},
     {key:'branch',label:'Branch',render:r=>r.employee.branch||'Not recorded'},
     {key:'status',label:'Status',render:r=>r.employee.status||'Not recorded'},
-   ]}/>:<EmptyState text="Select a department / service, project or team member above to see the project team log."/>}</Panel>
+   ]}/>:<EmptyState text={company?'Select a department / service, project or team member above to see the project team log.':'Select a team member or project above to see their project team log.'}/>}</Panel>
    <Panel title="Projects"><DataTable rows={projects} emptyText="No projects match these filters." columns={[{key:'jobNumber',label:'Job Number',render:p=>p.jobNumber||'Not recorded'},{key:'name',label:'Project Name'},{key:'branch',label:'Branch',render:p=>p.branch||'Not recorded'},{key:'services',label:'Services',render:p=>serviceNames(p.services).join(', ')||'Not recorded'}]}/></Panel>
   </>}
  </>;

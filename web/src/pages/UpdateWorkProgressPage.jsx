@@ -65,7 +65,7 @@ function useBootstrapProp(prop) {
 function StandardUpdateWorkProgressPage({ bootstrap: bootstrapProp, user }) {
   const bootstrap = useBootstrapProp(bootstrapProp);
   const roleKey = bootstrap?.role?.key ?? '';
-  const isPTL = roleKey === 'team_lead';
+  const isPTL = ['team_lead', 'assoc_technical_director'].includes(roleKey);
   const userName = user?.name ?? user?.email ?? '';
   const userDesig = user?.designation ?? bootstrap?.role?.label ?? '';
   const queryClient = useQueryClient();

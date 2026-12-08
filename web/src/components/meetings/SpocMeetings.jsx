@@ -14,7 +14,7 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { toast } from '../../lib/toast.js';
-import { API_BASE, projectsApi, bootstrapApi } from '../../lib/api.js';
+import { API_BASE, projectsApi, bootstrapApi, meApi } from '../../lib/api.js';
 import { UNAVAILABLE_REASONS, meetingsApi } from '../../lib/phase4bApi.js';
 import {
   attendanceSummary,
@@ -592,10 +592,17 @@ function ProjectHistoryTab({ meetings, onOpen }) {
 
 // ---------------- Shell ----------------
 // extraTabs: [{ key, label, render }] — extra sub-tabs added after the standard ones.
-export default function SpocMeetings({ projectId, readOnly = false, extraTabs = [] }) {
+// initialTab: the sub-tab shown first. Team Leads and ATDs (readOnly shell) can
+// still schedule meetings and manage the ones they scheduled.
+export default function SpocMeetings({ projectId, readOnly = false, extraTabs = [], initialTab = 'dashboard' }) {
   const roleQ = useQuery({ queryKey: ['bootstrap'], queryFn: bootstrapApi });
-  const canManage = !readOnly && roleQ.data?.role?.key === 'coordinator';
-  const [tab, setTab] = useState('dashboard');
+  const roleKey = roleQ.data?.role?.key;
+  const canManage = !readOnly && roleKey === 'coordinator';
+  const selfScheduler = ['team_lead', 'assoc_technical_director'].includes(roleKey);
+  const canSchedule = canManage || selfScheduler;
+  const meQ = useQuery({ queryKey: ['me'], queryFn: meApi, enabled: selfScheduler });
+  const meId = String(meQ.data?.user?.id ?? '');
+  const [tab, setTab] = useState(initialTab);
   const [params, setParams] = useSearchParams();
   const [selectedDetailId, setSelectedDetailId] = useState(null);
   const detailId = params.get('meeting') || selectedDetailId;
@@ -606,6 +613,8 @@ export default function SpocMeetings({ projectId, readOnly = false, extraTabs = 
 
   const listQ = useQuery({ queryKey: ['meetings', 'project', projectId], queryFn: () => meetingsApi.list({ project: projectId || undefined }), refetchInterval:60000 });
   const meetings = listQ.data?.items ?? [];
+  const detailMeeting = detailId ? meetings.find((m) => idOf(m) === String(detailId)) : null;
+  const ownsDetail = selfScheduler && !!meId && !!detailMeeting && String(detailMeeting.createdBy?._id ?? detailMeeting.createdBy ?? '') === meId;
   const overdueCount = useMemo(() => {
     let n = 0;
     for (const m of meetings) for (const a of m.actions ?? []) if (isOverdueAction(a)) n += 1;
@@ -632,8 +641,8 @@ export default function SpocMeetings({ projectId, readOnly = false, extraTabs = 
         <div className="page-title">Meetings</div>
         <div className="page-sub">SPOC workspace — schedule, track responses, attendance, MOM and actions.</div>
       </div>
-      {canManage && <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button type="button" className="approve-btn" onClick={() => setShowSudden(true)}>+ Add Sudden Meeting</button>
+      {canSchedule && <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        {canManage && <button type="button" className="approve-btn" onClick={() => setShowSudden(true)}>+ Add Sudden Meeting</button>}
         <button type="button" className="btn-primary" onClick={() => setShowSchedule(true)}>+ Schedule Meeting</button>
       </div>}
       {listQ.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{listQ.error.message}</div>}
@@ -683,7 +692,7 @@ export default function SpocMeetings({ projectId, readOnly = false, extraTabs = 
           onCreated={(msg, id) => { setShowSudden(false); toast.success(msg); if (id) setDetailId(id); }}
         />
       )}
-      {detailId && (canManage ? <MeetingDetailPanel meetingId={detailId} onClose={() => setDetailId(null)} notify={toast.success} /> : <MeetingDetailModal meetingId={detailId} onClose={() => setDetailId(null)} />)}
+      {detailId && (canManage || ownsDetail ? <MeetingDetailPanel meetingId={detailId} onClose={() => setDetailId(null)} notify={toast.success} /> : <MeetingDetailModal meetingId={detailId} onClose={() => setDetailId(null)} />)}
     </>
   );
 }

@@ -362,6 +362,13 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
     const rows = d.items ?? d.teams ?? [];
     return projectId ? rows.filter(t => (t.projects ?? []).some(p => idOf(p) === String(projectId))) : rows;
   }, [teamsQ.data, projectId]);
+  // Project team tab: a project is picked from a dropdown; nothing is listed until then.
+  const [teamProjectPick, setTeamProjectPick] = useState('');
+  const teamTabProjects = useMemo(
+    () => [...new Map(teams.flatMap((t) => (t.projects ?? []).map((p) => [idOf(p), p]))).values()],
+    [teams],
+  );
+  const pickedTeamProjectId = teamProjectPick || (teamTabProjects.length === 1 ? idOf(teamTabProjects[0]) : '');
 
   const selectedTeam = useMemo(() => {
     if (teams.length === 0) return null;
@@ -726,6 +733,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
 
   // One "Team work items" list, shown on the Overview dashboard and under
   // Team work monitoring, from the same query, so the two always match.
+  const pickedTeamProject = teamTabProjects.find((p) => idOf(p) === pickedTeamProjectId) ?? null;
   const teamWorkItemsPanel = (
     <Panel title="Team work items" sub="Every current work update across my team — take action on anything pending">
       {entriesQ.isLoading ? (
@@ -890,10 +898,33 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
               {/* 03 Dec 2026: the TL (not the SPOC) picks who works on each allocated project. */}
               {['team_lead', 'assoc_technical_director'].includes(role) && <LeadTeamMembersPanel teams={teams} myEmpId={myEmpId} people={reportingPeople} />}
               {['team_lead', 'assoc_technical_director'].includes(role) && !projectWorkspace && <ReportingTeamPanel query={reportingTeamQ} self={selfEmployee} people={reportingPeople} />}
-              {([...new Map(teams.flatMap(t=>(t.projects??[]).map(p=>[idOf(p),p]))).values()]).map(p=>{
-                const unique=projectMembers(teams, p, true);
-                return <Panel key={idOf(p)} title={p.name||p.code||'Project'} sub="Project team"><DataTable columns={[{key:'name',label:'Team member',render:memberName},{key:'service',label:'Service'},{key:'designation',label:'Designation',render:m=>memberEmp(m)?.designation||'—'},{key:'experience',label:'Experience',render:m=>expText(memberEmp(m))}]} rows={unique} emptyText="No confirmed members yet."/></Panel>;
-              })}
+              <Panel
+                title="Project team"
+                sub={pickedTeamProject ? `${pickedTeamProject.jobNumber ? pickedTeamProject.jobNumber + ' · ' : ''}${pickedTeamProject.name || pickedTeamProject.code || 'Project'}` : undefined}
+                actions={teamTabProjects.length > 0 ? (
+                  <select className="filter-select" aria-label="Select project" value={pickedTeamProjectId} onChange={(e) => setTeamProjectPick(e.target.value)}>
+                    <option value="">{`Select project (${teamTabProjects.length})`}</option>
+                    {teamTabProjects.map((p) => <option key={idOf(p)} value={idOf(p)}>{[p.jobNumber || p.code, p.name].filter(Boolean).join(' · ') || 'Project'}</option>)}
+                  </select>
+                ) : null}
+              >
+                {!pickedTeamProject ? (
+                  <EmptyState text={teamTabProjects.length ? 'Select a project to see its team members and their data.' : 'No projects linked to your teams yet.'} />
+                ) : (
+                  <DataTable
+                    columns={[
+                      { key: 'name', label: 'Team member', render: memberName },
+                      { key: 'service', label: 'Service' },
+                      { key: 'designation', label: 'Designation', render: (m) => memberEmp(m)?.designation || '—' },
+                      { key: 'experience', label: 'Experience', render: (m) => expText(memberEmp(m)) },
+                      { key: 'openTasks', label: 'Open tasks', render: (m) => allTasks.filter((t) => idOf(t.project) === pickedTeamProjectId && t.status !== 'Approved' && (t.members ?? []).some((x) => idOf(x) === memberId(m))).length },
+                      { key: 'hours', label: 'Hours logged (recent)', render: (m) => entries.filter((w) => idOf(w.project) === pickedTeamProjectId && idOf(w.employee) === memberId(m)).reduce((sum, w) => sum + (Number(w.hours) || 0), 0).toFixed(1) },
+                    ]}
+                    rows={projectMembers(teams, pickedTeamProject, true)}
+                    emptyText="No confirmed members yet."
+                  />
+                )}
+              </Panel>
               {/* 13 Nov 2026: stage-wise man-hours and login hours for TL and above. */}
               <TeamStageHoursPanel project={projectId} />
               <Panel title="Team efficiency this week" sub="Hours spent in each stage of project design">
@@ -1178,6 +1209,20 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
 
 // Project stages as per the process manual (same list engineers log against).
 const TASK_STAGES = ['Preliminary concept', 'Concept', 'Schematic', 'Design development', 'Tender', 'GFC'];
+// Reasons offered when the assigner corrects a task (same list as the API).
+const TASK_EDIT_REASONS = [
+  'Selecting the wrong Engineer/Drafter or team member with a similar name',
+  'Assigning work to the wrong project',
+  'Selecting the wrong project stage (CD, SD, DD, TD, GFC)',
+  'Entering incorrect task details or scope of work',
+  'Assigning work to an employee who is already overloaded or unavailable',
+];
+const TASK_EDIT_LABELS = { members: 'Assigned to', project: 'Project', stage: 'Stage', deliverable: 'Deliverable', dueDate: 'Due date', priority: 'Priority' };
+function editedBadgeTitle(t) {
+  const last = (t.editHistory ?? []).at(-1);
+  if (!last) return '';
+  return `${fmtDate(last.at)} · ${(last.changes ?? []).map((c) => TASK_EDIT_LABELS[c.field] ?? c.field).join(', ')} — Reason: ${last.reason ?? '—'}`;
+}
 const TL_DELIVERABLE_STATUSES = ['Planned', 'In Progress', 'Submitted', 'Approved', 'Overdue'];
 const TL_STAGES = ['CD', 'SD', 'DD', 'TD', 'GFC'];
 const DRAWING_STATUSES = ['Approved', 'Revise', 'Awaiting'];
@@ -1895,6 +1940,7 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
   const [notes,setNotes]=useState('');
   const [err,setErr]=useState('');
   const [extendTask,setExtendTask]=useState(null);
+  const [editTask,setEditTask]=useState(null);
   const roster = useQuery({ queryKey: ['task-assignees', project], queryFn: () => tasksApi.assignees(project), enabled: !!project, retry: false, refetchInterval: 10000 });
   const eligible = (roster.data?.items ?? []).filter(member => includeLeads || !member.isLead);
   const members = [...new Map(eligible.map(member => [memberId(member) + (includeLeads ? ':' + member.service : ''), member])).values()];
@@ -2050,11 +2096,12 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
               { key: 'assignees', label: 'Assigned to', render: (t) => (t.members ?? []).map((m) => empName(typeof m === 'object' ? (m.employee ?? m) : m)).join(', ') || '—' },
               { key: 'project', label: 'Project', render: (t) => projLabel(t.project) },
               { key: 'stage', label: 'Stage', render: (t) => t.stage ?? '—' },
-              { key: 'deliverable', label: 'Deliverable', render: (t) => t.deliverable ?? t.notes ?? '—' },
+              { key: 'deliverable', label: 'Deliverable', render: (t) => <>{t.deliverable ?? t.notes ?? '—'}{t.editHistory?.length ? <span className="load-badge" style={{ marginLeft: 6 }} title={editedBadgeTitle(t)}>Edited</span> : null}</> },
               { key: 'due', label: 'Due', render: (t) => fmtDate(t.dueDate) },
               { key: 'priority', label: 'Priority', render: (t) => t.priority ?? '—' },
               { key: 'status', label: 'Status', render: (t) => <StatusPill tone={toneFor(t.status)}>{t.status ?? '—'}</StatusPill> },
               { key: 'extend', label: 'Due date', render: (t) => t.status === 'Approved' ? '—' : <button type="button" className="approve-btn" onClick={() => setExtendTask(t)}>Extend</button> },
+              { key: 'edit', label: 'Edit', render: (t) => t.status === 'Approved' ? '—' : <button type="button" className="approve-btn" onClick={() => setEditTask(t)}>Edit</button> },
             ]}
             rows={myTasks}
             emptyText="No tasks assigned by you yet."
@@ -2063,6 +2110,7 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
       </Panel>
 )}
     {extendTask && <ExtendDueDateModal task={extendTask} onClose={() => setExtendTask(null)} />}
+    {editTask && <EditTaskModal task={editTask} teamProjects={teamProjects} includeLeads={includeLeads} onClose={() => setEditTask(null)} />}
   </>;
 }
 
@@ -2095,6 +2143,136 @@ function ExtendDueDateModal({ task, onClose }) {
         {extend.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{extend.error.message}</div>}
         <button type="submit" className="btn-primary" disabled={extend.isPending || !dueDate || !reason.trim()}>
           {extend.isPending ? 'Saving…' : 'Extend due date'}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+// Correct a task the signed-in lead assigned: members, project, stage, deliverable,
+// due date and priority, each change recorded with a mandatory reason.
+function EditTaskModal({ task, teamProjects, includeLeads = false, onClose }) {
+  const queryClient = useQueryClient();
+  const initial = {
+    project: idOf(task.project),
+    members: [...new Set((task.members ?? []).map((m) => idOf(m)).filter(Boolean))].sort(),
+    stage: task.stage ?? '',
+    deliverable: task.deliverable ?? '',
+    dueDate: task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : '',
+    priority: task.priority ?? 'Medium',
+  };
+  const [project, setProject] = useState(initial.project);
+  const [selMembers, setSelMembers] = useState(initial.members);
+  const [stage, setStage] = useState(initial.stage);
+  const [deliverable, setDeliverable] = useState(initial.deliverable);
+  const [dueDate, setDueDate] = useState(initial.dueDate);
+  const [priority, setPriority] = useState(initial.priority);
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState('');
+  const roster = useQuery({ queryKey: ['task-assignees', project], queryFn: () => tasksApi.assignees(project), enabled: !!project, retry: false });
+  const eligible = (roster.data?.items ?? []).filter((member) => includeLeads || !member.isLead);
+  const people = [...new Map(eligible.map((member) => [memberId(member), member])).values()];
+  const taskNames = new Map((task.members ?? []).map((m) => [idOf(m), empName(typeof m === 'object' ? (m.employee ?? m) : m)]));
+  // Current members the roster no longer lists stay visible (while the project is unchanged) so none is dropped unseen.
+  const extras = project === initial.project ? initial.members.filter((id) => !people.some((m) => memberId(m) === id)) : [];
+  const deliverableOptions = stageDeliverables(stage, expandServiceCodes(people.map((m) => m.service)));
+  const stageOptions = stage && !TASK_STAGES.includes(stage) ? [...TASK_STAGES, stage] : TASK_STAGES;
+  const save = useMutation({
+    mutationFn: (body) => tasksApi.correct(task._id, body),
+    onSuccess: () => {
+      for (const key of ['tasks', 'tasks-mine', 'tasks-mine-uwp', 'project-audit']) queryClient.invalidateQueries({ queryKey: [key] });
+      onClose();
+    },
+    onError: (e) => setErr(e.message),
+  });
+  function toggle(id) {
+    setSelMembers((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  }
+  function submit(e) {
+    e.preventDefault();
+    setErr('');
+    if (!selMembers.length) return setErr('Select at least one team member.');
+    if (!deliverable.trim()) return setErr('Deliverable / task text is required.');
+    if (!reason) return setErr('Select a reason for the change.');
+    const body = {};
+    if (JSON.stringify([...selMembers].sort()) !== JSON.stringify(initial.members)) body.members = selMembers;
+    if (project !== initial.project) body.project = project;
+    if (stage !== initial.stage && stage) body.stage = stage;
+    if (deliverable.trim() !== initial.deliverable) body.deliverable = deliverable.trim();
+    if (dueDate !== initial.dueDate) body.dueDate = dueDate;
+    if (priority !== initial.priority) body.priority = priority;
+    if (!Object.keys(body).length) return setErr('No changes to save.');
+    save.mutate({ ...body, reason });
+  }
+  const what = [task.stage, task.deliverable].filter(Boolean).join(' · ') || 'Task';
+  return (
+    <Modal title={`Edit task — ${what}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <div className="form-row">
+          <label className="form-label">Assigned to *</label>
+          {project && roster.isLoading ? <EmptyState text="Loading the allocated project team…" /> : roster.isError ? <div role="alert">{roster.error.message}</div> : people.length === 0 && extras.length === 0 ? (
+            <EmptyState text={project ? 'No confirmed team members are allocated to this project.' : 'Select a project to load its team members.'} />
+          ) : (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {people.map((m) => {
+                const id = memberId(m);
+                return (
+                  <label key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+                    <input type="checkbox" checked={selMembers.includes(id)} onChange={() => toggle(id)} />
+                    {memberName(m)}{m.service ? ` (${m.service})` : ''}
+                  </label>
+                );
+              })}
+              {extras.map((id) => (
+                <label key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+                  <input type="checkbox" checked={selMembers.includes(id)} onChange={() => toggle(id)} />
+                  {taskNames.get(id) || id} (not in current team)
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="field-grid">
+          <div className="form-row">
+            <label className="form-label">Project *</label>
+            <select className="filter-select" style={{ width: '100%' }} aria-label="Task project" value={project} onChange={(e) => { if (e.target.value !== project) { setProject(e.target.value); setSelMembers([]); } }}>
+              {!teamProjects.some((p) => idOf(p) === project) && <option value={project}>{projLabel(task.project)}</option>}
+              {teamProjects.map((p) => <option key={idOf(p)} value={idOf(p)}>{p.jobNumber || 'Job number not recorded'} · {p.name}</option>)}
+            </select>
+          </div>
+          <div className="form-row">
+            <label className="form-label">Stage</label>
+            <select className="form-input" aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+              <option value="">Select stage</option>
+              {stageOptions.map((st) => <option key={st} value={st}>{st}</option>)}
+            </select>
+          </div>
+          <div className="form-row">
+            <label className="form-label">Due date</label>
+            <input type="date" className="form-input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+          <div className="form-row">
+            <label className="form-label">Priority</label>
+            <select className="filter-select" style={{ width: '100%' }} value={priority} onChange={(e) => setPriority(e.target.value)}>
+              {['Low', 'Medium', 'High', 'Urgent'].map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="form-row">
+          <label className="form-label">Deliverable / task *</label>
+          <input className="form-input" list="edit-task-deliverables" value={deliverable} onChange={(e) => setDeliverable(e.target.value)} />
+          <datalist id="edit-task-deliverables">{deliverableOptions.map((name) => <option key={name} value={name} />)}</datalist>
+        </div>
+        <div className="form-row">
+          <label className="form-label">Reason for change *</label>
+          <select className="form-input" aria-label="Reason for change" required value={reason} onChange={(e) => setReason(e.target.value)}>
+            <option value="">Select a reason</option>
+            {TASK_EDIT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </div>
+        {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
+        <button type="submit" className="btn-primary" disabled={save.isPending || roster.isLoading}>
+          {save.isPending ? 'Saving…' : 'Save changes'}
         </button>
       </form>
     </Modal>

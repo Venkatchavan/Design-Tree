@@ -33,6 +33,8 @@ const schema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
+    // Reason given for the change, when the action asks for one.
+    reason: { type: String, trim: true, immutable: true },
   },
   { versionKey: false },
 );
