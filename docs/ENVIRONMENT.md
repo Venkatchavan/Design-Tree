@@ -11,10 +11,13 @@ Copy `.env.example` to `.env` and fill every `REPLACE_WITH_…` value.
 | `NODE_ENV` | yes | `development` | `production` | Enables production behaviour; cookie `Secure` is controlled separately by `COOKIE_SECURE` |
 | `PORT` | no | `5000` | `5000` | Must match compose/gateway expectation (`api:5000`); change all three together or not at all |
 | `VITE_API_URL` | no | `""` | *(empty)* | Keep empty: same-origin `/api`. Only set for split-domain hosting (not this deployment) |
-| `CLIENT_ORIGIN` | yes | dev URL | `https://103.169.236.122,http://103.169.236.122,http://192.168.1.50` | Comma-separated allowlist for CORS + socket.io; each entry needs scheme + host and must match the URL users type |
-| `HTTP_PORT` / `HTTPS_PORT` | no | `80` / `443` | `80` / `443` | Host port bindings for HTTP and LAN HTTPS; router forwards WAN:80 → `HTTP_PORT` |
-| `HTTPS_PUBLIC_PORT` | no | `4433` | `4433` | Host port for the public Let's Encrypt listener; router forwards WAN:443 → this port, so the public URL stays `https://<public-ip>` |
-| `PUBLIC_IP` | yes (TLS) | — | `103.169.236.122` | The IP the Let's Encrypt certificate is issued for; certbot/gateway read it |
+| `CLIENT_ORIGIN` | yes | dev URL | `https://mis.designtreeconsultants.com:4443,https://103.169.236.122:4443,https://192.168.1.50,http://192.168.1.50` | Comma-separated allowlist for CORS + socket.io; each entry needs scheme + host (+ port when not 80/443) and must match the URL users type. Missing the `:4443` origin breaks sign-in from outside |
+| `HTTP_PORT` / `HTTPS_PORT` | no | `80` / `443` | `80` / `443` | Host port bindings for LAN HTTP and LAN HTTPS (internal CA certificate). WAN 80/443 belong to the mail service and are not forwarded here |
+| `HTTPS_PUBLIC_PORT` | no | `4433` | `4433` | Host port bound to the gateway's public HTTPS listener (4433). Reachable from outside only if the router forwards WAN:443 → it, which is not the case today |
+| `HTTPS_ALT_PORT` | no | `4443` | `4443` | Second host port bound to the same public listener. **This is the live public entry**: router WAN:4443 → host 4443, URL `https://<PUBLIC_DOMAIN>:4443` |
+| `PUBLIC_IP` | yes (TLS) | — | `103.169.236.122` | Certificate name when `PUBLIC_DOMAIN` is unset (IP certificate over HTTP-01, needs WAN:80). The gateway refuses to start without it either way |
+| `PUBLIC_DOMAIN` | no (set on this site) | — | `mis.designtreeconsultants.com` | When set, certbot gets a Let's Encrypt certificate for this name through a DNS TXT record (DNS-01) and the gateway serves it on the public listener. Needs an A record → `PUBLIC_IP`. Changing it requests a new certificate |
+| `DNS_WAIT_HOURS` | no | `72` | `72` | How long the DNS-01 hook waits for the TXT record to appear in public DNS before certbot gives up; it retries an hour later with a new value |
 | `CERTBOT_EMAIL` | yes (TLS) | — | `admin@example.com` | ACME account contact; certbot refuses to register without it |
 | `CERTBOT_STAGING` | no | `0` | `0` | `1` uses the Let's Encrypt staging CA (untrusted test certs) |
 | `COOKIE_SECURE` | no | `false` | `false` | Normally leave `false`: cookies are marked Secure automatically on HTTPS and non-Secure on HTTP LAN. `true` forces Secure everywhere |
@@ -43,8 +46,13 @@ Copy `.env.example` to `.env` and fill every `REPLACE_WITH_…` value.
 - `UPLOAD_DIR=/data/uploads` is fixed in `api/Dockerfile` (container path);
   the host side is `HOST_UPLOADS_DIR`. Do not set `UPLOAD_DIR` in `.env`.
 - Generate secrets with: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
-- Let's Encrypt issues for the **public IP only** (no domain). Public HTTPS
-  arrives on host `HTTPS_PUBLIC_PORT` (4433) via the router's WAN:443 forward.
+- Public certificate: with `PUBLIC_DOMAIN` set (this site), Let's Encrypt
+  issues for the domain via DNS-01. Certbot prints the TXT record to add and
+  writes it to `certs/letsencrypt/dns-challenge/PENDING.txt`, on first issue
+  and on every renewal (about every 60 days). Without `PUBLIC_DOMAIN` it falls
+  back to a short-lived public-IP certificate over HTTP-01 on WAN:80.
+- Public HTTPS arrives on host `HTTPS_ALT_PORT` (4443) via the router's
+  WAN:4443 forward. Host 4433 and 4443 reach the same gateway listener.
 - Let's Encrypt cannot issue certificates for private IPs. LAN
   `https://192.168.1.50` is served on host 443 by the internal bootstrap
   certificate; run `rollout\install-designtree-ca.bat` on each LAN PC to

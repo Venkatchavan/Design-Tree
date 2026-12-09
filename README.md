@@ -74,14 +74,22 @@ npm run test                  # api + web must already be running (see e2e/READM
 
 ## Production deployment (in-house Windows server, Docker)
 
-Direct IP access on 80 (HTTP) and 443 (HTTPS) — no domain, no Cloudflare.
-Public HTTPS uses a free Let's Encrypt certificate for the public IP, issued
-and renewed automatically by the `certbot` sidecar. LAN HTTPS stays on the
-internal CA certificate. Router must forward WAN:80 → host:80 and WAN:443 →
-host:4433; host 443 remains the LAN listener.
+No Cloudflare. Two entry points:
+
+| Users | URL | Certificate |
+|---|---|---|
+| Office (LAN) | `http://192.168.1.50` / `https://192.168.1.50` | internal DesignTree CA (host 443) |
+| Outside the office | `https://mis.designtreeconsultants.com:4443` | Let's Encrypt for the domain, DNS-01 (host 4443 → gateway 4433) |
+
+The public IP's ports 80/443 belong to the mail service, so the public URL
+carries `:4443`. The `certbot` sidecar issues and renews the domain
+certificate through a DNS TXT record (`PUBLIC_DOMAIN`), not over port 80.
+Without `PUBLIC_DOMAIN` it falls back to a short-lived certificate for the
+public IP (needs WAN:80 and WAN:443 → host 4433, which are not available
+today).
 
 ```
-browser ──80/443──▶ gateway ─┬─ /          SPA static files
+browser ──80/443/4443──▶ gateway ─┬─ /          SPA static files
                               ├─ /api/      api:5000 (cookie auth untouched)
                               ├─ /socket.io/ api:5000 (bell pushes, Upgrade headers)
                               └─ /dbadmin/  blocked (optional admin is host-loopback only)
@@ -104,18 +112,18 @@ docker compose run --rm api npm run seed   # one-shot superuser login (upsert, s
 
 Expect `docker compose ps` to show `mongo` + `api` as `healthy` and
 `gateway` + `certbot` as `running` (`dbadmin` stays off unless the profile is
-active). Users browse to the public
-IP (`https://103.169.236.122`, or `http://103.169.236.122` once WAN:80 is
-forwarded) or on LAN to `http://192.168.1.50` / `https://192.168.1.50`
-(install `rollout\install-designtree-ca.bat` once per LAN PC).
+active). Users outside the office browse to
+`https://mis.designtreeconsultants.com:4443`; office PCs use
+`http://192.168.1.50` / `https://192.168.1.50` (install
+`rollout\install-designtree-ca.bat` once per LAN PC).
 
 ## Data safety rules (read before touching docker)
 
 1. Uploads live on the **host HDD bind** (`D:\designtree-uploads`), never inside
    containers or images — they survive rebuilds *and* volume deletion.
    API cap is 10 MB per file; nginx allows 20 MB.
-2. MongoDB lives in the **host bind** `C:\DesignTree\mongo-data` — it survives
-   container removal/rebuild *and* `down -v` / `volume prune` (compose never
-   deletes bind-mounted host paths).
-3. Back up with `.\scripts\backup.ps1` before every upgrade (binds protect
-   against volume deletion, not content damage — manual by design).
+2. MongoDB lives in the Docker **named volume** `designtree_mongo-data`, not a
+   host folder. It survives container removal/rebuild and plain `down`, but
+   **`down -v` / `volume prune` delete it**. Never run either without a
+   verified backup (see `docs/BACKUP_RESTORE.md`).
+3. Back up with `.\scripts\backup.ps1` before every upgrade (manual by design).

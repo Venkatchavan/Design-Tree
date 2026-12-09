@@ -1,6 +1,16 @@
 # DesignTree — Internet (WAN) Access on TCP 8443
 ### Network / firewall / NAT checklist for the client IT team
 
+> **Superseded — kept for history only (5 Nov 2026 proposal).** Port 8443 was
+> never configured. The live setup uses **WAN TCP 4443** → host 4443 (gateway
+> public listener) and the domain `mis.designtreeconsultants.com` with a
+> Let's Encrypt certificate issued by DNS-01, which is option C in section 5
+> on port 4443 instead of 8443. Public URL:
+> `https://mis.designtreeconsultants.com:4443`. Current steps:
+> [`DEPLOYMENT.md`](DEPLOYMENT.md), [`ENVIRONMENT.md`](ENVIRONMENT.md),
+> [`OPERATIONS.md`](OPERATIONS.md). Do not apply the `.env` changes in
+> section 4 (`HTTPS_PUBLIC_PORT=8443`, stopping certbot).
+
 **Why this document exists.** Ports 80 and 443 on the public IP are already used by
 other services, so DesignTree will be published on **TCP 8443** instead.
 Users outside the office will open:

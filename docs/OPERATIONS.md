@@ -16,10 +16,13 @@ All commands run in PowerShell from the repo root (`C:\DesignTree`).
 
 ## Access map
 
-- App: public `http://103.169.236.122` / `https://103.169.236.122`
-  (trusted Let's Encrypt cert, router WAN:443 → host 4433) or LAN
-  `http://192.168.1.50` / `https://192.168.1.50` (internal bootstrap cert;
-  use HTTP on LAN or run `rollout\install-designtree-ca.bat` once per PC).
+- App, outside the office: `https://mis.designtreeconsultants.com:4443`
+  (Let's Encrypt domain certificate via DNS-01; router WAN:4443 → host 4443
+  → gateway 4433). The public IP's ports 80/443 belong to the mail service.
+- App, office LAN: `http://192.168.1.50` / `https://192.168.1.50` (internal
+  bootstrap cert; use HTTP on LAN or run `rollout\install-designtree-ca.bat`
+  once per PC). Office PCs should not use the public URL unless the router
+  supports NAT loopback.
   All roles, normal sign-in; nav is per-role from
   `GET /api/meta/bootstrap` — `superuser` sees HR only, `client`/`architect`
   see the project portal only.
@@ -36,18 +39,24 @@ All commands run in PowerShell from the repo root (`C:\DesignTree`).
   `403` (explicit policy for every client). Stop it after use with
   `docker compose stop mongo-express`.
 - MongoDB port is **not published** — there is no direct DB access from the LAN.
+- Client IPs: Docker Desktop's NAT makes every visitor reach the gateway as
+  the Docker gateway address (`172.18.0.1`), so nginx and the api cannot see
+  real client IPs. IP-based rules (nginx `allow`/`deny`, the per-IP login rate
+  limit) therefore act on all users together. Tell LAN and public traffic
+  apart by the host port they arrive on, not by IP.
 
 ## Troubleshooting
 
 | Symptom | Likely cause → fix |
 |---|---|
 | Signed in, then immediately logged out / API 401 | `COOKIE_SECURE=true` while browsing over HTTP → set `COOKIE_SECURE=false` in `.env` and `docker compose up -d --no-deps api` |
-| Public IP unreachable, LAN works | Router WAN forwards missing → WAN:80 → `192.168.1.50:80` and WAN:443 → `192.168.1.50:4433`; also allow TCP 80/443/4433 in Windows Firewall |
-| Public HTTPS still shows the mail webmail | WAN:443 is forwarded to the mail server, not this host - move it to `192.168.1.50:4433` or put a shared reverse proxy in front |
-| Certbot logs `Invalid response ... 404` | WAN:80 reaches another web server → point WAN:80 at `192.168.1.50:80`; certbot retries hourly |
+| Public URL unreachable, LAN works | Router forward WAN:4443 → `192.168.1.50:4443` missing, perimeter firewall policy missing, or Windows Firewall lacks TCP 4443. Test from a phone on mobile data, not office Wi-Fi |
+| Public URL times out from inside the office only | Router has no NAT loopback (hairpin) → office PCs use `http(s)://192.168.1.50` |
+| `https://103.169.236.122` (no port) shows the mail webmail | Expected: WAN 80/443 belong to the mail service. DesignTree is on `:4443` |
+| HTTPS warning on the public URL | Domain certificate not issued yet → `docker compose logs certbot`; if it shows `ACTION NEEDED: add DNS TXT record`, send `certs\letsencrypt\dns-challenge\PENDING.txt` to the DNS owner. Also check `PUBLIC_DOMAIN` and that users open the domain, not the bare IP (the certificate names the domain) |
+| Certbot logs `TXT record ... did not appear in time` | The DNS record was not added within `DNS_WAIT_HOURS` (72 h). Certbot retries hourly with a **new** value, so use the latest `PENDING.txt` |
 | HTTPS warning on LAN (`192.168.1.50`) | Expected: public CAs cannot certify private IPs → use `http://192.168.1.50`, or run `rollout\install-designtree-ca.bat` as admin and restart the browser |
-| HTTPS warning on public IP | Let's Encrypt cert not issued yet → check `docker compose logs certbot`, WAN:80, and WAN:443 → host 4433 |
-| API calls fail / CORS errors | `CLIENT_ORIGIN` allowlist doesn't include the URL in the address bar (each entry needs scheme+host, comma-separated for dual LAN+public) |
+| API calls fail / CORS errors | `CLIENT_ORIGIN` allowlist doesn't include the URL in the address bar (each entry needs scheme+host, plus `:4443` for the public URL; comma-separated) |
 | File upload fails | `client_max_body_size` (nginx, 20m) or API 10 MB cap; check `docker compose logs api` |
 | Bell badge doesn't update live | Socket push down — check `wss`/`/socket.io/` reaches api (nginx `Upgrade` headers; ad-blockers/VPNs sometimes block WS). Bell still refreshes every 60s via REST fallback, so nothing is lost |
 | Late sign-in modal (`You signed in after 9:45`) | Working-day login after 09:45 IST requires a late reason (`PATCH /api/attendance/reason`); Sundays/holidays exempt — fill the reason and continue |
