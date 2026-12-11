@@ -50,6 +50,7 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
   }, [team, added]);
   const setKnown = (fn) => setAdded((a) => fn(a));
   const [search, setSearch] = useState('');
+  const [focused, setFocused] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -81,10 +82,17 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
     if (emp) setKnown((k) => new Map(k).set(id, emp));
     setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   };
-  const listed = [...new Map([...ownPeople, ...known]).entries()]
-    .filter(([id]) => id !== myEmpId)
-    .sort(([a, x], [b, y]) => Number(picks.includes(b)) - Number(picks.includes(a)) || nameOf(x).localeCompare(nameOf(y)));
-  const results = (searchQ.data?.items ?? []).filter((e) => idOf(e) !== myEmpId);
+  // 09 Dec 2026: one search box. Own-team people filter instantly; company results
+  // (2+ characters) are labelled "outside my team". Picked people show as chips.
+  const needle = search.trim().toLowerCase();
+  const ownMatches = [...ownPeople.entries()]
+    .filter(([id, e]) => !picks.includes(id) && (!needle || [nameOf(e), e?.empId, e?.designation].filter(Boolean).join(' ').toLowerCase().includes(needle)))
+    .sort(([, x], [, y]) => nameOf(x).localeCompare(nameOf(y)))
+    .slice(0, 20);
+  const outsideMatches = (searchQ.data?.items ?? []).filter((e) => idOf(e) !== myEmpId && !ownPeople.has(idOf(e)) && !picks.includes(idOf(e)));
+  const chips = picks.map((id) => [id, ownPeople.get(id) ?? known.get(id)]);
+  const showResults = focused || needle.length > 0;
+  const pick = (e) => { toggle(idOf(e), e); setSearch(''); };
   const projectName = (t) => {
     const p = (t.projects ?? []).find((x) => idOf(x) === idOf(t.allocationProject)) ?? t.projects?.[0];
     return p?.name || p?.code || t.name || 'Project';
@@ -100,7 +108,7 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
   };
 
   return (
-    <Panel title="Select project team members" sub="The SPOC allocated these projects to you as Team Lead. Tick the people who will work on each one and save.">
+    <Panel title="Select project team members" sub="The SPOC allocated these projects to you as Team Lead. Search and add the people who will work on each one, then save.">
       <div className="field-grid">
         <div className="form-row">
           <label className="form-label" htmlFor="lead-team-project">Project · service</label>
@@ -109,43 +117,42 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
           </select>
         </div>
         <div className="form-row">
-          <label className="form-label" htmlFor="lead-team-search">Add someone outside my team</label>
-          <input id="lead-team-search" type="search" className="form-input" placeholder="Search name or employee ID" value={search} onChange={(e) => setSearch(e.target.value)} />
-          {search.trim().length > 1 && (
-            <div className="search-results">
-              {searchQ.isLoading ? <div className="search-result-row">Searching…</div>
-                : results.length === 0 ? <div className="search-result-row">No people match this search.</div>
-                : results.slice(0, 12).map((e) => (
-                  <div key={idOf(e)} className="search-result-row" role="button" tabIndex={0}
-                    onClick={() => { if (!picks.includes(idOf(e))) toggle(idOf(e), e); else setKnown((k) => new Map(k).set(idOf(e), e)); setSearch(''); }}
-                    onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}>
-                    {nameOf(e)}{e.designation ? ` · ${e.designation}` : ''}{picks.includes(idOf(e)) ? ' · selected' : ''}
+          <label className="form-label" htmlFor="lead-team-search">Add team members</label>
+          <input id="lead-team-search" type="search" className="form-input" placeholder="Search my team, or anyone in the company (name or employee ID)" autoComplete="off"
+            value={search} onChange={(e) => setSearch(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
+          {showResults && (
+            <div className="search-results" onMouseDown={(ev) => ev.preventDefault()}>
+              {ownMatches.map(([id, e]) => (
+                <div key={id} className="search-result-row" role="button" tabIndex={0} onClick={() => pick(e)} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}>
+                  {nameOf(e)}{e?.designation ? ` · ${e.designation}` : ''}
+                </div>
+              ))}
+              {needle.length > 1 && (searchQ.isLoading ? <div className="search-result-row">Searching…</div>
+                : outsideMatches.slice(0, 12).map((e) => (
+                  <div key={idOf(e)} className="search-result-row" role="button" tabIndex={0} onClick={() => pick(e)} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}>
+                    {nameOf(e)}{e.designation ? ` · ${e.designation}` : ''} <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>(outside my team)</span>
                   </div>
-                ))}
+                )))}
+              {ownMatches.length === 0 && (needle.length < 2 || (!searchQ.isLoading && outsideMatches.length === 0)) && <div className="search-result-row">No people match this search.</div>}
             </div>
           )}
         </div>
       </div>
       <div className="form-label" style={{ marginTop: 8 }}>Team members · {picks.length} selected</div>
-      {listed.length === 0 ? (
-        <EmptyState text="No saved team found for you. Search above to add the people working on this project." />
+      {chips.length === 0 ? (
+        <EmptyState text="No team members selected. Search above to add the people working on this project." />
       ) : (
-        <div style={{ display: 'flex', gap: '6px 16px', flexWrap: 'wrap', maxHeight: 260, overflowY: 'auto', padding: 4 }}>
-          {listed.map(([id, e]) => (
-            <span key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13, minWidth: 220 }}>
-              <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input type="checkbox" checked={picks.includes(id)} onChange={() => toggle(id)} />
-                {nameOf(e)}{e?.designation ? ` · ${e.designation}` : ''}
-              </label>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', maxHeight: 260, overflowY: 'auto', padding: 4 }}>
+          {chips.map(([id, e]) => (
+            <span key={id} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 13, padding: '3px 6px 3px 10px', border: '1px solid var(--border, #d0d5dd)', borderRadius: 999 }}>
+              {nameOf(e)}{e?.designation ? ` · ${e.designation}` : ''}
               {outside(id) && <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>(outside my team)</span>}
-              {outside(id) && picks.includes(id) && (
-                <button type="button" className="approve-btn" style={{ padding: '2px 8px', fontSize: 12 }} aria-label={`Remove ${nameOf(e)}`} onClick={() => remove(id)}>Remove</button>
-              )}
+              <button type="button" aria-label={`Remove ${nameOf(e)}`} onClick={() => remove(id)} style={{ background: 'none', border: 0, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 4px' }}>×</button>
             </span>
           ))}
         </div>
       )}
-      <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: '6px 0 0' }}>Added someone by mistake? Click Remove next to them (or untick them), then Save team members.</p>
+      <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: '6px 0 0' }}>Added someone by mistake? Click × on their chip, then Save team members.</p>
       {dirty && <p style={{ fontSize: 12.5, color: 'var(--amber-dark, #8c5900)', margin: '4px 0 0', fontWeight: 600 }}>Unsaved changes — click Save team members to apply them.</p>}
       {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
       {msg && <p style={{ fontSize: 13, color: 'var(--ink-muted)' }}>{msg}</p>}

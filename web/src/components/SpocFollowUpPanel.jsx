@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { spocApi } from '../lib/spocApi.js';
+import { rfiApi } from '../lib/functionsApi.js';
 import { calendarDays, today as todayIst } from '../lib/stageTimeline.js';
 import Panel from './Panel.jsx';
 import StatusPill from './StatusPill.jsx';
 import Modal from './Modal.jsx';
 import Tabs from './Tabs.jsx';
+import FollowUpRespond, { LastResponse } from './FollowUpRespond.jsx';
 
 // 04 Dec 2026 (DT-MIS Due Date Tracking): SPOC Dashboard → Pending & Follow-ups.
 // SPOCs add, edit, reschedule (reason mandatory), complete and reopen their
@@ -13,6 +15,7 @@ import Tabs from './Tabs.jsx';
 // Status is derived from the due date, refreshed on open and every minute, and
 // every change is written to the append-only Activity Log by the API.
 const TYPES = ['Meeting', 'Drawing Revision', 'Submission', 'Other'];
+const SERVICES = ['Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Fire', 'QS', 'QAQC', 'BIM', 'GBS', 'General'];
 const STATUSES = ['Upcoming', 'Due Today', 'Overdue', 'Completed'];
 const TONE = { Upcoming: 'blueprint', 'Due Today': 'amber', Overdue: 'rust', Completed: 'forest' };
 const ORDER = { Overdue: 0, 'Due Today': 1, Upcoming: 2, Completed: 3 };
@@ -40,18 +43,18 @@ function writeSeen(set) {
 
 const ErrorLine = ({ error }) => (error ? <div className="login-error" role="alert" style={{ display: 'block' }}>{error.message ?? String(error)}</div> : null);
 
-function FollowUpForm({ initial, options, onClose, onSaved }) {
+function FollowUpForm({ initial, options, lockedService, onClose, onSaved }) {
   const editing = !!initial;
   const [form, setForm] = useState(() => (initial ? {
     project: String(initial.project?._id ?? initial.project ?? ''), kind: initial.kind, item: initial.item,
-    assignee: String(initial.assignee ?? ''), dueDate: day(initial.dueDate), remarks: initial.remarks ?? '', reason: '',
-  } : { project: '', kind: '', item: '', assignee: '', dueDate: '', remarks: '', reason: '' }));
+    assignee: String(initial.assignee ?? ''), dueDate: day(initial.dueDate), service: initial.service ?? '', remarks: initial.remarks ?? '', reason: '',
+  } : { project: '', kind: '', item: '', assignee: '', dueDate: '', service: lockedService ?? '', remarks: '', reason: '' }));
   const [err, setErr] = useState('');
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const dateChanged = editing && form.dueDate && form.dueDate !== day(initial.dueDate);
   const save = useMutation({
     mutationFn: () => {
-      const body = { project: form.project, kind: form.kind, item: form.item.trim(), assignee: form.assignee, dueDate: form.dueDate, remarks: form.remarks.trim() };
+      const body = { project: form.project, kind: form.kind, item: form.item.trim(), assignee: form.assignee, dueDate: form.dueDate, service: form.service, remarks: form.remarks.trim() };
       if (!editing) return spocApi.followUpCreate(body);
       return spocApi.followUpUpdate(initial._id, { ...body, ...(dateChanged ? { reason: form.reason.trim() } : {}) });
     },
@@ -69,6 +72,7 @@ function FollowUpForm({ initial, options, onClose, onSaved }) {
   };
   const projects = options?.projects ?? [];
   const employees = options?.employees ?? [];
+  const serviceOptions = form.service && !SERVICES.includes(form.service) ? [...SERVICES, form.service] : SERVICES;
   return (
     <Modal title={editing ? 'Edit follow-up' : 'Add Follow-up'} onClose={onClose}>
       <form onSubmit={submit} noValidate>
@@ -85,6 +89,13 @@ function FollowUpForm({ initial, options, onClose, onSaved }) {
             <select id="fu-kind" className="filter-select" style={{ width: '100%' }} value={form.kind} onChange={(e) => set('kind', e.target.value)}>
               <option value="">Select type</option>
               {TYPES.map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </div>
+          <div className="form-row">
+            <label className="form-label" htmlFor="fu-service">Service</label>
+            <select id="fu-service" className="filter-select" style={{ width: '100%' }} value={form.service} disabled={!!lockedService} onChange={(e) => set('service', e.target.value)}>
+              <option value="">Not specified</option>
+              {serviceOptions.map((t) => <option key={t}>{t}</option>)}
             </select>
           </div>
           <div className="form-row" style={{ gridColumn: '1 / -1' }}>
@@ -219,10 +230,17 @@ function AlertList({ rows, today, tone }) {
 /**
  * `projectId` limits everything to one project (project page); without it the
  * SPOC sees all their projects and the DMH sees every SPOC's follow-ups.
+ * `service` (a label such as 'Structural') limits the list to one service and
+ * locks the service on new follow-ups (service tabs on the project page).
  */
-export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow-ups' }) {
+export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow-ups', service }) {
   const queryClient = useQueryClient();
-  const q = useQuery({ queryKey: ['spoc-follow-ups', projectId ?? 'all'], queryFn: () => spocApi.followUps(projectId), refetchInterval: 60000, refetchOnWindowFocus: true });
+  const q = useQuery({
+    queryKey: ['spoc-follow-ups', projectId ?? 'all', service ?? ''],
+    queryFn: () => spocApi.followUps(projectId, service ? { service } : {}),
+    refetchInterval: 60000,
+    refetchOnWindowFocus: true,
+  });
   const canEdit = !!q.data?.canEdit;
   const optionsQ = useQuery({ queryKey: ['spoc-follow-up-options'], queryFn: spocApi.followUpOptions, enabled: canEdit, staleTime: 300000 });
   const [view, setView] = useState('list');
@@ -230,7 +248,7 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
   const [fProject, setFProject] = useState('');
   const [fStatus, setFStatus] = useState('');
   const [fType, setFType] = useState('');
-  const [logProject, setLogProject] = useState(projectId ?? '');
+  const [fService, setFService] = useState('');
   const [dialog, setDialog] = useState(null); // { kind: 'add'|'edit'|'complete'|'history'|'alerts', f? }
   // Status is recomputed every minute even between refetches.
   const [tick, setTick] = useState(0);
@@ -245,18 +263,25 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
   const soon = sorted.filter((f) => f.st !== 'Completed' && f.st !== 'Overdue' && calendarDays(day(f.dueDate), today) <= 3);
   const projects = useMemo(() => [...new Map(items.map((f) => [String(f.project?._id ?? f.project), pname(f)])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [items]);
   const showSpoc = !projectId && !canEdit;
+  const me = q.data?.me ?? '';
+  const serviceChoices = useMemo(() => [...new Set([...SERVICES, ...items.map((f) => f.service).filter(Boolean)])], [items]);
 
   const needle = search.trim().toLowerCase();
   const shown = sorted.filter((f) => (!fProject || String(f.project?._id ?? f.project) === fProject)
     && (!fStatus || f.st === fStatus)
     && (!fType || f.kind === fType)
-    && (!needle || [pname(f), f.item, f.assigneeName, f.remarks, f.kind].some((v) => String(v ?? '').toLowerCase().includes(needle))));
+    && (!fService || (f.service ?? '') === fService)
+    && (!needle || [pname(f), f.item, f.assigneeName, f.remarks, f.kind, f.service].some((v) => String(v ?? '').toLowerCase().includes(needle))));
 
-  const activityQ = useQuery({
-    queryKey: ['spoc-follow-up-activity', 'project', logProject || projectId || 'all'],
-    queryFn: () => spocApi.followUpActivity({ project: logProject || projectId }),
-    enabled: view === 'log',
+  // "Awaiting response": RFIs of type 'Awaiting response' on the SPOC's projects.
+  const awaitingQ = useQuery({
+    queryKey: ['spoc-awaiting-response', projectId ?? 'all'],
+    queryFn: () => rfiApi.list(projectId ? { project: projectId } : {}),
+    enabled: canEdit && view === 'awaiting',
   });
+  const awaitingRows = useMemo(() => (awaitingQ.data?.items ?? [])
+    .filter((r) => String(r.type ?? '').trim().toLowerCase() === 'awaiting response' && r.status !== 'Closed')
+    .filter((r) => !service || ![r.service, r.team].some(Boolean) || [r.service, r.team].some((v) => String(v ?? '').toLowerCase() === service.toLowerCase())), [awaitingQ.data, service]);
 
   // First time an item is found overdue the SPOC gets a red pop-up (once per due date).
   const [seenTick, setSeenTick] = useState(0);
@@ -316,7 +341,7 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
         </div>
       </Panel>
 
-      <Tabs tabs={[{ key: 'list', label: 'Follow-ups' }, { key: 'log', label: 'Project Activity Log' }]} active={view} onChange={setView} />
+      {canEdit && <Tabs tabs={[{ key: 'list', label: 'Follow-ups' }, { key: 'awaiting', label: 'Awaiting response' }]} active={view} onChange={setView} />}
 
       {view === 'list' && (
         <Panel title="Follow-ups" sub={`${shown.length} of ${items.length} follow-ups`}>
@@ -336,6 +361,12 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
               <option value="">All types</option>
               {TYPES.map((t) => <option key={t}>{t}</option>)}
             </select>
+            {!service && (
+              <select className="filter-select" aria-label="Service" value={fService} onChange={(e) => setFService(e.target.value)}>
+                <option value="">All services</option>
+                {serviceChoices.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            )}
           </div>
           {!shown.length ? (
             <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>
@@ -346,7 +377,7 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
               <table className="data fu-stack">
                 <thead>
                   <tr>
-                    {!projectId && <th>Project</th>}<th>Type</th><th>Description / action</th><th>Assigned to</th>{showSpoc && <th>SPOC</th>}<th>Due date</th><th>Status</th><th>Remarks</th><th />
+                    {!projectId && <th>Project</th>}<th>Type</th>{!service && <th>Service</th>}<th>Description / action</th><th>Assigned to</th>{showSpoc && <th>SPOC</th>}<th>Due date</th><th>Status</th><th>Response</th><th>Remarks</th><th />
                   </tr>
                 </thead>
                 <tbody>
@@ -354,6 +385,7 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
                     <tr key={f._id} className={f.st === 'Overdue' ? 'fu-row-overdue' : undefined}>
                       {!projectId && <td data-label="Project">{pname(f)}</td>}
                       <td data-label="Type">{f.kind}</td>
+                      {!service && <td data-label="Service">{f.service || '—'}</td>}
                       <td data-label="Action">{f.item}</td>
                       <td data-label="Assigned to">{f.assigneeName || '—'}</td>
                       {showSpoc && <td data-label="SPOC">{f.spoc?.name || f.createdBy?.name || '—'}</td>}
@@ -364,6 +396,10 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
                       <td data-label="Status">
                         <StatusPill tone={TONE[f.st]}>{f.st}</StatusPill>
                         {f.st === 'Completed' && f.completedOn && <div style={{ ...mono, fontSize: 11.5, marginTop: 2 }}>{fmt(f.completedOn)}{f.completedBy?.name ? ` · ${f.completedBy.name}` : ''}</div>}
+                      </td>
+                      <td data-label="Response">
+                        <LastResponse f={f} />
+                        {me && String(f.assignee ?? '') === me && f.status === 'Open' && <div style={{ marginTop: 6 }}><FollowUpRespond f={f} /></div>}
                       </td>
                       <td data-label="Remarks">{f.remarks || '—'}</td>
                       <td data-label="">
@@ -382,24 +418,35 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
         </Panel>
       )}
 
-      {view === 'log' && (
-        <Panel
-          title="Project Activity Log"
-          sub="Every follow-up entry and update, newest first. Entries cannot be edited or deleted."
-          actions={!projectId && (
-            <select className="filter-select panel-search" aria-label="Activity log project" value={logProject} onChange={(e) => setLogProject(e.target.value)}>
-              <option value="">All projects</option>
-              {projects.map(([idv, name]) => <option key={idv} value={idv}>{name}</option>)}
-            </select>
+      {canEdit && view === 'awaiting' && (
+        <Panel title="Awaiting response" sub={`${awaitingRows.length} item${awaitingRows.length === 1 ? '' : 's'} waiting on someone else`}>
+          <ErrorLine error={awaitingQ.error} />
+          {awaitingQ.isLoading ? <p>Loading…</p> : !awaitingRows.length ? (
+            <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>Nothing awaiting response.</p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="data fu-stack">
+                <thead><tr><th>Project</th><th>Item</th><th>Waiting on</th><th>Raised by</th><th>Since</th><th>Status</th></tr></thead>
+                <tbody>
+                  {awaitingRows.map((r) => (
+                    <tr key={r._id}>
+                      <td data-label="Project">{r.project?.name || r.project?.code || '—'}</td>
+                      <td data-label="Item">{r.subject || r.description || '—'}</td>
+                      <td data-label="Waiting on">{r.assignedTo || r.raiserName || '—'}</td>
+                      <td data-label="Raised by">{r.raisedBy?.name || r.raiserName || '—'}</td>
+                      <td data-label="Since" style={mono}>{fmt(r.createdAt)}</td>
+                      <td data-label="Status"><StatusPill status={r.status}>{r.status}</StatusPill></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        >
-          <ErrorLine error={activityQ.error} />
-          {activityQ.isLoading ? <p>Loading…</p> : <ActivityTable rows={activityQ.data?.items ?? []} showProject={!projectId && !logProject} />}
         </Panel>
       )}
 
       {(dialog?.kind === 'add' || dialog?.kind === 'edit') && (
-        <FollowUpForm initial={dialog.f} options={optionsQ.data} onClose={close} onSaved={saved} />
+        <FollowUpForm initial={dialog.f} options={optionsQ.data} lockedService={service} onClose={close} onSaved={saved} />
       )}
       {dialog?.kind === 'complete' && <CompleteDialog f={dialog.f} today={today} onClose={close} onSaved={saved} />}
       {dialog?.kind === 'history' && (

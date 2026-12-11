@@ -281,7 +281,20 @@ function SignInOutPanel() {
     queryFn: () => attendanceApi.list(rangeParams(range.from, range.to)),
   });
   const holidays = useHolidayNames(range.from, range.to);
-  const rows = q.data?.items ?? [];
+  const [branch, setBranch] = useState('');
+  const [service, setService] = useState('');
+  const [team, setTeam] = useState('');
+  const branchOptionsQ = useBranchOptions();
+  const teamsQ = useQuery({ queryKey: ['hr-lead-teams'], queryFn: () => request('/api/teams/lead-teams'), retry: false });
+  const allRows = q.data?.items ?? [];
+  const branchChoices = [...new Set([...branchOptionItems(branchOptionsQ.data), ...allRows.map((r) => r.employee?.branch).filter(Boolean)])].sort();
+  const serviceChoices = [...new Set(allRows.map((r) => departmentLabel(r.employee?.department)).filter(Boolean))].sort();
+  const leadTeamItems = teamsQ.data?.items ?? [];
+  const teamIds = new Set(leadTeamItems.find((t) => t.lead._id === team)?.memberIds ?? []);
+  const rows = allRows.filter((r) =>
+    (!branch || r.employee?.branch === branch)
+    && (!service || departmentLabel(r.employee?.department) === service)
+    && (!team || teamIds.has(String(r.employee?._id))));
   const shownRows = show === 'extra'
     ? rows.filter((r) => isExtraDay(r, holidays))
     : show === 'holiday'
@@ -323,9 +336,30 @@ function SignInOutPanel() {
             <option value="missing">Missing reasons</option>
           </select>
         </div>
+        <div className="form-row" style={{ minWidth: 140, flex: '0 1 180px', marginBottom: 12 }}>
+          <label className="form-label">Branch</label>
+          <select className="filter-select" value={branch} onChange={(e) => setBranch(e.target.value)}>
+            <option value="">All branches</option>
+            {branchChoices.map((b) => <option key={b} value={b}>{b}</option>)}
+          </select>
+        </div>
+        <div className="form-row" style={{ minWidth: 140, flex: '0 1 180px', marginBottom: 12 }}>
+          <label className="form-label">Service</label>
+          <select className="filter-select" value={service} onChange={(e) => setService(e.target.value)}>
+            <option value="">All services</option>
+            {serviceChoices.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="form-row" style={{ minWidth: 180, flex: '0 1 240px', marginBottom: 12 }}>
+          <label className="form-label">Team</label>
+          <select className="filter-select" value={team} onChange={(e) => setTeam(e.target.value)}>
+            <option value="">All teams</option>
+            {leadTeamItems.map((t) => <option key={t.lead._id} value={t.lead._id}>{t.label}</option>)}
+          </select>
+        </div>
       </div>
       <div style={{ fontSize: 12, color: 'var(--ink-muted)', margin: '-4px 0 12px' }}>
-        {day ? day.label : `${rows.length} day record${rows.length === 1 ? '' : 's'} from ${range.from || 'the start'} to ${range.to || 'today'}${rows.length >= 1000 ? ' (first 1000 shown, narrow the range)' : ''}`}
+        {day ? day.label : `${rows.length} day record${rows.length === 1 ? '' : 's'} from ${range.from || 'the start'} to ${range.to || 'today'}${allRows.length >= 1000 ? ' (first 1000 shown, narrow the range)' : ''}`}
       </div>
       {q.isLoading ? (
         <EmptyState text="Loading…" />

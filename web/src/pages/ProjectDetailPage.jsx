@@ -1,24 +1,25 @@
 import EmployeeSelect from '../components/EmployeeSelect.jsx';
-import { SpocContacts, ProjectEdit, ProjectHold, CoordinationPanel } from '../components/ProjectUpdates.jsx';
+import { SpocContacts, ProjectEdit, ProjectHold } from '../components/ProjectUpdates.jsx';
 import StageApprovalPanel from '../components/StageApprovalPanel.jsx';
-import { DirectoryTab } from './MyCoordinationPage.jsx';
 import SpocMeetings from '../components/meetings/SpocMeetings.jsx';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { projectsApi, employeesApi, usersApi } from '../lib/api.js';
-import { discApi, drawingAckApi, gbsApi, peerApi, serviceDashboardApi, stageReviewApi, variationApi, visitsApi, weeklyReportApi, workItemApi } from '../lib/functionsApi.js';
+import { discApi, drawingAckApi, gbsApi, serviceDashboardApi, variationApi, visitsApi, weeklyReportApi, workItemApi } from '../lib/functionsApi.js';
 import { billingApi } from '../lib/phase3Api.js';
 import { deliverablesApi, drawingsApi, revisionsApi } from '../lib/workApi.js';
 import { summarizeRevisions } from '../lib/revisionSummary.js';
-import { displayStatus, displayTone, splitMeetings } from '../lib/meetingsLogic.js';
-import { manualStage, PROCESS_STAGES } from '../lib/processManual.js';
-import { varianceLabel, calendarDays } from '../lib/stageTimeline.js';
-import { serviceNames } from '../lib/services.js';
+import { manualStage } from '../lib/processManual.js';
+import { varianceLabel, calendarDays, stageMetrics } from '../lib/stageTimeline.js';
+import { serviceNames, committedServiceNames } from '../lib/services.js';
 import { meetingsApi } from '../lib/phase4bApi.js';
 import Panel from '../components/Panel.jsx';
 import ClientRfiPanel from '../components/ClientRfiPanel.jsx';
 import DbrWorkflowPanel from '../components/DbrWorkflowPanel.jsx';
+import ProjectDirectoryPanel from '../components/ProjectDirectoryPanel.jsx';
+import PeerReviewComments from '../components/PeerReviewComments.jsx';
+import QsServicePanel from '../components/QsServicePanel.jsx';
 import RevisionNotified from '../components/RevisionNotified.jsx';
 import ProjectDeliverables from '../components/ProjectDeliverables.jsx';
 import Tabs from '../components/Tabs.jsx';
@@ -37,14 +38,16 @@ const COORD_TABS = [
   { key: 'documents', label: 'Project Directory' },
   { key: 'meetings', label: 'Meetings' },
   { key: 'deliverables', label: 'Deliverables & drawings' },
+  { key: 'drawings', label: 'Drawings' },
   { key: 'revisions', label: 'Revision logs' },
   { key: 'pending', label: 'Pending & follow-up' },
-  { key: 'coordination', label: 'Coordination' },
+  { key: 'peer', label: 'Peer review' },
 ];
 
 const DOCUMENT_TABS = [
   { key: 'directory', label: 'Project Directory' },
   { key: 'dbr', label: 'DBR (Design Basis Report)' },
+  { key: 'soil', label: 'Soil Report' },
 ];
 
 function DbrDocumentPanel({ projectId }) {
@@ -79,13 +82,26 @@ function DbrDocumentPanel({ projectId }) {
   );
 }
 
-const TOP_TABS = [
-  { key: 'coordinator', label: 'Coordinator' },
-  ...SERVICE_TABS.map((s) => ({ key: s.key, label: s.label })),
-];
+// Peer review comments, the drawing log and variations are not service tabs for most logins:
+// the SPOC gets Coordinator + the service tabs + Variations; everyone else gets the service tabs.
+const SERVICE_ONLY_TABS = SERVICE_TABS.filter((s) => !['peer', 'drawings', 'variations'].includes(s.key)).map((s) => ({ key: s.key, label: s.label }));
+const SPOC_TOP_TABS = [{ key: 'coordinator', label: 'Coordinator' }, ...SERVICE_ONLY_TABS, { key: 'variations', label: 'Variations' }];
 
-// Services offered by the Stage timing dropdown (SMEPF).
-const TIMING_SERVICES = ['Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Fire'];
+// Stage status & timing panel: stage order, labels and the stages shown as "Not started"
+// placeholders once a single service is picked.
+const STAGE_CODES = ['CD', 'SD', 'DD', 'TD', 'GFC', 'GFC-SUPER'];
+const STAGE_LABELS = { CD: 'Concept (CD)', SD: 'Schematic (SD)', DD: 'Design development (DD)', TD: 'Tender (TD)', GFC: 'GFC: sub structure', 'GFC-SUPER': 'GFC: super structure' };
+const STAGE_PLACEHOLDERS = ['CD', 'SD', 'TD', 'GFC', 'GFC-SUPER'];
+const STAGE_ALIASES = { concept: 'CD', cd: 'CD', schematic: 'SD', sd: 'SD', 'design development': 'DD', dd: 'DD', tender: 'TD', td: 'TD' };
+const METRIC_TONES = { red: 'rust', green: 'forest', amber: 'amber', blue: 'blueprint', grey: 'neutral' };
+function stageCode(raw) {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (!v) return null;
+  if (STAGE_ALIASES[v]) return STAGE_ALIASES[v];
+  if (v.includes('gfc')) return v.includes('super') ? 'GFC-SUPER' : 'GFC';
+  return null;
+}
+const stageRank = (code) => (code ? STAGE_CODES.indexOf(code) : 99);
 const STAGE_ORDER = ['Preliminary concept', 'Concept', 'Schematic', 'Design development', 'Tender', 'GFC'];
 
 const DAY = 86400000;
@@ -284,11 +300,11 @@ export default function ProjectDetailPage({ bootstrap }) {
   const [allocService, setAllocService] = useState(SMEPF);
   const [teamLeadId, setTeamLeadId] = useState('');
   const [changingSpoc, setChangingSpoc] = useState(false);
-  const [top, setTop] = useState('coordinator');
+  const [top, setTop] = useState(() => (bootstrap?.role?.key === 'coordinator' ? 'coordinator' : SERVICE_ONLY_TABS[0].key));
   const [coord, setCoord] = useState('overview');
   const [documentsTab, setDocumentsTab] = useState('directory');
-  const [stageStatusFilter, setStageStatusFilter] = useState('');
-  const [timingService, setTimingService] = useState('');
+  const [stageService, setStageService] = useState('');
+  const [drawingService, setDrawingService] = useState('');
 
   const role = bootstrap?.role?.key ?? '';
   const q = useQuery({
@@ -297,6 +313,7 @@ export default function ProjectDetailPage({ bootstrap }) {
     refetchInterval: 10000,
   });
   const isAdmin = role === 'admin_billing';
+  const isSpoc = role === 'coordinator';
   const isTD = role === 'technical_director';
   const assignedProjectsQ = useQuery({
     queryKey: ['spoc-assigned-projects'],
@@ -339,11 +356,9 @@ export default function ProjectDetailPage({ bootstrap }) {
   const weeklyQ = useQuery({ queryKey: ['project-weekly', id], queryFn: () => weeklyReportApi.list({ project: id }), enabled: !!id, retry: false });
   const gbsQ = useQuery({ queryKey: ['project-gbs', id], queryFn: () => gbsApi.get(id), enabled: !!id, retry: false });
   const teamQ = useQuery({ queryKey: ['project-team', id], queryFn: () => projectsApi.team(id), enabled: !!id, retry: false });
-  const peersQ = useQuery({ queryKey: ['project-peers', id], queryFn: () => peerApi.list({ project: id }), enabled: !!id, retry: false });
   const discsQ = useQuery({ queryKey: ['project-discs', id], queryFn: () => discApi.list({ project: id }), enabled: !!id, retry: false });
   const variationsQ = useQuery({ queryKey: ['project-variations', id], queryFn: () => variationApi.list({ project: id }), enabled: !!id, retry: false });
   const dashboardsQ = useQuery({ queryKey: ['project-service-dashboards', id], queryFn: () => serviceDashboardApi.list({ project: id }), enabled: !!id, retry: false });
-  const stageReviewsQ = useQuery({ queryKey: ['project-stage-reviews', id], queryFn: () => stageReviewApi.list({ project: id }), enabled: !!id, retry: false });
   const drawingAcksQ = useQuery({ queryKey: ['project-drawing-acks', id], queryFn: () => drawingAckApi.list({ project: id }), enabled: !!id, retry: false });
 
   const activate = useMutation({
@@ -428,12 +443,6 @@ export default function ProjectDetailPage({ bootstrap }) {
   const pid = String(id);
   const ofProject =(items) => (items ?? []).filter((r) => idOf(r.project) === pid);
   const stages = ofProject(stagesQ.data?.items);
-  const filteredStages = stages.filter((stage) => {
-    if (!stageStatusFilter) return true;
-    const status = String(stage.currentStatus ?? '').trim().toLowerCase();
-    if (stageStatusFilter === 'on-hold') return ['on hold', 'onhold', 'paused'].includes(status);
-    return status !== '' && !['on hold', 'onhold', 'paused', 'completed', 'cancelled'].includes(status);
-  });
   const drawings = ofProject(drawingsQ.data?.items);
   const revisions = ofProject(revisionsQ.data?.items);
   const deliverables = ofProject(deliverablesQ.data?.items);
@@ -441,11 +450,9 @@ export default function ProjectDetailPage({ bootstrap }) {
   const workItemRows = ofProject(listOf(workItemsQ.data));
   const visitRows = ofProject(visitsQ.data?.items);
   const weeklyRows = ofProject(weeklyQ.data?.items);
-  const peerRows = ofProject(listOf(peersQ.data));
   const discRows = ofProject(listOf(discsQ.data));
   const variationRows = ofProject(listOf(variationsQ.data));
   const serviceDashboards = ofProject(listOf(dashboardsQ.data));
-  const stageReviewRows = ofProject(listOf(stageReviewsQ.data));
   const drawingAckIds = new Set(listOf(drawingAcksQ.data).map((a) => String(a.drawing)));
   const scope = project.scope ?? [];
   const totalFee = scope.reduce((s, r) => s + (Number(r.fee) || 0), 0);
@@ -461,29 +468,6 @@ export default function ProjectDetailPage({ bootstrap }) {
       .filter((a) => String(a.status ?? '') !== 'Completed')
       .map((a) => ({ ...a, meetingTitle: m.title, meetingDate: m.date })),
   );
-  // Technical Director's Meetings sub-tab reads every action (open + done).
-  const allActions = meetings.flatMap((m) =>
-    (m.actions ?? []).map((a) => ({ ...a, meetingTitle: m.title, meetingDate: m.date })),
-  );
-  // Same split as the left-nav Meetings log: past meetings move to the log
-  // even before the SPOC marks them held.
-  const { upcoming: upcomingMeetingsList, log: meetingLogList } = splitMeetings(meetings);
-  const meetingAttendees = (m) => (m.invites ?? [])
-    .map((v) => {
-      const e = v.employee ?? v;
-      return typeof e === 'object' ? ([e.firstName, e.lastName].filter(Boolean).join(' ') || e.empId || '') : String(e ?? '');
-    })
-    .filter(Boolean)
-    .join(', ') || '—';
-  const meetingSummary = (m) => {
-    const mom = m.mom && typeof m.mom === 'object' ? m.mom : {};
-    return mom.discussion?.trim() || mom.decisions?.trim() || (typeof m.momDoc === 'string' ? m.momDoc : '') || '—';
-  };
-  const actionOwner = (a) => {
-    const o = a.owner;
-    if (o && typeof o === 'object') return empName(o) ?? '—';
-    return o ?? a.service ?? '—';
-  };
   const last7 = Date.now() - 7 * DAY;
   const revisionsLast7 = revisions.filter((r) => Date.parse(r.dateRaised ?? r.createdAt) >= last7).length;
   const meetingsLast7 = meetings.filter((m) => Date.parse(m.date) >= last7).length;
@@ -507,21 +491,6 @@ export default function ProjectDetailPage({ bootstrap }) {
   const mapsQuery = addressLine || loc.label || '';
   const mapsUrl = mapsQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}` : null;
   const locationText = [loc.label, loc.city, loc.state].filter(Boolean).join(', ');
-
-  // Technical Director's Coordination sub-tab: one Coordination log panel
-  // (Date / Channel / Topic / Deadline / Status) built from live revisions.
-  const coordinationRows = [...revisions]
-    .sort((a, b) => String(b.dateRaised ?? b.createdAt ?? '').localeCompare(String(a.dateRaised ?? a.createdAt ?? '')))
-    .map((r) => {
-      const cleared = String(r.status ?? '') === 'Cleared';
-      const due = r.resubmissionDue ? new Date(r.resubmissionDue) : null;
-      const overdue = !cleared && due && !Number.isNaN(due.getTime())
-        && due < new Date(new Date().toISOString().slice(0, 10));
-      return {
-        ...r,
-        coordStatus: cleared ? 'Resolved' : overdue ? 'Overdue - alert sent' : (r.status ?? 'Open'),
-      };
-    });
 
   const revisionLogPanel = (
     <Panel title="Revision logs" sub="By stage · client and architect revisions are the ones eligible for additional billing">
@@ -566,84 +535,57 @@ export default function ProjectDetailPage({ bootstrap }) {
     return status || '—';
   };
 
-  const overviewDelay = (s) => {
-    const lower = String(s?.currentStatus ?? '').toLowerCase();
-    if (lower === 'on hold' || lower === 'onhold' || lower === 'paused') return 'On hold — awaiting input';
-    if (lower === 'revision' || lower === 'revision requested') return 'Awaiting resubmission';
-    const n = Number(s?.delayDays ?? 0);
-    return n > 0 ? `Tracking ${n} days behind` : 'On time';
-  };
-
-  // Reconciled 5-stage schedule: durations derived live from StageStatus
-  // (createdAt → plannedCompletion = planned days, createdAt → updatedAt = actual days).
-  const RECONCILED_SCHEDULE = ['Concept', 'Schematic', 'Tender', 'GFC - sub structure', 'GFC - super structure'];
-  const reconciledMatches = (slot, raw) => {
-    const v = String(raw ?? '').trim().toLowerCase();
-    if (slot === 'Concept') return ['concept', 'cd', 'preliminary concept'].includes(v);
-    if (slot === 'Schematic') return ['schematic', 'sd'].includes(v);
-    if (slot === 'Tender') return ['tender', 'td', 'design development', 'dd'].includes(v);
-    if (slot === 'GFC - sub structure') return v.includes('gfc') && (v.includes('sub') || v === 'gfc');
-    if (slot === 'GFC - super structure') return v.includes('gfc') && (v.includes('super') || v === 'gfc');
-    return false;
-  };
-  const daysBetween = (a, b) => {
-    const t1 = Date.parse(a);
-    const t2 = Date.parse(b);
-    if (Number.isNaN(t1) || Number.isNaN(t2)) return null;
-    return Math.round((t2 - t1) / DAY);
-  };
-  const median = (nums) => {
-    if (nums.length === 0) return null;
-    const sorted = [...nums].sort((x, y) => x - y);
-    return sorted[Math.floor(sorted.length / 2)];
-  };
-  const stageTimingRows = RECONCILED_SCHEDULE.map((slot) => {
-    const rows = stages.filter((s) => reconciledMatches(slot, s.stage));
-    if (rows.length === 0) return { stage: slot, planned: '—', actual: 'Not started', variance: '—' };
-    const plannedDurations = rows
-      .map((s) => daysBetween(s.createdAt, s.plannedCompletion))
-      .filter((n) => n != null && n >= 0);
-    const completedDurations = rows
-      .filter((s) => String(s.currentStatus ?? '').toLowerCase() === 'completed')
-      .map((s) => daysBetween(s.createdAt, s.updatedAt ?? s.plannedCompletion))
-      .filter((n) => n != null && n >= 0);
-    const plannedMedian = median(plannedDurations);
-    const actualMedian = median(completedDurations);
-    const planned = plannedMedian != null ? `${plannedMedian} days` : '—';
-    let actual = 'Not started';
-    let variance = '—';
-    if (actualMedian != null && plannedMedian != null) {
-      actual = `${actualMedian} days`;
-      const diff = actualMedian - plannedMedian;
-      variance = diff === 0 ? 'On time' : `${diff > 0 ? '+' : ''}${diff} days`;
-    } else if (actualMedian != null) {
-      actual = `${actualMedian} days`;
-    } else if (rows.some((s) => ['in progress', 'inprogress', 'ongoing', 'revision', 'on hold'].includes(String(s.currentStatus ?? '').toLowerCase()))) {
-      actual = 'Ongoing';
+  // Stage status & timing (all roles): StageStatus records in stage order. With one service
+  // picked, the stages that service has not started yet are listed as placeholders.
+  const stageServiceOptions = [...new Set([
+    ...committedServiceNames(project),
+    ...stages.map((s) => serviceNames([s.service])[0]),
+  ].filter(Boolean))];
+  const stageSourceRows = stages
+    .filter((s) => !stageService || serviceNames([s.service])[0] === stageService)
+    .map((s) => ({ s, code: stageCode(s.stage) }));
+  const stageEntries = [
+    ...stageSourceRows,
+    ...(stageService
+      ? STAGE_PLACEHOLDERS.filter((code) => !stageSourceRows.some((r) => r.code === code)).map((code) => ({ placeholder: true, code }))
+      : []),
+  ].sort((a, b) => stageRank(a.code) - stageRank(b.code) || String(a.s?.service ?? '').localeCompare(String(b.s?.service ?? '')));
+  const stageTimingRows = stageEntries.map((entry) => {
+    if (entry.placeholder) {
+      return {
+        _id: `placeholder-${entry.code}`,
+        stage: STAGE_LABELS[entry.code],
+        service: stageService,
+        planned: '—',
+        actual: 'Not submitted',
+        variance: '—',
+        progress: 'Not started',
+        status: <StatusPill tone="neutral">Not started</StatusPill>,
+      };
     }
-    return { stage: slot, planned, actual, variance };
+    const { s, code } = entry;
+    const onHold = ['on hold', 'onhold', 'paused'].includes(String(s.currentStatus ?? '').trim().toLowerCase());
+    const metrics = stageMetrics(s);
+    const late = (calendarDays(s.actualCompletion, s.plannedCompletion) ?? 0) > 0;
+    return {
+      _id: s._id,
+      stage: code ? STAGE_LABELS[code] : (s.stage || '—'),
+      service: serviceNames([s.service])[0] ?? s.service ?? '—',
+      planned: s.plannedCompletion ? fmtDate(s.plannedCompletion) : '—',
+      actual: s.actualCompletion ? fmtDate(s.actualCompletion) : 'Not submitted',
+      variance: s.actualCompletion && s.plannedCompletion
+        ? <StatusPill tone={late ? 'rust' : 'forest'}>{varianceLabel(s.actualCompletion, s.plannedCompletion)}</StatusPill>
+        : '—',
+      progress: overviewProgress(s),
+      status: onHold
+        ? <StatusPill tone="amber">On hold</StatusPill>
+        : metrics.label === '—' ? '—' : <StatusPill tone={METRIC_TONES[metrics.color] ?? 'neutral'}>{metrics.label}</StatusPill>,
+    };
   });
 
-  // 03 Dec 2026: Stage timing → Services (S/M/E/P/F). The process-manual date is the
-  // stage's planned completion; the submitted date is the PTL's recorded actual
-  // completion; variance = submitted − process-manual date, in calendar days.
-  const stageRank = (s) => { const i = PROCESS_STAGES.indexOf(manualStage(s.stage)); return i < 0 ? 99 : i; };
-  const serviceStageRows = !timingService ? [] : stages
-    .filter((s) => serviceNames([s.service])[0] === timingService)
-    .sort((a, b) => stageRank(a) - stageRank(b) || String(a.stage ?? '').localeCompare(String(b.stage ?? '')))
-    .map((s) => {
-      const late = (calendarDays(s.actualCompletion, s.plannedCompletion) ?? 0) > 0;
-      return {
-        _id: s._id,
-        stage: manualStage(s.stage) || s.stage || '—',
-        progress: s.confirmationStatus === 'TD Approved' ? 'Approved' : (s.currentStatus || s.progressStatus || 'Not started'),
-        manualDate: s.plannedCompletion ? fmtDate(s.plannedCompletion) : '—',
-        submitted: s.actualCompletion ? fmtDate(s.actualCompletion) : 'Not submitted',
-        variance: s.actualCompletion && s.plannedCompletion
-          ? <StatusPill tone={late ? 'rust' : 'forest'}>{varianceLabel(s.actualCompletion, s.plannedCompletion)}</StatusPill>
-          : '—',
-      };
-    });
+  // Coordinator → Drawings: the project's drawing log, filtered by service.
+  const drawingServiceOptions = [...new Set(drawings.map((d) => serviceNames([d.service])[0] ?? d.service).filter(Boolean))];
+  const drawingLogRows = drawings.filter((d) => !drawingService || (serviceNames([d.service])[0] ?? d.service) === drawingService);
 
   // Coordination log — schematic and tender only.
   const schematicTenderLog = [...meetings]
@@ -788,7 +730,33 @@ export default function ProjectDetailPage({ bootstrap }) {
 
       <BimSection project={project} />
 
+      <Panel
+        title="Stage status & timing"
+        sub="Planned against actual completion, with variance, progress and status — by stage"
+        actions={(
+          <select className="form-input panel-search" aria-label="Service" value={stageService} onChange={(e) => setStageService(e.target.value)}>
+            <option value="">Services: all</option>
+            {stageServiceOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        )}
+      >
+        <DataTable
+          columns={[
+            { key: 'stage', label: 'Stage' },
+            ...(stageService ? [] : [{ key: 'service', label: 'Service' }]),
+            { key: 'planned', label: 'Planned' },
+            { key: 'actual', label: 'Actual' },
+            { key: 'variance', label: 'Variance' },
+            { key: 'progress', label: 'Progress' },
+            { key: 'status', label: 'Status' },
+          ]}
+          rows={stageTimingRows}
+          emptyText="No stage status recorded for this project yet."
+        />
+      </Panel>
+
       {isAdmin ? (
+        <>
         <Panel title="Revision Logs">
           {revisionsQ.isLoading || drawingsQ.isLoading || stagesQ.isLoading ? (
             <EmptyState text="Loading revision summary…" />
@@ -838,6 +806,15 @@ export default function ProjectDetailPage({ bootstrap }) {
             </>
           )}
         </Panel>
+        <QsServicePanel
+          areaOnly
+          projectId={id}
+          codes={SERVICE_TABS.find((t) => t.key === 'qs')?.codes ?? []}
+          dashboard={serviceDashboards.find((d) => d.service === 'QS')}
+          principalTeamLeads={project.principalTeamLeads}
+          role={role}
+        />
+        </>
       ) : (
         <>
       <Panel title="Open this project for a team">
@@ -945,9 +922,9 @@ export default function ProjectDetailPage({ bootstrap }) {
 
 
       <StageApprovalPanel projectId={id} role={role} />
-      <Tabs tabs={TOP_TABS} active={top} onChange={setTop} />
+      <Tabs tabs={isSpoc ? SPOC_TOP_TABS : SERVICE_ONLY_TABS} active={top} onChange={setTop} />
 
-      {top === 'coordinator' && (
+      {isSpoc && top === 'coordinator' && (
         <>
           <Tabs tabs={coordTabs} active={coord} onChange={setCoord} />
 
@@ -957,7 +934,7 @@ export default function ProjectDetailPage({ bootstrap }) {
           </Panel>
           )}
           {coord === 'documents' && <>
-            {role === 'coordinator' && (
+            {isSpoc && (
               <div className="form-row" style={{ maxWidth: 360, marginBottom: 12 }}>
                 <label className="form-label" htmlFor="spoc-documents-project">Project</label>
                 <select
@@ -978,94 +955,28 @@ export default function ProjectDetailPage({ bootstrap }) {
             )}
             <Tabs tabs={DOCUMENT_TABS} active={documentsTab} onChange={setDocumentsTab} />
             {documentsTab === 'directory' && <>
-              <><div>{role==='coordinator'&&<SpocContacts key={id} project={project}/>}</div><DirectoryTab myAllocs={teamQ.data?.allocations ?? []} activeProjects={[project]} activeLoading={teamQ.isLoading} canEdit={role === 'coordinator'} /></>
-              {/* 02 Nov 2026: SPOCs no longer see the project team roster here. */}
-              {role !== 'coordinator' && <Panel title="Project team"><DataTable columns={[
-                { key: 'service', label: 'Service' }, { key: 'team', label: 'Team' },
-                { key: 'name', label: 'Member', render: r => empName(r.employee) },
-                { key: 'designation', label: 'Designation', render: r => r.employee?.designation ?? '—' },
-                { key: 'experience', label: 'Experience', render: r => r.employee?.experience ?? '—' },
-              ]} rows={teamQ.data?.members ?? []} emptyText="No team members allocated." /></Panel>}
+              <div>{isSpoc && <SpocContacts key={id} project={project} />}</div>
+              <ProjectDirectoryPanel projectId={id} canAddMembers={isSpoc} />
             </>}
             {/* 13 Nov 2026: DBR workflow — TL enters / reviews and forwards, the SPOC
-                shares with the client and records feedback, directors see the status. */}
-            {documentsTab === 'dbr' && <>
+                shares and records the response, directors see the status. The Soil Report
+                runs the same workflow as its own document (09 Dec 2026). */}
+            {(documentsTab === 'dbr' || documentsTab === 'soil') && <>
               <DbrWorkflowPanel
+                key={documentsTab}
                 projectId={id}
-                mode={role === 'coordinator' ? 'spoc' : ['team_lead', 'assoc_technical_director'].includes(role) ? 'tl' : 'view'}
+                mode={isSpoc ? 'spoc' : ['team_lead', 'assoc_technical_director'].includes(role) ? 'tl' : 'view'}
                 members={[...new Map((teamQ.data?.members ?? []).map((m) => m.employee).filter((e) => e && typeof e === 'object').map((e) => [idOf(e), e])).values()]}
                 clientEmail={project.contacts?.client?.email ?? ''}
+                docType={documentsTab === 'soil' ? 'Soil Report' : 'DBR'}
+                contacts={project.contacts}
               />
-              <DbrDocumentPanel projectId={id} />
+              {documentsTab === 'dbr' && <DbrDocumentPanel projectId={id} />}
             </>}
           </>}
           {coord === 'rfis' && rfiLogRoles.includes(role) && <ClientRfiPanel projectId={id} mode={role === 'coordinator' ? 'spoc' : 'log'} />}
           {coord === 'overview' && (
             <>
-              <div className="form-row" style={{ maxWidth: 260, marginBottom: 12 }}>
-                <label className="form-label" htmlFor="stage-live-status-filter">Live status</label>
-                <select
-                  id="stage-live-status-filter"
-                  className="filter-select"
-                  value={stageStatusFilter}
-                  onChange={(event) => setStageStatusFilter(event.target.value)}
-                >
-                  <option value="">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="on-hold">On hold</option>
-                </select>
-              </div>
-              <Panel title="Stage & Service-wise Status" sub="Progress & completion, and delay / submission status — by service and stage, covering every service tracked on the Board & Leadership dashboard">
-                <DataTable
-                  columns={[
-                    { key: 'service', label: 'Service', render: (s) => s.service ?? '—' },
-                    { key: 'stage', label: 'Stage', render: (s) => s.stage ?? '—' },
-                    { key: 'progress', label: 'Progress / completion', render: (s) => overviewProgress(s) },
-                    { key: 'delay', label: 'Delay / submission status', render: (s) => overviewDelay(s) },
-                  ]}
-                  rows={filteredStages}
-                  emptyText="No stage status recorded for this project yet."
-                />
-              </Panel>
-
-              <Panel
-                title="Stage timing"
-                sub={timingService
-                  ? `${timingService} · stage by stage · variance = submitted date − process-manual date`
-                  : 'Planned vs. actual, per the reconciled 5-stage schedule'}
-                actions={(
-                  <select className="form-input panel-search" aria-label="Services" value={timingService} onChange={(e) => setTimingService(e.target.value)}>
-                    <option value="">Services: all (reconciled)</option>
-                    {TIMING_SERVICES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                )}
-              >
-                {timingService ? (
-                  <DataTable
-                    columns={[
-                      { key: 'stage', label: 'Stage' },
-                      { key: 'progress', label: 'Progress' },
-                      { key: 'manualDate', label: 'Actual date (process manual)' },
-                      { key: 'submitted', label: 'Submitted date' },
-                      { key: 'variance', label: 'Variance' },
-                    ]}
-                    rows={serviceStageRows}
-                    emptyText={`No ${timingService} stages recorded for this project yet.`}
-                  />
-                ) : (
-                  <DataTable
-                    columns={[
-                      { key: 'stage', label: 'Stage' },
-                      { key: 'planned', label: 'Planned' },
-                      { key: 'actual', label: 'Actual' },
-                      { key: 'variance', label: 'Variance' },
-                    ]}
-                    rows={stageTimingRows}
-                    emptyText="No stage timing recorded for this project yet."
-                  />
-                )}
-              </Panel>
-
               {revisionLogPanel}
 
               <Panel title="Coordination log - schematic and tender">
@@ -1098,67 +1009,8 @@ export default function ProjectDetailPage({ bootstrap }) {
             </>
           )}
 
-          {coord === 'coordination' && <CoordinationPanel projectId={id} canEdit={['coordinator','design_mgmt_head','technical_director'].includes(role)}/>}
-          {coord === 'coordination' && (
-            isTD ? (
-            <Panel title="Coordination log">
-              <DataTable
-                columns={[
-                  { key: 'date', label: 'Date', render: (r) => fmtDate(r.dateRaised ?? r.createdAt) },
-                  { key: 'channel', label: 'Channel', render: (r) => r.raisedBy ?? '—' },
-                  { key: 'topic', label: 'Topic', render: (r) => r.details ?? r.drawing ?? '—' },
-                  { key: 'deadline', label: 'Deadline', render: (r) => fmtDate(r.resubmissionDue) },
-                  {
-                    key: 'status',
-                    label: 'Status',
-                    render: (r) => (
-                      <StatusPill tone={r.coordStatus === 'Resolved' ? 'forest' : String(r.coordStatus).startsWith('Overdue') ? 'rust' : statusTone(r.coordStatus)}>
-                        {r.coordStatus}
-                      </StatusPill>
-                    ),
-                  },
-                ]}
-                rows={coordinationRows}
-                emptyText="No coordination items logged for this project yet."
-              />
-            </Panel>
-            ) : (
-            <Panel title="Open coordination items" sub="Revisions raised by client, architect, PMC or internal teams that are not yet cleared">
-              <DataTable
-                columns={[
-                  { key: 'stage', label: 'Stage', render: (r) => r.stage ?? '—' },
-                  { key: 'item', label: 'Item', render: (r) => r.details ?? r.drawing ?? '—' },
-                  { key: 'raisedBy', label: 'Raised by', render: (r) => r.raisedBy ?? '—' },
-                  { key: 'raised', label: 'Raised', render: (r) => fmtDate(r.dateRaised ?? r.createdAt) },
-                  { key: 'days', label: 'Days open', render: (r) => daysOpen(r.dateRaised ?? r.createdAt) },
-                  { key: 'status', label: 'Status', render: (r) => r.status ?? '—' },
-                ]}
-                rows={openRevisions}
-                emptyText="No open coordination items for this project."
-              />
-            </Panel>
-            )
-          )}
-
           {coord === 'pending' && <SpocFollowUpPanel projectId={id} />}
           {coord === 'pending' && (
-            isTD ? (
-            <Panel title="Pending and follow-up" sub="By source">
-              <DataTable
-                columns={[
-                  { key: 'item', label: 'Item', render: (r) => r.item },
-                  { key: 'source', label: 'Source', render: (r) => r.source },
-                  { key: 'since', label: 'Since', render: (r) => fmtDate(r.since) },
-                  { key: 'days', label: 'Days waiting', render: (r) => daysOpen(r.since) },
-                ]}
-                rows={[
-                  ...openRevisions.map((r) => ({ item: r.details ?? '—', source: r.raisedBy ?? 'Internal', since: r.dateRaised ?? r.createdAt })),
-                  ...openActions.map((a) => ({ item: a.text ?? '—', source: a.service ?? 'Meeting action', since: a.meetingDate })),
-                ]}
-                emptyText="Nothing pending or awaiting follow-up for this project."
-              />
-            </Panel>
-            ) : (
             <Panel title="Pending and follow-up" sub="Open revisions and meeting action items">
               <DataTable
                 columns={[
@@ -1175,88 +1027,11 @@ export default function ProjectDetailPage({ bootstrap }) {
                 emptyText="Nothing pending or awaiting follow-up for this project."
               />
             </Panel>
-            )
           )}
 
-          {coord === 'meetings' && (
-            isTD ? (
-            <>
-              <Panel title="Meeting schedule">
-                <DataTable
-                  columns={[
-                    { key: 'date', label: 'Date', render: (m) => fmtDate(m.date) },
-                    { key: 'time', label: 'Time', render: (m) => [m.startTime, m.endTime].filter(Boolean).join('–') || '—' },
-                    { key: 'topic', label: 'Topic', render: (m) => m.title ?? '—' },
-                    { key: 'attendees', label: 'Attendees', render: (m) => meetingAttendees(m) },
-                    { key: 'join', label: 'Join', render: (m) => (m.link ? <a href={m.link} target="_blank" rel="noreferrer">Join</a> : '—') },
-                  ]}
-                  rows={upcomingMeetingsList}
-                  emptyText="No upcoming meetings."
-                />
-              </Panel>
-              <Panel title="Meeting log / MoM" sub="Meetings move here automatically once they are held">
-                {meetingsQ.isError ? (
-                  <p role="alert" style={{ fontSize: 13, color: 'var(--rust, #b42318)' }}>
-                    Could not load meetings: {meetingsQ.error?.message ?? 'unknown error'}
-                  </p>
-                ) : (
-                <DataTable
-                  columns={[
-                    { key: 'date', label: 'Date', render: (m) => fmtDate(m.date) },
-                    { key: 'topic', label: 'Topic', render: (m) => m.title ?? '—' },
-                    { key: 'status', label: 'Status', render: (m) => <StatusPill tone={displayTone(displayStatus(m))}>{displayStatus(m)}</StatusPill> },
-                    { key: 'summary', label: 'Summary', render: (m) => meetingSummary(m) },
-                  ]}
-                  rows={meetingLogList}
-                  emptyText={meetingsQ.isLoading ? 'Loading meetings…' : 'No meetings in the log yet.'}
-                />
-                )}
-              </Panel>
-              <Panel title="Action items">
-                <DataTable
-                  columns={[
-                    { key: 'action', label: 'Action', render: (a) => a.text ?? '—' },
-                    { key: 'owner', label: 'Owner', render: (a) => actionOwner(a) },
-                    { key: 'due', label: 'Due', render: (a) => fmtDate(a.due) },
-                    { key: 'status', label: 'Status', render: (a) => <StatusPill tone={statusTone(a.status)}>{a.status ?? '—'}</StatusPill> },
-                  ]}
-                  rows={allActions}
-                  emptyText="No action items for this project."
-                />
-              </Panel>
-            </>
-            ) : (
-            <SpocMeetings projectId={id} readOnly={role !== 'coordinator'} />
-            )
-          )}
+          {coord === 'meetings' && <SpocMeetings projectId={id} logOnly />}
 
           {coord === 'deliverables' && (
-            isTD ? (
-            <Panel title="Drawing register" sub="Drawing numbers apply from GFC stage onward - earlier stages are tracked by title">
-              <DataTable
-                columns={[
-                  { key: 'service', label: 'Service', render: (d) => d.service ?? '—' },
-                  { key: 'stage', label: 'Stage', render: (d) => d.stage ?? '—' },
-                  { key: 'drawingNo', label: 'Drawing no.', render: (d) => d.drawingNo ?? '—' },
-                  { key: 'title', label: 'Title', render: (d) => d.title ?? '—' },
-                  { key: 'date', label: 'Date', render: (d) => fmtDate(d.date ?? d.createdAt) },
-                  { key: 'issuedTo', label: 'To', render: (d) => d.issuedTo ?? '—' },
-                  { key: 'method', label: 'Method', render: (d) => d.method ?? '—' },
-                  { key: 'type', label: 'Type', render: (d) => d.submission ?? d.submissionType ?? '—' },
-                  {
-                    key: 'status',
-                    label: 'Status',
-                    render: (d) => {
-                      const s = drawingAckIds.has(String(d._id ?? d.id ?? '')) ? 'Acknowledged' : (d.status ?? '—');
-                      return <StatusPill tone={statusTone(s)}>{s}</StatusPill>;
-                    },
-                  },
-                ]}
-                rows={drawings}
-                emptyText="No drawings submitted for this project yet."
-              />
-            </Panel>
-            ) : (
             <>
               <Panel title="Deliverables">
                 <DataTable
@@ -1291,8 +1066,38 @@ export default function ProjectDetailPage({ bootstrap }) {
                 />
               </Panel>
             </>
-            )
           )}
+
+          {coord === 'drawings' && (
+            <Panel
+              title="Drawing log"
+              sub="Drawings submitted for this project — pick a service to narrow the log"
+              actions={(
+                <select className="form-input panel-search" aria-label="Service" value={drawingService} onChange={(e) => setDrawingService(e.target.value)}>
+                  <option value="">Services: all</option>
+                  {drawingServiceOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              )}
+            >
+              <DataTable
+                columns={[
+                  { key: 'service', label: 'Service', render: (d) => d.service ?? '—' },
+                  { key: 'stage', label: 'Stage', render: (d) => d.stage ?? '—' },
+                  { key: 'drawingNo', label: 'Drawing no.', render: (d) => d.drawingNo ?? '—' },
+                  { key: 'title', label: 'Title', render: (d) => d.title ?? '—' },
+                  { key: 'rev', label: 'Rev', render: (d) => d.rev ?? '—' },
+                  { key: 'date', label: 'Date', render: (d) => fmtDate(d.date ?? d.createdAt) },
+                  { key: 'issuedTo', label: 'To', render: (d) => d.issuedTo ?? '—' },
+                  { key: 'method', label: 'Method', render: (d) => d.method ?? '—' },
+                  { key: 'ack', label: 'Ack.', render: (d) => (drawingAckIds.has(String(d._id ?? d.id ?? '')) ? 'Received' : 'Pending') },
+                ]}
+                rows={drawingLogRows}
+                emptyText="No drawings submitted for this project yet."
+              />
+            </Panel>
+          )}
+
+          {coord === 'peer' && <PeerReviewComments projectId={id} />}
 
           {coord === 'revisions' && revisionLogPanel}
 
@@ -1328,18 +1133,16 @@ export default function ProjectDetailPage({ bootstrap }) {
           key={activeService.key}
           service={activeService}
           project={project}
-          stages={stages}
+          subTabs={!isSpoc}
           drawings={drawings}
           workItems={workItemRows}
           visitRows={visitRows}
           weeklyRows={weeklyRows}
           gbsItem={gbsQ.data?.item}
           teamBundle={teamQ.data}
-          peerRows={peerRows}
           variations={variationRows}
           role={role}
           serviceDashboards={serviceDashboards}
-          stageReviews={stageReviewRows}
           employees={listOf(employees.data)}
           discrepancies={discRows}
           drawingAcks={drawingAckIds}

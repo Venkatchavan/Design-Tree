@@ -24,6 +24,7 @@ const DASHBOARD_WRITERS = [
   'qaqc_head',
   'technical_director',
   'executive_director',
+  'admin_billing',
 ];
 
 router.get('/', requireInternal(), listServiceDashboards);

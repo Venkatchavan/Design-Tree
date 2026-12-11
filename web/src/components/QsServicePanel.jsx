@@ -12,6 +12,7 @@ import { principalLeadRows } from '../lib/projectRoster.js';
 
 // Mirrors the server write lists; superusers pass server-side.
 const DASHBOARD_WRITERS = new Set([
+  'admin_billing',
   'founding_director',
   'working_director',
   'qs',
@@ -47,7 +48,9 @@ const isSet = (v) => v != null && v !== '';
 const str = (v) => String(v ?? '').trim() || undefined;
 const num = (v) => (v === '' || v == null ? undefined : Number(v));
 
-export default function QsServicePanel({ projectId, codes, dashboard, principalTeamLeads, workItems, role, readOnly = false }) {
+// areaOnly: Admin's view — just the BOQ / work-order area figures and the area revision
+// history (with the editor), without the QS team and work-item tabs.
+export default function QsServicePanel({ projectId, codes = [], dashboard, principalTeamLeads, workItems, role, readOnly = false, areaOnly = false }) {
   const d = dashboard ?? {};
   const canEdit = DASHBOARD_WRITERS.has(role) && !readOnly;
   const canItems = ITEM_WRITERS.has(role) && !readOnly;
@@ -195,26 +198,30 @@ export default function QsServicePanel({ projectId, codes, dashboard, principalT
 
       {canEdit && !draft && (
         <button type="button" className="approve-btn" style={{ marginBottom: 12 }} onClick={startEdit}>
-          Edit QS details
+          {areaOnly ? 'Edit project area' : 'Edit QS details'}
         </button>
       )}
 
       {draft && (
-        <Panel title="Edit QS details">
+        <Panel title={areaOnly ? 'Edit project area' : 'Edit QS details'}>
           <form onSubmit={submitDraft}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
-              <div className="form-row" style={{ marginBottom: 0 }}>
-                <label className="form-label">Technical director</label>
-                <input className="form-input" value={draft.technicalDirector} onChange={setDraftField('technicalDirector')} />
-              </div>
-              <div className="form-row" style={{ marginBottom: 0 }}>
-                <label className="form-label">Designers</label>
-                <input type="number" min="0" className="form-input" value={draft.designers} onChange={setDraftField('designers')} />
-              </div>
-              <div className="form-row" style={{ marginBottom: 0 }}>
-                <label className="form-label">Drafters</label>
-                <input type="number" min="0" className="form-input" value={draft.drafters} onChange={setDraftField('drafters')} />
-              </div>
+              {!areaOnly && (
+                <>
+                  <div className="form-row" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Technical director</label>
+                    <input className="form-input" value={draft.technicalDirector} onChange={setDraftField('technicalDirector')} />
+                  </div>
+                  <div className="form-row" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Designers</label>
+                    <input type="number" min="0" className="form-input" value={draft.designers} onChange={setDraftField('designers')} />
+                  </div>
+                  <div className="form-row" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Drafters</label>
+                    <input type="number" min="0" className="form-input" value={draft.drafters} onChange={setDraftField('drafters')} />
+                  </div>
+                </>
+              )}
               <div className="form-row" style={{ marginBottom: 0 }}>
                 <label className="form-label">BOQ built-up area (sq.ft)</label>
                 <input type="number" min="0" className="form-input" value={draft.boqBuiltUpArea} onChange={setDraftField('boqBuiltUpArea')} />
@@ -286,6 +293,7 @@ export default function QsServicePanel({ projectId, codes, dashboard, principalT
         </Panel>
       )}
 
+      {!areaOnly && (
       <Panel title="Team">
         <div className="field-grid">
           <Field label="Technical director" value={d.technicalDirector} />
@@ -294,6 +302,7 @@ export default function QsServicePanel({ projectId, codes, dashboard, principalT
           <Field label="Drafters" value={d.drafters} />
         </div>
       </Panel>
+      )}
 
       <Panel title="BOQ built-up area" sub="Entered by QS once quantities are finalized">
         <div className="field-grid">
@@ -340,9 +349,9 @@ export default function QsServicePanel({ projectId, codes, dashboard, principalT
         )}
       </Panel>
 
-      <Tabs tabs={QS_TABS} active={tab} onChange={setTab} />
+      {!areaOnly && <Tabs tabs={QS_TABS} active={tab} onChange={setTab} />}
 
-      {tab === 'overview' && (
+      {!areaOnly && tab === 'overview' && (
         <>
           <div className="kpi-grid cols-4">
             <KpiCard label="Total work items" value={items.length} accent="blueprint" />
@@ -366,7 +375,7 @@ export default function QsServicePanel({ projectId, codes, dashboard, principalT
         </>
       )}
 
-      {tab === 'worklog' && (
+      {!areaOnly && tab === 'worklog' && (
         <Panel title="Work log" sub="All logged BOQ and BBS work items for this project">
           {canItems && !itemForm && (
             <button type="button" className="approve-btn" style={{ marginBottom: 12 }} onClick={() => setItemForm(true)}>
@@ -443,7 +452,7 @@ export default function QsServicePanel({ projectId, codes, dashboard, principalT
         </Panel>
       )}
 
-      {tab === 'review' && (
+      {!areaOnly && tab === 'review' && (
         <Panel title="Team lead review queue" sub={`${ptl || 'Principal team lead'} to review`}>
           <DataTable
             columns={[

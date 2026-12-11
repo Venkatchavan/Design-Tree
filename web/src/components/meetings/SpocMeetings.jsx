@@ -594,11 +594,13 @@ function ProjectHistoryTab({ meetings, onOpen }) {
 // extraTabs: [{ key, label, render }] — extra sub-tabs added after the standard ones.
 // initialTab: the sub-tab shown first. Team Leads and ATDs (readOnly shell) can
 // still schedule meetings and manage the ones they scheduled.
-export default function SpocMeetings({ projectId, readOnly = false, extraTabs = [], initialTab = 'dashboard' }) {
+// logOnly: a single read-only view (meeting log, then action items) with no header and
+// no Schedule / Sudden buttons — used inside a project's Meetings tab.
+export default function SpocMeetings({ projectId, readOnly = false, extraTabs = [], initialTab = 'dashboard', logOnly = false }) {
   const roleQ = useQuery({ queryKey: ['bootstrap'], queryFn: bootstrapApi });
   const roleKey = roleQ.data?.role?.key;
-  const canManage = !readOnly && roleKey === 'coordinator';
-  const selfScheduler = ['team_lead', 'assoc_technical_director'].includes(roleKey);
+  const canManage = !readOnly && !logOnly && roleKey === 'coordinator';
+  const selfScheduler = !logOnly && ['team_lead', 'assoc_technical_director'].includes(roleKey);
   const canSchedule = canManage || selfScheduler;
   const meQ = useQuery({ queryKey: ['me'], queryFn: meApi, enabled: selfScheduler });
   const meId = String(meQ.data?.user?.id ?? '');
@@ -633,6 +635,21 @@ export default function SpocMeetings({ projectId, readOnly = false, extraTabs = 
   function gotoAll(p) {
     setPreset(p);
     setTab('all');
+  }
+
+  if (logOnly) {
+    return (
+      <>
+        {listQ.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{listQ.error.message}</div>}
+        {listQ.isLoading ? <Panel title="Meetings"><EmptyState text="Loading…" /></Panel> : (
+          <>
+            <AllMeetingsTab meetings={meetings} projects={projects} preset={null} onOpen={setDetailId} />
+            <ActionItemsTab readOnly meetings={meetings} onOpen={setDetailId} notify={toast.success} />
+          </>
+        )}
+        {detailId && <MeetingDetailModal meetingId={detailId} onClose={() => setDetailId(null)} />}
+      </>
+    );
   }
 
   return (

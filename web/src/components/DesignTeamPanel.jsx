@@ -4,7 +4,7 @@ import Panel from './Panel.jsx';
 import DataTable from './DataTable.jsx';
 import Field from './Field.jsx';
 import StatusPill from './StatusPill.jsx';
-import { discApi, serviceDashboardApi } from '../lib/functionsApi.js';
+import { serviceDashboardApi } from '../lib/functionsApi.js';
 import { dateInput, fmtDashDate } from '../lib/dates.js';
 import { principalLeadRows } from '../lib/projectRoster.js';
 
@@ -16,22 +16,13 @@ const DASHBOARD_WRITERS = new Set([
   'technical_director',
   'executive_director',
 ]);
-// Mirrors the write list on the discrepancy API; superusers pass server-side.
-const COORDINATION_WRITERS = new Set(['founding_director', 'working_director', 'executive_director', 'team_lead', 'qaqc']);
-
 const SCOPE_STATUSES = ['Not Started', 'In Progress', 'Completed', 'On Hold'];
-const COORD_STATUSES = ['Open', 'In Progress', 'Closed'];
-const COORD_LABELS = { Open: 'Open', 'In Progress': 'In Progress', Closed: 'Resolved' };
-const WITH_OPTIONS = ['Structural', 'Electrical', 'Mechanical', 'Plumbing', 'Fire', 'QS', 'QAQC', 'GBS', 'BIM', 'Peer review', 'Architect', 'Client'];
-
-export default function DesignTeamPanel({ projectId, service, dashboard, principalTeamLeads, teamMembers, employees, drawings, acks, discrepancies, role, readOnly = false }) {
+export default function DesignTeamPanel({ projectId, service, dashboard, principalTeamLeads, teamMembers, employees, drawings, acks, role, readOnly = false }) {
   const codes = service.codes;
   const d = dashboard ?? {};
   const canEdit = DASHBOARD_WRITERS.has(role) && !readOnly;
-  const canRecord = COORDINATION_WRITERS.has(role) && !readOnly;
   const qc = useQueryClient();
   const [draft, setDraft] = useState(null);
-  const [coordForm, setCoordForm] = useState(null);
 
   const ptl = principalLeadRows(principalTeamLeads)
     .filter((t) => codes.includes(String(t.service ?? '')))
@@ -47,18 +38,6 @@ export default function DesignTeamPanel({ projectId, service, dashboard, princip
       qc.invalidateQueries({ queryKey: ['project-service-dashboards', projectId] });
     },
   });
-  const recordCoordination = useMutation({
-    mutationFn: (body) => discApi.create(body),
-    onSuccess: () => {
-      setCoordForm(null);
-      qc.invalidateQueries({ queryKey: ['project-discs', projectId] });
-    },
-  });
-  const updateCoordination = useMutation({
-    mutationFn: ({ id, status }) => discApi.update(id, { status }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['project-discs', projectId] }),
-  });
-
   function startEdit() {
     setDraft({
       technicalDirector: d.technicalDirector ?? '',
@@ -90,35 +69,7 @@ export default function DesignTeamPanel({ projectId, service, dashboard, princip
     });
   }
 
-  const [coordWith, setCoordWith] = useState('');
-  const [coordIssue, setCoordIssue] = useState('');
-  const [coordStatus, setCoordStatus] = useState('Open');
-
-  function submitCoordination(e) {
-    e.preventDefault();
-    recordCoordination.mutate({
-      project: projectId,
-      discipline: service.label,
-      withDiscipline: coordWith,
-      issue: coordIssue.trim(),
-      status: coordStatus,
-    });
-  }
-
-  const coordRows = (discrepancies ?? [])
-    .filter((x) => codes.includes(String(x.discipline ?? '')) || codes.includes(String(x.withDiscipline ?? '')))
-    .map((x) => {
-      const mine = codes.includes(String(x.discipline ?? ''));
-      return {
-        _id: x._id,
-        date: x.raised ?? x.createdAt,
-        with: mine ? (x.withDiscipline || '—') : (x.discipline || '—'),
-        issue: x.issue,
-        status: x.status ?? 'Open',
-      };
-    });
-
-  const error = saveDashboard.error?.message ?? recordCoordination.error?.message ?? updateCoordination.error?.message;
+  const error = saveDashboard.error?.message;
 
   return (
     <>
@@ -252,69 +203,6 @@ export default function DesignTeamPanel({ projectId, service, dashboard, princip
           ]}
           rows={drawings}
           emptyText="No drawings submitted for this service yet."
-        />
-      </Panel>
-
-      <Panel title="Open coordination items">
-        {canRecord && !coordForm && (
-          <button type="button" className="approve-btn" style={{ marginBottom: 12 }} onClick={() => setCoordForm(true)}>
-            + Record coordination item
-          </button>
-        )}
-        {coordForm && (
-          <form onSubmit={submitCoordination} style={{ marginBottom: 14 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
-              <div className="form-row" style={{ marginBottom: 0 }}>
-                <label className="form-label">With</label>
-                <select className="filter-select" style={{ width: '100%' }} required value={coordWith} onChange={(e) => setCoordWith(e.target.value)}>
-                  <option value="">Select…</option>
-                  {WITH_OPTIONS.filter((o) => o !== service.label).map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              </div>
-              <div className="form-row" style={{ marginBottom: 0 }}>
-                <label className="form-label">Item</label>
-                <input className="form-input" required value={coordIssue} onChange={(e) => setCoordIssue(e.target.value)} />
-              </div>
-              <div className="form-row" style={{ marginBottom: 0 }}>
-                <label className="form-label">Status</label>
-                <select className="filter-select" style={{ width: '100%' }} value={coordStatus} onChange={(e) => setCoordStatus(e.target.value)}>
-                  {COORD_STATUSES.map((s) => <option key={s} value={s}>{COORD_LABELS[s]}</option>)}
-                </select>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-              <button type="submit" className="btn-primary" disabled={recordCoordination.isPending || !coordWith || !coordIssue.trim()}>
-                {recordCoordination.isPending ? 'Saving…' : 'Record item'}
-              </button>
-              <button type="button" className="approve-btn" onClick={() => setCoordForm(null)}>Cancel</button>
-            </div>
-          </form>
-        )}
-        <DataTable
-          columns={[
-            { key: 'date', label: 'Date', render: (r) => fmtDashDate(r.date, '2-digit') },
-            { key: 'with', label: 'With', render: (r) => r.with },
-            { key: 'issue', label: 'Item', render: (r) => r.issue || '—' },
-            {
-              key: 'status',
-              label: 'Status',
-              render: (r) =>
-                canRecord ? (
-                  <select
-                    className="filter-select"
-                    value={r.status}
-                    disabled={updateCoordination.isPending}
-                    onChange={(e) => updateCoordination.mutate({ id: r._id, status: e.target.value })}
-                  >
-                    {COORD_STATUSES.map((s) => <option key={s} value={s}>{COORD_LABELS[s]}</option>)}
-                  </select>
-                ) : (
-                  COORD_LABELS[r.status] ?? r.status
-                ),
-            },
-          ]}
-          rows={coordRows}
-          emptyText="No open coordination items for this service."
         />
       </Panel>
     </>

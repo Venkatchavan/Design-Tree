@@ -275,3 +275,20 @@ export const spocContactsSchema = z
     peerReview: contact,
   })
   .strict();
+
+// PUT /api/projects/:id/directory-members — SPOC working members shown in the
+// automatic Project Directory. The array replaces the saved list.
+export const directoryMembersSchema = z
+  .object({
+    members: z
+      .array(
+        z
+          .object({
+            service: z.string().trim().min(1),
+            employee: objectId,
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict();

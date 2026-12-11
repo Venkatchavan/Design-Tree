@@ -109,6 +109,19 @@ const projectSchema = new mongoose.Schema(
         _id: false,
       },
     ],
+    // 09 Dec 2026: working members the SPOC adds to the project's automatic Project
+    // Directory (directory only — not fed into Teams, hours or notifications).
+    directoryMembers: [
+      {
+        service: { type: String, trim: true },
+        employee: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
+        name: { type: String, trim: true },
+        designation: { type: String, trim: true },
+        addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        addedAt: { type: Date },
+        _id: false,
+      },
+    ],
     contacts: {
       client: { type: contactSchema },
       architect: { type: contactSchema },

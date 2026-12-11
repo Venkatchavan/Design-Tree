@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 // append-only FollowUpActivity table.
 export const FOLLOW_UP_TYPES = ['Meeting', 'Drawing Revision', 'Submission', 'Other'];
 export const FOLLOW_UP_STATUSES = ['Open', 'Completed'];
+export const FOLLOW_UP_RESPONSES = ['Acknowledged', 'In Progress', 'Done', 'Need More Info'];
 
 // Records saved before 04 Dec used these values; migrateLegacyFollowUps maps them.
 export const LEGACY_KINDS = { 'Meeting commitment': 'Meeting', 'Revision follow-up': 'Drawing Revision', 'Submission follow-up': 'Submission' };
@@ -30,6 +31,16 @@ const spocFollowUpSchema = new mongoose.Schema(
     item: { type: String, trim: true, required: true, maxlength: 1000 },
     assignee: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
     assigneeName: { type: String, trim: true, maxlength: 120 },
+    // 09 Dec 2026: service the follow-up belongs to (Structural, Mechanical, ...; optional).
+    service: { type: String, trim: true, maxlength: 40 },
+    // The assignee's latest answer (Acknowledged / In Progress / Done / Need More Info).
+    lastResponse: {
+      status: { type: String, enum: FOLLOW_UP_RESPONSES },
+      note: { type: String, trim: true, maxlength: 1000 },
+      at: Date,
+      by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      byName: { type: String, trim: true },
+    },
     dueDate: { type: Date, required: true, index: true },
     origDue: { type: Date, immutable: true },
     remarks: { type: String, trim: true, maxlength: 1000 },

@@ -58,6 +58,8 @@ const MY_MEETINGS_SUBTAB_ROLES = ['technical_director', 'associate_director'];
 
 export default function MyMeetingsPage({ viewKey, bootstrap }) {
   if (viewKey === 'meetings') {
+    // SPOC: full scheduling workspace across all of the SPOC's projects.
+    if (bootstrap?.role?.key === 'coordinator') return <SpocMeetings />;
     const withMine = MY_MEETINGS_SUBTAB_ROLES.includes(bootstrap?.role?.key);
     return <SpocMeetings readOnly extraTabs={withMine ? [{ key: 'mine', label: 'My meetings', render: () => <EmployeeMeetings embedded /> }] : []} />;
   }

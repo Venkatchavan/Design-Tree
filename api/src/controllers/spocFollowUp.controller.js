@@ -4,9 +4,9 @@ import { isSuperRole } from '../config/roles.js';
 import { Employee } from '../models/Employee.js';
 import { FollowUpActivity } from '../models/FollowUpActivity.js';
 import { Project } from '../models/Project.js';
-import { FOLLOW_UP_TYPES, LEGACY_KINDS, SpocFollowUp } from '../models/SpocFollowUp.js';
+import { FOLLOW_UP_RESPONSES, FOLLOW_UP_TYPES, LEGACY_KINDS, SpocFollowUp } from '../models/SpocFollowUp.js';
 import { User } from '../models/User.js';
-import { notify } from '../models/Notification.js';
+import { notify, userIdsForEmployees } from '../models/Notification.js';
 import { sendMail } from '../services/mailer.js';
 import { projectScopeIds } from '../utils/projectScope.js';
 
@@ -24,12 +24,17 @@ const fields = {
   item: z.string().trim().min(1, 'Description / action required is mandatory.').max(1000),
   assignee: id,
   dueDate: z.string().regex(DAY, 'Due date is mandatory.'),
+  service: z.string().trim().max(40).optional(),
   remarks: z.string().trim().max(1000).optional(),
 };
 const createSchema = z.object(fields).strict();
 const updateSchema = z.object({
   ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.optional()])),
   reason: z.string().trim().max(500).optional(),
+}).strict();
+const respondSchema = z.object({
+  status: z.enum(FOLLOW_UP_RESPONSES),
+  note: z.string().trim().max(1000).optional(),
 }).strict();
 const completeSchema = z.object({
   completedOn: z.string().regex(DAY, 'Enter the completion date.'),
@@ -119,20 +124,38 @@ const populateList = (q) => q
   .populate('completedBy', 'name')
   .populate('revisions.by', 'name');
 
-// GET /api/spoc/follow-ups?project=
+// The logged-in user's Employee id ('' when the login has no HR record).
+async function myEmployee(user) {
+  const u = await User.findById(user.id).select('employee').lean();
+  return u?.employee ? String(u.employee) : '';
+}
+const escapeRegex = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// GET /api/spoc/follow-ups?project=&service=&assignedToMe=true
 export async function listFollowUps(req, res, next) {
   try {
     await migrateLegacyFollowUps();
     const project = String(req.query.project ?? '');
+    const service = String(req.query.service ?? '').trim();
     if (project && !/^[0-9a-fA-F]{24}$/.test(project)) return res.status(400).json({ message: 'Invalid project.' });
+    const me = await myEmployee(req.user);
+    // 09 Dec 2026: follow-ups assigned to the signed-in person, whatever project they sit on.
+    if (req.query.assignedToMe === 'true') {
+      const mine = me ? { assignee: me } : { _id: { $in: [] } };
+      await runFollowUpAlerts(new Date(), mine);
+      const today = istDayKey();
+      const items = await populateList(SpocFollowUp.find(mine).sort({ dueDate: 1, _id: 1 })).lean();
+      return res.json({ items: items.map((f) => serialize(f, today)), total: items.length, today, canEdit: false, me });
+    }
     const ids = await scope(req.user);
     if (project && ids && !ids.includes(project)) return res.status(404).json({ message: 'Project not found.' });
     const filter = project ? { project } : ids ? { project: { $in: ids } } : {};
+    if (service) filter.service = new RegExp(`^${escapeRegex(service)}$`, 'i');
     // "Became overdue" is recorded the first time an item is found overdue.
     await runFollowUpAlerts(new Date(), filter);
     const today = istDayKey();
     const items = await populateList(SpocFollowUp.find(filter).sort({ dueDate: 1, _id: 1 })).lean();
-    return res.json({ items: items.map((f) => serialize(f, today)), total: items.length, today, canEdit: canWrite(req.user) });
+    return res.json({ items: items.map((f) => serialize(f, today)), total: items.length, today, canEdit: canWrite(req.user), me });
   } catch (err) { return next(err); }
 }
 
@@ -182,6 +205,22 @@ async function assigneeOf(eid) {
   return e ? empName(e) : null;
 }
 
+// Tell the person a follow-up is assigned to (bell + push). Best-effort.
+async function notifyAssignee(f, verb) {
+  try {
+    if (!f.assignee) return;
+    const project = await Project.findById(f.project?._id ?? f.project).select('name code').lean();
+    await notify({
+      users: await userIdsForEmployees([f.assignee]),
+      project: f.project?._id ?? f.project,
+      link: { view: 'project-detail', id: String(f.project?._id ?? f.project) },
+      type: 'follow-up',
+      title: `Follow-up ${verb}: ${f.kind}${project ? ` (${project.name || project.code})` : ''}`,
+      detail: `${f.item} · due ${dayOf(f.dueDate)}`,
+    });
+  } catch { /* best-effort */ }
+}
+
 // POST /api/spoc/follow-ups
 export async function createFollowUp(req, res, next) {
   try {
@@ -194,11 +233,12 @@ export async function createFollowUp(req, res, next) {
     const due = asDate(b.dueDate);
     const doc = await SpocFollowUp.create({
       project: b.project, kind: b.kind, item: b.item, assignee: b.assignee, assigneeName,
-      dueDate: due, origDue: due, remarks: b.remarks || undefined, status: 'Open',
+      dueDate: due, origDue: due, service: b.service || undefined, remarks: b.remarks || undefined, status: 'Open',
       spoc: req.user.id, createdBy: req.user.id,
     });
     await logEntries(doc, req.user, [['Follow-up created',
-      [`Type: ${b.kind}`, `Assigned to: ${assigneeName}`, `Original due date: ${b.dueDate}`, b.remarks ? `Remarks: ${b.remarks}` : ''].filter(Boolean).join(' · ')]]);
+      [`Type: ${b.kind}`, b.service ? `Service: ${b.service}` : '', `Assigned to: ${assigneeName}`, `Original due date: ${b.dueDate}`, b.remarks ? `Remarks: ${b.remarks}` : ''].filter(Boolean).join(' · ')]]);
+    await notifyAssignee(doc, 'assigned to you');
     return res.status(201).json({ item: doc });
   } catch (err) { return next(err); }
 }
@@ -224,12 +264,14 @@ export async function updateFollowUp(req, res, next) {
     const b = parsed.data;
     const entries = [];
     const changes = [];
+    let tellAssignee = false;
 
     if (b.dueDate && b.dueDate !== dayOf(doc.dueDate)) {
       if (!b.reason) return res.status(400).json({ message: 'A reason for the date change is mandatory.' });
       const from = dayOf(doc.dueDate);
       doc.revisions.push({ from: doc.dueDate, to: asDate(b.dueDate), reason: b.reason, by: req.user.id, at: new Date() });
       doc.dueDate = asDate(b.dueDate);
+      tellAssignee = true;
       entries.push(['Due date revised', `${from} → ${b.dueDate} · Reason: ${b.reason} · Original due date: ${dayOf(doc.origDue)}`]);
     }
     if (b.project && b.project !== String(doc.project)) {
@@ -240,13 +282,15 @@ export async function updateFollowUp(req, res, next) {
       doc.project = b.project;
     }
     if (b.kind && b.kind !== doc.kind) { changes.push(`Type: ${doc.kind} → ${b.kind}`); doc.kind = b.kind; }
-    if (b.item && b.item !== doc.item) { changes.push(`Action: ${doc.item} → ${b.item}`); doc.item = b.item; }
+    if (b.item && b.item !== doc.item) { changes.push(`Action: ${doc.item} → ${b.item}`); doc.item = b.item; tellAssignee = true; }
+    if (b.service !== undefined && (b.service || '') !== (doc.service || '')) { changes.push(`Service: ${doc.service || '—'} → ${b.service || '—'}`); doc.service = b.service || undefined; }
     if (b.assignee && b.assignee !== String(doc.assignee ?? '')) {
       const name = await assigneeOf(b.assignee);
       if (!name) return res.status(400).json({ message: 'Select the person responsible from the employee list.' });
       changes.push(`Assigned to: ${doc.assigneeName || '—'} → ${name}`);
       doc.assignee = b.assignee;
       doc.assigneeName = name;
+      tellAssignee = true;
     }
     if (changes.length) entries.push(['Details edited', changes.join(' · ')]);
     if (b.remarks !== undefined && (b.remarks || '') !== (doc.remarks || '')) {
@@ -257,6 +301,7 @@ export async function updateFollowUp(req, res, next) {
     if (!entries.length) return res.json({ item: doc, unchanged: true });
     await doc.save();
     await logEntries(doc, req.user, entries);
+    if (tellAssignee) await notifyAssignee(doc, 'updated');
     return res.json({ item: doc });
   } catch (err) { return next(err); }
 }
@@ -278,6 +323,37 @@ export async function completeFollowUp(req, res, next) {
     await doc.save();
     await logEntries(doc, req.user, [['Status changed → Completed',
       [`Previous status: ${previous}`, `Completed on: ${completedOn}`, late > 0 ? `${late} day${late === 1 ? '' : 's'} after the due date` : '', remarks ? `Closing remarks: ${remarks}` : ''].filter(Boolean).join(' · ')]]);
+    return res.json({ item: doc });
+  } catch (err) { return next(err); }
+}
+
+// POST /api/spoc/follow-ups/:id/respond — the assignee answers (any internal login).
+export async function respondFollowUp(req, res, next) {
+  try {
+    const parsed = respondSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ message: 'Select a response.' });
+    await migrateLegacyFollowUps();
+    const doc = /^[0-9a-fA-F]{24}$/.test(req.params.id) ? await SpocFollowUp.findById(req.params.id) : null;
+    const me = await myEmployee(req.user);
+    if (!doc || (!isSuperRole(req.user.role) && (!me || String(doc.assignee ?? '') !== me))) {
+      return res.status(404).json({ message: 'Follow-up not found.' });
+    }
+    if (doc.status !== 'Open') return res.status(400).json({ message: 'This follow-up is already completed.' });
+    const { status, note } = parsed.data;
+    const byName = await actorName(req.user);
+    doc.lastResponse = { status, note: note || undefined, at: new Date(), by: req.user.id, byName };
+    await doc.save();
+    await logEntries(doc, req.user, [[`Assignee response → ${status}`, note || '']]);
+    if (doc.spoc) {
+      try {
+        const project = await Project.findById(doc.project).select('name code').lean();
+        await notify({
+          users: [doc.spoc], project: doc.project, link: { view: 'my-coordination' }, type: 'follow-up-response',
+          title: `Follow-up response: ${status}${project ? ` (${project.name || project.code})` : ''}`,
+          detail: `${byName} · ${doc.item}${note ? ` · ${note.slice(0, 120)}` : ''}`,
+        });
+      } catch { /* best-effort */ }
+    }
     return res.json({ item: doc });
   } catch (err) { return next(err); }
 }

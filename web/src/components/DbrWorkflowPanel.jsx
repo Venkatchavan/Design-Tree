@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request, toQuery } from '../lib/api.js';
 import Panel from './Panel.jsx';
@@ -6,11 +6,16 @@ import EmptyState from './EmptyState.jsx';
 import StatusPill from './StatusPill.jsx';
 
 // 13 Nov 2026: DBR (Design Basis Report) workflow.
-//   Engineer DBR details → Team Lead review → Shared with client → Client response → Final approval
-// mode: 'tl' (enter / review / forward), 'spoc' (share with client / feedback),
+//   Engineer details → Team Lead review → Shared (Client / Peer Review / PMC) → Response → Final approval
+// 09 Dec 2026: the same workflow runs for the Soil Report (docType) and a share
+// can go to the Client, the Peer Reviewer and the PMC; the SPOC records which of
+// them responded.
+// mode: 'tl' (enter / review / forward), 'spoc' (share / record the response),
 // 'view' (directors and others: status cards + progress + activity log).
+// docType: 'DBR' | 'Soil Report'; service: a service code (STR, ELE, ...) that
+// limits the panel to that service; contacts: project.contacts (email defaults).
 const dbrApi = {
-  list: (project) => request(`/api/dbr${toQuery({ project })}`),
+  list: (project, params = {}) => request(`/api/dbr${toQuery({ project, ...params })}`),
   submit: (body) => request('/api/dbr', { method: 'POST', body: JSON.stringify(body) }),
   review: (id, body) => request(`/api/dbr/${id}/review`, { method: 'PATCH', body: JSON.stringify(body) }),
   forward: (id) => request(`/api/dbr/${id}/forward`, { method: 'POST', body: '{}' }),
@@ -19,7 +24,9 @@ const dbrApi = {
 };
 
 const SERVICES = ['STR', 'ELE', 'HVAC', 'PHE', 'FIRE'];
-const STEPS = ['Engineer DBR Details', 'Team Lead Review', 'Shared with Client', 'Client Response', 'Final Approval'];
+const STEPS = ['Engineer Details', 'Team Lead Review', 'Shared (Client / Peer Review / PMC)', 'Response (Peer Review / PMC)', 'Final Approval'];
+const PARTIES = [['Client', 'client'], ['Peer Review', 'peerReview'], ['PMC', 'pmc']];
+const longName = (docType) => (docType === 'Soil Report' ? 'Soil Report' : 'Design Basis Report');
 const fmt = (v) => (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 const fmtTime = (v) => (v ? new Date(v).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const empName = (e) => [e?.firstName, e?.lastName].filter(Boolean).join(' ') || '—';
@@ -56,7 +63,10 @@ function Stepper({ dbr }) {
   );
 }
 
-function StatusCards({ dbr }) {
+function StatusCards({ dbr, label }) {
+  const sharedWith = (dbr.sharedWith ?? []).map((r) => r.party);
+  const shared = sharedWith.length ? [...new Set(sharedWith)].join(', ') : dbr.sharedAt ? 'Client' : 'Not shared yet';
+  const response = dbr.clientStatus === 'Not shared' ? 'Not shared yet' : `${dbr.responseFrom ? `${dbr.responseFrom}: ` : ''}${dbr.clientStatus}`;
   const card = (label, value, tone) => (
     <div className="kpi-card" style={{ minWidth: 0 }}>
       <div className="kpi-label">{label}</div>
@@ -65,8 +75,9 @@ function StatusCards({ dbr }) {
   );
   return (
     <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
-      {card('DBR Status', dbr.status, statusTone(dbr.status))}
-      {card('Client Response', dbr.clientStatus === 'Not shared' ? 'Not shared yet' : dbr.clientStatus, clientTone(dbr.clientStatus))}
+      {card(`${label} Status`, dbr.status, statusTone(dbr.status))}
+      {card('Shared with', shared)}
+      {card('Response', response, clientTone(dbr.clientStatus))}
       {card('Submitted On', fmt(dbr.sharedAt ?? dbr.submittedAt))}
       {card('Revision Count', dbr.revisionCount ?? 0)}
     </div>
@@ -96,35 +107,36 @@ function ActivityLog({ dbr }) {
   );
 }
 
-function SubmitForm({ projectId, existing, members, onDone }) {
+function SubmitForm({ projectId, existing, members, docType, lockedService, onDone }) {
   const queryClient = useQueryClient();
-  const [service, setService] = useState(existing?.service ?? 'STR');
+  const uid = useId();
+  const [service, setService] = useState(existing?.service ?? lockedService ?? 'STR');
   const [details, setDetails] = useState(existing?.details ?? '');
   const [reference, setReference] = useState(existing?.reference ?? '');
   const [engineer, setEngineer] = useState(existing?.engineer?._id ?? '');
   const [err, setErr] = useState('');
   const save = useMutation({
-    mutationFn: () => dbrApi.submit({ project: projectId, service, details: details.trim(), reference: reference.trim() || undefined, engineer: engineer || undefined }),
+    mutationFn: () => dbrApi.submit({ project: projectId, service, docType, details: details.trim(), reference: reference.trim() || undefined, engineer: engineer || undefined }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['dbr', projectId] }); onDone?.(); },
     onError: (e) => setErr(e.message),
   });
   return (
-    <form onSubmit={(e) => { e.preventDefault(); setErr(''); if (!details.trim()) { setErr('Enter the DBR details.'); return; } save.mutate(); }}>
+    <form onSubmit={(e) => { e.preventDefault(); setErr(''); if (!details.trim()) { setErr(`Enter the ${docType} details.`); return; } save.mutate(); }}>
       <div className="field-grid">
-        <div className="form-row"><label className="form-label" htmlFor="dbr-service">Service</label>
-          <select id="dbr-service" className="filter-select" style={{ width: '100%' }} value={service} disabled={!!existing} onChange={(e) => setService(e.target.value)}>{SERVICES.map((s) => <option key={s}>{s}</option>)}</select>
+        <div className="form-row"><label className="form-label" htmlFor={`dbr-service-${uid}`}>Service</label>
+          <select id={`dbr-service-${uid}`} className="filter-select" style={{ width: '100%' }} value={service} disabled={!!existing || !!lockedService} onChange={(e) => setService(e.target.value)}>{SERVICES.map((s) => <option key={s}>{s}</option>)}</select>
         </div>
-        <div className="form-row"><label className="form-label" htmlFor="dbr-engineer">Prepared by (engineer)</label>
-          <select id="dbr-engineer" className="filter-select" style={{ width: '100%' }} value={engineer} onChange={(e) => setEngineer(e.target.value)}>
+        <div className="form-row"><label className="form-label" htmlFor={`dbr-engineer-${uid}`}>Prepared by (engineer)</label>
+          <select id={`dbr-engineer-${uid}`} className="filter-select" style={{ width: '100%' }} value={engineer} onChange={(e) => setEngineer(e.target.value)}>
             <option value="">Select engineer</option>
             {members.map((m) => <option key={m._id} value={m._id}>{empName(m)}{m.designation ? ` · ${m.designation}` : ''}</option>)}
           </select>
         </div>
-        <div className="form-row"><label className="form-label" htmlFor="dbr-ref">Reference / document link</label><input id="dbr-ref" className="form-input" value={reference} onChange={(e) => setReference(e.target.value)} /></div>
+        <div className="form-row"><label className="form-label" htmlFor={`dbr-ref-${uid}`}>Reference / document link</label><input id={`dbr-ref-${uid}`} className="form-input" value={reference} onChange={(e) => setReference(e.target.value)} /></div>
       </div>
-      <div className="form-row"><label className="form-label" htmlFor="dbr-details">DBR details *</label><textarea id="dbr-details" className="form-input" rows={5} value={details} onChange={(e) => setDetails(e.target.value)} /></div>
+      <div className="form-row"><label className="form-label" htmlFor={`dbr-details-${uid}`}>{docType} details *</label><textarea id={`dbr-details-${uid}`} className="form-input" rows={5} value={details} onChange={(e) => setDetails(e.target.value)} /></div>
       {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
-      <button type="submit" className="btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : existing ? 'Save revised DBR details' : 'Submit DBR details'}</button>
+      <button type="submit" className="btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : existing ? `Save revised ${docType} details` : `Submit ${docType} details`}</button>
     </form>
   );
 }
@@ -159,37 +171,63 @@ function TlActions({ dbr, projectId }) {
   );
 }
 
-function SpocActions({ dbr, projectId, defaultEmail }) {
+function SpocActions({ dbr, projectId, defaultEmail, contacts, label }) {
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState(dbr.clientEmail ?? defaultEmail ?? '');
+  // Each party the SPOC can share with: ticked + the address (from the last share, else the project contacts).
+  const [parties, setParties] = useState(() => Object.fromEntries(PARTIES.map(([name, key]) => {
+    const last = (dbr.sharedWith ?? []).find((r) => r.party === name);
+    const email = last?.email || (name === 'Client' ? dbr.clientEmail || contacts?.client?.email || defaultEmail : contacts?.[key]?.email) || '';
+    return [name, { on: last ? true : name === 'Client' && !(dbr.sharedWith ?? []).length, email }];
+  })));
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [comments, setComments] = useState('');
+  const [responseFrom, setResponseFrom] = useState(dbr.responseFrom ?? '');
   const [err, setErr] = useState('');
   const done = () => { setErr(''); setComments(''); queryClient.invalidateQueries({ queryKey: ['dbr', projectId] }); };
-  const share = useMutation({ mutationFn: () => dbrApi.share(dbr._id, { clientEmail: email.trim(), sharedAt: date || undefined }), onSuccess: done, onError: (e) => setErr(e.message) });
-  const feedback = useMutation({ mutationFn: (clientStatus) => dbrApi.feedback(dbr._id, { clientStatus, comments: comments.trim() || undefined }), onSuccess: done, onError: (e) => setErr(e.message) });
+  const recipients = PARTIES.filter(([name]) => parties[name].on && parties[name].email.trim()).map(([name]) => ({ party: name, email: parties[name].email.trim() }));
+  const setParty = (name, patch) => setParties((p) => ({ ...p, [name]: { ...p[name], ...patch } }));
+  const share = useMutation({ mutationFn: () => dbrApi.share(dbr._id, { recipients, sharedAt: date || undefined }), onSuccess: done, onError: (e) => setErr(e.message) });
+  const feedback = useMutation({ mutationFn: (clientStatus) => dbrApi.feedback(dbr._id, { clientStatus, comments: comments.trim() || undefined, responseFrom: responseFrom || undefined }), onSuccess: done, onError: (e) => setErr(e.message) });
   const received = ['Forwarded to SPOC', 'Under Client Review', 'Revision Required', 'Approved'].includes(dbr.status) || dbr.forwardedAt;
+  const sharedParties = [...new Set((dbr.sharedWith ?? []).map((r) => r.party))];
   return (
     <div style={{ marginTop: 10 }}>
       <p style={{ fontSize: 13 }}>
-        <b>Received DBR details</b>{' '}
+        <b>Received {label} details</b>{' '}
         {received ? <StatusPill tone="forest">Received</StatusPill> : <StatusPill tone="neutral">Not yet forwarded by the Team Lead</StatusPill>}
         {dbr.forwardedAt && <> · From: Team Lead{dbr.forwardedBy?.name ? ` (${dbr.forwardedBy.name})` : ''} · On: {fmt(dbr.forwardedAt)}</>}
       </p>
       {dbr.status !== 'Approved' && (
         <>
-          <div className="section-label">Client communication</div>
+          <div className="section-label">Share with</div>
+          {PARTIES.map(([name]) => (
+            <div key={name} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 160, fontSize: 13 }}>
+                <input type="checkbox" checked={parties[name].on} onChange={(e) => setParty(name, { on: e.target.checked })} />
+                Shared with {name}
+              </label>
+              <input type="email" className="form-input" aria-label={`${name} email`} placeholder={`${name} email ID`} style={{ flex: 1, minWidth: 200 }} value={parties[name].email} disabled={!parties[name].on} onChange={(e) => setParty(name, { email: e.target.value })} />
+            </div>
+          ))}
           <div className="field-grid">
-            <div className="form-row"><label className="form-label" htmlFor={`dbr-client-${dbr._id}`}>Client email ID</label><input id={`dbr-client-${dbr._id}`} type="email" className="form-input" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
             <div className="form-row"><label className="form-label" htmlFor={`dbr-date-${dbr._id}`}>Submission date</label><input id={`dbr-date-${dbr._id}`} type="date" className="form-input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           </div>
-          <button type="button" className="btn-primary" disabled={share.isPending || !['Forwarded to SPOC', 'Under Client Review'].includes(dbr.status) || !email.trim()} onClick={() => share.mutate()}>
-            {share.isPending ? 'Sharing…' : dbr.sharedAt ? 'Re-share with client' : 'Share with client'}
+          <button type="button" className="btn-primary" disabled={share.isPending || !['Forwarded to SPOC', 'Under Client Review'].includes(dbr.status) || !recipients.length} onClick={() => share.mutate()}>
+            {share.isPending ? 'Sharing…' : dbr.sharedAt ? 'Re-share' : 'Share'}
           </button>
           {dbr.sharedAt && (
             <>
-              <div className="section-label" style={{ marginTop: 12 }}>Client feedback</div>
-              <div className="form-row"><label className="form-label" htmlFor={`dbr-comments-${dbr._id}`}>Client comments</label><textarea id={`dbr-comments-${dbr._id}`} className="form-input" rows={2} value={comments} onChange={(e) => setComments(e.target.value)} /></div>
+              <div className="section-label" style={{ marginTop: 12 }}>Response{sharedParties.length ? ` (shared with ${sharedParties.join(', ')})` : ''}</div>
+              <div className="field-grid">
+                <div className="form-row">
+                  <label className="form-label" htmlFor={`dbr-from-${dbr._id}`}>Response from</label>
+                  <select id={`dbr-from-${dbr._id}`} className="filter-select" style={{ width: '100%' }} value={responseFrom} onChange={(e) => setResponseFrom(e.target.value)}>
+                    <option value="">Select</option>
+                    {PARTIES.map(([name]) => <option key={name}>{name}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="form-row"><label className="form-label" htmlFor={`dbr-comments-${dbr._id}`}>Comments</label><textarea id={`dbr-comments-${dbr._id}`} className="form-input" rows={2} value={comments} onChange={(e) => setComments(e.target.value)} /></div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="approve-btn" disabled={feedback.isPending} onClick={() => feedback.mutate('Approved')}>Approved</button>
                 <button type="button" className="approve-btn" disabled={feedback.isPending} onClick={() => feedback.mutate('Revision Required')}>Revision required</button>
@@ -199,32 +237,39 @@ function SpocActions({ dbr, projectId, defaultEmail }) {
           )}
         </>
       )}
-      {dbr.clientComments && <p style={{ fontSize: 12.5, marginTop: 6 }}><b>Client comments:</b> {dbr.clientComments}</p>}
+      {dbr.clientComments && <p style={{ fontSize: 12.5, marginTop: 6 }}><b>{dbr.responseFrom ? `${dbr.responseFrom} comments` : 'Comments'}:</b> {dbr.clientComments}</p>}
       {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
     </div>
   );
 }
 
-export default function DbrWorkflowPanel({ projectId, mode = 'view', members = [], clientEmail = '' }) {
+export default function DbrWorkflowPanel({ projectId, mode = 'view', members = [], clientEmail = '', docType = 'DBR', service, contacts }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState('');
-  const q = useQuery({ queryKey: ['dbr', projectId], queryFn: () => dbrApi.list(projectId), enabled: !!projectId, refetchInterval: 20000 });
-  const items = q.data?.items ?? [];
+  const q = useQuery({
+    queryKey: ['dbr', projectId, docType, service ?? ''],
+    queryFn: () => dbrApi.list(projectId, { docType, ...(service ? { service } : {}) }),
+    enabled: !!projectId,
+    refetchInterval: 20000,
+  });
+  // Records saved before 09 Dec have no docType: they are DBRs.
+  const items = (q.data?.items ?? []).filter((d) => (d.docType ?? 'DBR') === docType && (!service || d.service === service));
+  const label = docType;
   const roleTag = mode === 'tl' ? 'Team Lead' : mode === 'spoc' ? 'SPOC' : null;
   return (
-    <Panel title={<>DBR – Design Basis Report{roleTag && <span style={{ marginLeft: 8 }}><StatusPill tone="blueprint">{roleTag}</StatusPill></span>}</>} sub="Engineer → Team Lead review → SPOC → Client review → Approval">
-      {q.isLoading ? <EmptyState text="Loading DBR…" /> : q.isError ? (
+    <Panel title={<>{docType === 'Soil Report' ? 'Soil Report' : 'DBR – Design Basis Report'}{roleTag && <span style={{ marginLeft: 8 }}><StatusPill tone="blueprint">{roleTag}</StatusPill></span>}</>} sub="Engineer → Team Lead review → SPOC → Client / Peer Review / PMC → Approval">
+      {q.isLoading ? <EmptyState text={`Loading ${label}…`} /> : q.isError ? (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{q.error.message}</div>
       ) : (
         <>
-          {items.length === 0 && !adding && <EmptyState text={mode === 'tl' ? 'No DBR has been entered for this project yet.' : 'No DBR has been recorded for this project yet.'} />}
+          {items.length === 0 && !adding && <EmptyState text={mode === 'tl' ? `No ${label} has been entered for this project yet.` : `No ${label} has been recorded for this project yet.`} />}
           {items.map((d) => (
             <div key={d._id} style={{ border: '1px solid var(--line, #e5e7eb)', borderRadius: 10, padding: 14, marginBottom: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                <b>{d.title || 'Design Basis Report'} · {d.service}</b>
+                <b>{d.title || longName(docType)} · {d.service}</b>
                 <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Prepared by {empName(d.engineer)} · submitted {fmt(d.submittedAt)}</span>
               </div>
-              <StatusCards dbr={d} />
+              <StatusCards dbr={d} label={label} />
               <Stepper dbr={d} />
               <div style={{ marginTop: 8 }}>
                 <div className="section-label">Engineer submission</div>
@@ -233,17 +278,17 @@ export default function DbrWorkflowPanel({ projectId, mode = 'view', members = [
               </div>
               {mode === 'tl' && d.status !== 'Approved' && (
                 editing === d._id
-                  ? <SubmitForm projectId={projectId} existing={d} members={members} onDone={() => setEditing('')} />
-                  : <button type="button" className="approve-btn" onClick={() => setEditing(d._id)}>Edit / revise DBR details</button>
+                  ? <SubmitForm projectId={projectId} existing={d} members={members} docType={docType} lockedService={service} onDone={() => setEditing('')} />
+                  : <button type="button" className="approve-btn" onClick={() => setEditing(d._id)}>Edit / revise {label} details</button>
               )}
               {mode === 'tl' && <TlActions dbr={d} projectId={projectId} />}
-              {mode === 'spoc' && <SpocActions dbr={d} projectId={projectId} defaultEmail={clientEmail} />}
+              {mode === 'spoc' && <SpocActions dbr={d} projectId={projectId} defaultEmail={clientEmail} contacts={contacts} label={label} />}
               <ActivityLog dbr={d} />
             </div>
           ))}
           {mode === 'tl' && (adding
-            ? <SubmitForm projectId={projectId} members={members} onDone={() => setAdding(false)} />
-            : <button type="button" className="btn-primary" onClick={() => setAdding(true)}>+ Enter DBR details</button>)}
+            ? <SubmitForm projectId={projectId} members={members} docType={docType} lockedService={service} onDone={() => setAdding(false)} />
+            : <button type="button" className="btn-primary" onClick={() => setAdding(true)}>+ Enter {label} details</button>)}
         </>
       )}
     </Panel>

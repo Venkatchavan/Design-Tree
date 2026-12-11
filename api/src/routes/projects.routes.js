@@ -27,6 +27,8 @@ import {
   projectSummary,
   recordFinalApproval,
   saveSpocContacts,
+  saveDirectoryMembers,
+  getProjectDirectory,
   saveTeamConfirmation,
   saveTeamLeads,
   saveLeadTeamMembers,
@@ -110,10 +112,19 @@ router.put(
   requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
   saveSpocContacts,
 );
+// 09 Dec 2026: Team Leads are mapped per project and service by the Design
+// Management Head only (the controller limits technical_director to Santosh).
 router.put(
   '/:id/team-leads',
-  requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
+  requireRole('design_mgmt_head', 'technical_director'),
   saveTeamLeads,
+);
+// Automatic Project Directory, plus the SPOC's working members for it.
+router.get('/:id/directory', requireInternal(), getProjectDirectory);
+router.put(
+  '/:id/directory-members',
+  requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
+  saveDirectoryMembers,
 );
 // 03 Dec 2026: the Team Lead (PTL/TL, or an ATD leading the service) picks the
 // project's team members after the SPOC allocates the project to them.

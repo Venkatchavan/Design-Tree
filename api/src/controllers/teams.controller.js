@@ -1,8 +1,48 @@
 import { derivedProjectLinks } from '../utils/derivedProjects.js';
 import { expandServices } from '../config/services.js';
 import { Employee } from '../models/Employee.js';
-import { directorTeams } from '../utils/directorTeams.js';
+import { directorTeams, employeeOwnership } from '../utils/directorTeams.js';
 import { directorDirectory } from '../utils/directorDirectory.js';
+import { User } from '../models/User.js';
+
+const LEAD_TEAM_ROLES = ['team_lead', 'assoc_technical_director'];
+
+// Team filter for HR sign-in/out: every Team Lead / ATD with their reporting chain
+// plus the lead and members of the active Teams they lead.
+export async function leadTeams(req, res, next) {
+  try {
+    const [employees, users, teams] = await Promise.all([
+      Employee.find({ status: { $ne: 'Exited' } }).select('firstName middleName lastName empId email director reportingManager teamViewOf headOfDepartments department branch status').lean(),
+      User.find({}).select('name email employee role isActive').lean(),
+      Team.find({ active: { $ne: false } }).select('lead members.employee').lean(),
+    ]);
+    const byId = new Map(employees.map((e) => [String(e._id), e]));
+    const items = [];
+    for (const u of users) {
+      if (!LEAD_TEAM_ROLES.includes(u.role) || u.isActive === false) continue;
+      const lead = byId.get(String(u.employee ?? ''));
+      if (!lead) continue;
+      const ids = new Set(employeeOwnership({ id: u._id }, employees, users).reporting);
+      for (const t of teams) {
+        if (String(t.lead ?? '') !== String(lead._id)) continue;
+        ids.add(String(lead._id));
+        for (const m of t.members ?? []) if (m.employee) ids.add(String(m.employee));
+      }
+      const memberIds = [...ids].filter((x) => byId.has(x));
+      if (!memberIds.some((x) => x !== String(lead._id))) continue;
+      const name = [lead.firstName, lead.lastName].filter(Boolean).join(' ') || u.name;
+      items.push({
+        lead: { _id: lead._id, name, empId: lead.empId, department: lead.department, branch: lead.branch },
+        label: [name, lead.department].filter(Boolean).join(' · '),
+        memberIds,
+      });
+    }
+    items.sort((a, b) => a.lead.name.localeCompare(b.lead.name));
+    return res.json({ items });
+  } catch (err) {
+    return next(err);
+  }
+}
 
 export async function reportingDirectory(req,res,next) {
   try{return res.json(await directorDirectory(req.user,false,req.query.branch??''));}catch(error){return next(error);}

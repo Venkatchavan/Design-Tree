@@ -457,36 +457,13 @@ function experienceText(r, employees) {
 }
 const matchesService = (service) => (r) => !service || serviceNames([r.service]).includes(service);
 
-// Service filter + Excel download over the project directory.
-function DirectoryControls({ projects, rowsOf, service, setService, myAllocs, employees, loading }) {
+// Service filter over the project directory. The Excel download now lives in the
+// automatic Project Directory panel (ProjectDirectoryPanel).
+function DirectoryControls({ projects, rowsOf, service, setService }) {
   const choices = [...new Set(projects.flatMap(p => rowsOf(p).flatMap(r => serviceNames([r.service]))))].sort();
-  const shownProjects = projects.filter(p => rowsOf(p).some(matchesService(service)));
-  // Downloads the directory exactly as listed (current service filter applied).
-  async function downloadExcel() {
-    const XLSX = await import('xlsx');
-    const rows = shownProjects.flatMap((p) => {
-      const coord = coordinatorFor(projectIdOf(p), myAllocs, employees);
-      return rowsOf(p)
-        .filter(matchesService(service))
-        .map(r => ({
-          Project: p.name ?? p.code ?? '',
-          'Job number': p.jobNumber ?? '',
-          Service: r.service,
-          'Team member': r.name || 'Not allocated',
-          Designation: designationText(r, employees).replace('—', ''),
-          Experience: experienceText(r, employees).replace('—', ''),
-          'Coordinator / SPOC': coord ? empName(coord) : '',
-        }));
-    });
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Project Directory');
-    const label = shownProjects.length === 1 ? (shownProjects[0].code ?? shownProjects[0].jobNumber ?? '') : '';
-    XLSX.writeFile(wb, `project-directory${label ? `-${String(label).replace(/[^\w.-]+/g, '_')}` : ''}.xlsx`);
-  }
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
       <label className="form-label">Directory service<select className="filter-select" aria-label="Directory service" value={service} onChange={e => setService(e.target.value)}><option value="">All services</option>{choices.map(s => <option key={s}>{s}</option>)}</select></label>
-      <button type="button" className="approve-btn" disabled={loading || shownProjects.length === 0} onClick={downloadExcel}>Download Excel</button>
     </div>
   );
 }
@@ -496,7 +473,7 @@ function InhouseTeamPanel({ projects, myAllocs, employees, loading }) {
   const shownProjects = projects.filter(p => serviceRows(p).some(matchesService(service)));
   return (
     <Panel title="In-house project team — all services" sub="Service-wise, with designation and coordinator details. Live from team allocation.">
-      <DirectoryControls projects={projects} rowsOf={serviceRows} service={service} setService={setService} myAllocs={myAllocs} employees={employees} loading={loading} />
+      <DirectoryControls projects={projects} rowsOf={serviceRows} service={service} setService={setService} />
       {loading ? (
         <EmptyState text="Loading…" />
       ) : shownProjects.length === 0 ? (
@@ -529,12 +506,15 @@ function InhouseTeamPanel({ projects, myAllocs, employees, loading }) {
 const dirName = (e) => `${e?.firstName ?? ''} ${e?.lastName ?? ''}`.trim() || e?.empId || '';
 const idOfEmp = (e) => String(e?._id ?? e?.id ?? '');
 
-export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
+// 09 Dec 2026: Team Leads are mapped per project and service by the Design
+// Management Head only. readOnly shows the mapped names (SPOC view); defaultProject
+// pre-selects the project when the panel is opened for one project (TL mapping page).
+export function TeamAllocationPanel({ projects, employees, readOnly = false, defaultProject = '' }) {
   const queryClient = useQueryClient();
   // Rows ticked in the allocation list; Edit / Remove next to Record allocation act on them.
   const [selected, setSelected] = useState([]);
   const [dirService, setDirService] = useState('');
-  const [project, setProject] = useState('');
+  const [project, setProject] = useState(defaultProject);
   const [service, setService] = useState('');
   const [editing,setEditing]=useState(null);
   const [nominatedBy, setNominatedBy] = useState('');
@@ -546,7 +526,7 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
   const [ok, setOk] = useState('');
   // Directors and team leads come from login roles on the server; each TL
   // carries their saved reporting team and nearest director.
-  const optsQ = useQuery({ queryKey: ['allocation-options'], queryFn: employeesApi.allocationOptions });
+  const optsQ = useQuery({ queryKey: ['allocation-options'], queryFn: employeesApi.allocationOptions, enabled: !readOnly });
   const directors = optsQ.data?.directors ?? [];
   const teamLeads = optsQ.data?.teamLeads ?? [];
   // Every active employee (server list), so a TL's whole team is always present.
@@ -554,7 +534,7 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
   const withTeam = projects.filter((p) => teamEntries(p).length > 0);
 
   function resetForm() {
-    setProject(''); setService(''); setEditing(null); setNominatedBy(''); setMember(''); setMembers([]); setTeamLead(''); setStatus('Approved');
+    setProject(defaultProject); setService(''); setEditing(null); setNominatedBy(''); setMember(''); setMembers([]); setTeamLead(''); setStatus('Approved');
   }
 
   function pickTeamLead(value) {
@@ -699,7 +679,8 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
   }
 
   return (
-    <Panel title="Team allocation" sub="As nominated by the respective department Directors — record the approved allocation here once confirmed.">
+    <Panel title="Team allocation" sub={readOnly ? 'Service-wise Team Lead mapping (Design Management Head) — view only.' : 'Service-wise Team Lead mapping (Design Management Head) — as nominated by the respective department Directors; record the approved allocation here once confirmed.'}>
+      {!readOnly && <>
       <div className="section-label" style={{ marginTop: 12 }}>Record allocation</div>
       <form onSubmit={submit}>
         <div className="field-grid">
@@ -759,8 +740,9 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
         {!editing && <button type="button" className="approve-btn" disabled={selected.length === 0 || remove.isPending} title="Tick allocations in the list below" onClick={removeSelected}>{remove.isPending ? 'Removing…' : `Remove${selected.length > 1 ? ` (${selected.length})` : ''}`}</button>}
         <button type="button" className="approve-btn" disabled={!project || refreshAllocation.isPending} onClick={() => refreshAllocation.mutate()}>Refresh saved team allocations</button>
       </form>
+      </>}
       <div style={{ marginTop: 16 }}>
-        <DirectoryControls projects={withTeam} rowsOf={teamEntries} service={dirService} setService={setDirService} myAllocs={myAllocs} employees={pool} loading={false} />
+        <DirectoryControls projects={withTeam} rowsOf={teamEntries} service={dirService} setService={setDirService} />
       </div>
       {withTeam.length === 0 ? (
         <EmptyState text="No team allocations recorded yet." />
@@ -770,7 +752,7 @@ export function TeamAllocationPanel({ projects, employees, myAllocs = [] }) {
             <div className="section-label">{p.name ?? p.code ?? '—'}</div>
             <DataTable
               columns={[
-                { key: 'pick', label: '', render: (r) => <input type="checkbox" aria-label={`Select ${r.name || 'allocation'} (${r.service})`} checked={isSelected(p, r)} onChange={() => toggleSelected(p, r)} /> },
+                ...(readOnly ? [] : [{ key: 'pick', label: '', render: (r) => <input type="checkbox" aria-label={`Select ${r.name || 'allocation'} (${r.service})`} checked={isSelected(p, r)} onChange={() => toggleSelected(p, r)} /> }]),
                 { key: 'service', label: 'Service' },
                 { key: 'nominatedBy', label: 'Nominated by', render: (r) => r.nominatedBy || '—' },
                 { key: 'name', label: 'Team member' },
@@ -808,7 +790,7 @@ export function DirectoryTab({ myAllocs, activeProjects, activeLoading, canEdit 
       {/* 25 Nov 2026: a SPOC's allocation list already is the service-wise directory
           (filter + Excel), so the separate In-house team panel is not repeated. */}
       {canEdit
-        ? <TeamAllocationPanel projects={projects} employees={employees} myAllocs={myAllocs} />
+        ? <TeamAllocationPanel projects={projects} employees={employees} readOnly />
         : <InhouseTeamPanel projects={projects} myAllocs={myAllocs} employees={employees} loading={activeLoading} />}
 
     </>

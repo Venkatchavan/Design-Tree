@@ -54,6 +54,24 @@ async function leadProjectTeamIds(user, employeeId) {
   return ids;
 }
 
+// 09 Dec 2026: projects a TL leads = projects of the active Teams they lead plus
+// projects where they are an approved Principal Team Lead. Hours a team member
+// logs on such a project as "other project" work show in this TL's Team work items.
+async function ledProjectIds(employeeId) {
+  const ids = new Set();
+  if (!employeeId) return ids;
+  const [teams, projects] = await Promise.all([
+    Team.find({ lead: employeeId, active: { $ne: false } }).select('projects').lean(),
+    Project.find({ principalTeamLeads: { $elemMatch: { employee: employeeId, approvalStatus: { $ne: 'Proposed' } } } }).select('_id').lean(),
+  ]);
+  for (const t of teams) for (const p of t.projects ?? []) ids.add(String(p));
+  for (const p of projects) ids.add(String(p._id));
+  return ids;
+}
+
+// A director's team scope also covers other-project hours logged on those projects.
+const withOtherHours = (scope) => scope.flatMap((s) => [s, { 'otherHours.project': s.project }]);
+
 // A work-update extra-hours reason goes to the same approval queue as the
 // sign-out one (the day's AttendanceDay), so the reporting TL / PTL / head
 // approves or declines it with a reason. A request already decided for the
@@ -210,8 +228,11 @@ export async function listWorkEntries(req, res, next) {
     // work items" is not empty when the team has no Team document.
     const leadTeamView = req.user?.role === 'team_lead' && mine !== 'true' && !employee;
     let leadTeam = null;
+    let otherLed = [];
     if (leadTeamView) {
       const me = await User.findById(req.user.id).select('employee').lean();
+      // Entries from anyone that carry hours on a project this TL leads.
+      otherLed = [...await ledProjectIds(me?.employee)];
       const own = String(me?.employee ?? '');
       const ids = new Set(await reportingEmployeeIds(req.user));
       const teams = team
@@ -234,7 +255,8 @@ export async function listWorkEntries(req, res, next) {
       if (to) filter.date.$lte = new Date(to);
     }
     if (leadTeam) {
-      filter.employee = { $in: leadTeam };
+      if (otherLed.length) (filter.$and ??= []).push({ $or: [{ employee: { $in: leadTeam } }, { 'otherHours.project': { $in: otherLed } }] });
+      else filter.employee = { $in: leadTeam };
     } else if (team) {
       const t = await Team.findById(team);
       if (!t) return res.status(404).json({ message: 'Team not found.' });
@@ -242,13 +264,14 @@ export async function listWorkEntries(req, res, next) {
     }
     const scope = await directorEntryScope(req.user, team);
     if (scope !== null) {
-      if (scope.length) filter.$and = [{ $or: scope }];
+      if (scope.length) (filter.$and ??= []).push({ $or: withOtherHours(scope) });
       else filter._id = { $in: [] };
     }
     const [items, total, ...statusCounts] = await Promise.all([
       WorkEntry.find(filter)
         .populate('employee', 'firstName lastName empId designation department branch')
         .populate('project', 'name code branch')
+        .populate('otherHours.project', 'name code jobNumber')
         .sort({ date: -1 })
         .limit(200),
       WorkEntry.countDocuments(filter),
@@ -256,8 +279,14 @@ export async function listWorkEntries(req, res, next) {
         ? WORK_ENTRY_STATUSES.map((entryStatus) => WorkEntry.countDocuments({ ...filter, status: entryStatus }))
         : []),
     ]);
+    // Flag entries that reached this TL only through other-project hours on a project
+    // they lead, so the Team work items service filter keeps them.
+    const ledSet = new Set(otherLed);
+    const rows = leadTeam && ledSet.size
+      ? items.map((i) => ({ ...i.toJSON(), ledOtherHours: (i.otherHours ?? []).some((r) => ledSet.has(String(r.project?._id ?? r.project ?? ''))) }))
+      : items;
     return res.status(200).json({
-      items,
+      items: rows,
       total,
       ...(mine === 'true'
         ? { statusCounts: Object.fromEntries(WORK_ENTRY_STATUSES.map((entryStatus, index) => [entryStatus, statusCounts[index]])) }
@@ -286,9 +315,22 @@ export async function decideWorkEntry(req, res, next) {
     // A TL may act on their own team's items (same scope as Team work items),
     // even on a project outside their allocation.
     const ownTeamItem = old && req.user?.role === 'team_lead' && await isLeadTeamMember(req.user, old.employee);
-    if (!old || (!ownTeamItem && !await canReadProject(req.user,old.project))) return res.status(404).json({message:'Work entry not found.'});
+    // 09 Dec 2026: hours on another project count for the TL / director who leads
+    // that project, so they may decide the entry too.
+    const otherIds = (old?.otherHours ?? []).map((r) => String(r.project ?? '')).filter(Boolean);
     const scope = await directorEntryScope(req.user);
-    if (scope !== null && (!scope.length || !await WorkEntry.exists({ _id: old._id, $or: scope }))) {
+    let viaOther = false;
+    if (old && otherIds.length) {
+      if (req.user?.role === 'team_lead') {
+        const me = await User.findById(req.user.id).select('employee').lean();
+        const led = await ledProjectIds(me?.employee);
+        viaOther = otherIds.some((p) => led.has(p));
+      } else if (scope !== null) {
+        viaOther = scope.some((s) => (s.project?.$in ?? []).some((p) => otherIds.includes(String(p))));
+      }
+    }
+    if (!old || (!ownTeamItem && !viaOther && !await canReadProject(req.user,old.project))) return res.status(404).json({message:'Work entry not found.'});
+    if (!viaOther && scope !== null && (!scope.length || !await WorkEntry.exists({ _id: old._id, $or: scope }))) {
       return res.status(404).json({ message: 'Work entry not found.' });
     }
     const entry = await WorkEntry.findByIdAndUpdate(

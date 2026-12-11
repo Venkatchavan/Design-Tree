@@ -7,6 +7,7 @@ import { narrowByProject, projectScopeIds } from '../utils/projectScope.js';
 import { directorEntryScope } from './workEntries.controller.js';
 import { workDate, workDateFilter } from '../utils/workDates.js';
 import { reportingEmployeeIds } from '../utils/reportingEmployees.js';
+import { approverScope } from '../utils/approverScope.js';
 
 export async function listWorkHours(req,res,next) {
   try {
@@ -83,48 +84,76 @@ export async function teamStageHours(req,res,next) {
     const filter={};
     const isLead=req.user.role==='team_lead';
     const reporting=isLead?await reportingEmployeeIds(req.user):null;
+    // 09 Dec 2026: a TL's people = reporting chain + the people the approver scope
+    // adds (led / PTL teams), the same list as the Login hours tab.
+    let teamIds=null;
+    if(isLead&&reporting){
+      const approvers=await approverScope(req.user);
+      teamIds=[...new Set([...reporting.map(String),...(approvers.ids??[]).map(String)])];
+    }
     if(!(isLead&&reporting)) narrowByProject(filter,'project',await projectScopeIds(req.user));
-    if(isLead&&reporting) (filter.$and??=[]).push({employee:{$in:reporting}});
+    if(teamIds) (filter.$and??=[]).push({employee:{$in:teamIds}});
     const scope=await directorEntryScope(req.user);
     if(scope!==null) (filter.$and??=[]).push(scope.length?{$or:scope}:{_id:{$in:[]}});
+    // From after To is swapped rather than rejected.
+    const range={...req.query};
+    const isDay=(v)=>/^\d{4}-\d{2}-\d{2}$/.test(v??'');
+    if(!range.date&&isDay(range.from)&&isDay(range.to)&&range.from>range.to) [range.from,range.to]=[range.to,range.from];
     let dates;
-    try {dates=workDateFilter(req.query);if(dates) filter.date=dates;}
+    try {dates=workDateFilter(range);if(dates) filter.date=dates;}
     catch(err){return res.status(400).json({message:err.message});}
-    if(req.query.project) (filter.$and??=[]).push({project:req.query.project});
-    const entries=await WorkEntry.find(filter).select('employee project stage hours date')
+    const want=req.query.project?String(req.query.project):null;
+    if(want) (filter.$and??=[]).push({$or:[{project:want},{'otherHours.project':want}]});
+    // Pending and approved updates count; Needs Attention (revise) ones do not.
+    filter.status={$in:['Pending','Approved']};
+    const entries=await WorkEntry.find(filter).select('employee project stage hours date status otherHours')
       .populate('employee','firstName lastName empId designation department')
-      .populate('project','name code jobNumber').lean();
+      .populate('project','name code jobNumber')
+      .populate('otherHours.project','name code jobNumber').lean();
+    const newPerson=(employee)=>({employee,manHours:0,loginHours:0,days:0,noSignOutDays:0,extraHours:0,extraPending:0,loginRaw:0});
     const stageMap=new Map(), people=new Map();
     for(const e of entries){
-      if(!e.project) continue;
-      const pid=String(e.project._id), stage=e.stage||'Not recorded', key=pid+'|'+stage;
-      const row=stageMap.get(key)??{key,project:e.project,stage,hours:0,people:new Set(),entries:0};
-      row.hours=addHours(row.hours,e.hours??0);row.entries+=1;
-      if(e.employee) row.people.add(String(e.employee._id));
-      stageMap.set(key,row);
-      if(e.employee){
-        const id=String(e.employee._id);
-        const p=people.get(id)??{employee:e.employee,manHours:0,loginHours:0,days:0};
-        p.manHours=addHours(p.manHours,e.hours??0);people.set(id,p);
+      // Man-hours = primary hours + saved other-project hours, each credited to its own project.
+      const parts=[];
+      if(e.project&&(!want||String(e.project._id)===want)) parts.push({project:e.project,stage:e.stage||'Not recorded',hours:e.hours??0});
+      for(const r of e.otherHours??[]) if(r?.project&&(!want||String(r.project._id)===want)) parts.push({project:r.project,stage:'Other project (stage not recorded)',hours:r.hours??0});
+      for(const part of parts){
+        const key=String(part.project._id)+'|'+part.stage;
+        const row=stageMap.get(key)??{key,project:part.project,stage:part.stage,hours:0,people:new Set(),entries:0};
+        row.hours=addHours(row.hours,part.hours);row.entries+=1;
+        if(e.employee) row.people.add(String(e.employee._id));
+        stageMap.set(key,row);
+        if(e.employee){
+          const id=String(e.employee._id);
+          const p=people.get(id)??newPerson(e.employee);
+          p.manHours=addHours(p.manHours,part.hours);people.set(id,p);
+        }
       }
     }
-    // Login hours: everyone in scope (reporting team for a TL, else people with hours).
-    const ids=new Set([...(reporting??[]).map(String),...people.keys()]);
+    // Login hours: everyone in scope (the TL's people, else people with hours).
+    const ids=new Set([...(teamIds??[]),...people.keys()]);
     const dayFilter={employee:{$in:[...ids]},loginAt:{$ne:null}};
-    const from=req.query.date||req.query.from, to=req.query.date||req.query.to;
+    const from=range.date||range.from, to=range.date||range.to;
     if(from||to){dayFilter.date={};if(from) dayFilter.date.$gte=String(from).slice(0,10);if(to) dayFilter.date.$lte=String(to).slice(0,10);}
-    const days=ids.size?await AttendanceDay.find(dayFilter).select('employee loginAt logoutAt').populate('employee','firstName lastName empId designation department').lean():[];
+    const days=ids.size?await AttendanceDay.find(dayFilter).select('employee loginAt logoutAt extraHours extraHoursStatus').populate('employee','firstName lastName empId designation department').lean():[];
     for(const d of days){
       if(!d.employee) continue;
       const id=String(d.employee._id);
-      const p=people.get(id)??{employee:d.employee,manHours:0,loginHours:0,days:0};
-      const end=d.logoutAt?new Date(d.logoutAt):null;
-      const span=end?Math.max(0,(end-new Date(d.loginAt))/3600000):0;
-      p.loginHours=Math.round((p.loginHours+span)*10)/10;p.days+=1;people.set(id,p);
+      const p=people.get(id)??newPerson(d.employee);
+      p.days+=1;
+      if(d.logoutAt) p.loginRaw+=Math.max(0,(new Date(d.logoutAt)-new Date(d.loginAt))/3600000);
+      else p.noSignOutDays+=1;
+      if(['pending','approved'].includes(d.extraHoursStatus)){
+        p.extraHours+=Number(d.extraHours??0);
+        if(d.extraHoursStatus==='pending') p.extraPending+=1;
+      }
+      people.set(id,p);
     }
     const stages=[...stageMap.values()].map(r=>({...r,people:r.people.size}))
       .sort((a,b)=>String(a.project?.name??'').localeCompare(String(b.project?.name??''))||String(a.stage).localeCompare(String(b.stage)));
-    const peopleRows=[...people.values()].sort((a,b)=>b.manHours-a.manHours);
+    // Raw login spans are summed first and rounded once.
+    const peopleRows=[...people.values()].map(({loginRaw,...p})=>({...p,loginHours:Math.round(loginRaw*10)/10,extraHours:Math.round(p.extraHours*10)/10}))
+      .sort((a,b)=>b.manHours-a.manHours);
     return res.json({stages,people:peopleRows,period:{from:from??null,to:to??null}});
   }catch(err){next(err);}
 }

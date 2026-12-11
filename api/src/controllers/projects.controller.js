@@ -20,12 +20,17 @@ import {
   projectUpdateSchema,
   projectHoldSchema,
   spocContactsSchema,
+  directoryMembersSchema,
   teamConfirmationSchema,
   teamLeadsSchema,
 } from '../validation/project.schema.js';
 import { requireActiveBranch } from '../utils/branches.js';
 import { projectScopeIds } from '../utils/projectScope.js';
 import { allocationOptions } from '../utils/allocationOptions.js';
+import { isSuperRole } from '../config/roles.js';
+import { buildDirectory } from '../utils/projectDirectory.js';
+import { SpocAllocation } from '../models/SpocAllocation.js';
+import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
 
 async function projectVisible(user, id) {
   const ids = await projectScopeIds(user);
@@ -695,11 +700,92 @@ export async function saveSpocContacts(req, res, next) {
   }
 }
 
+// The Design Management Head: a design_mgmt_head login, or a technical_director whose
+// login email is Santosh Kumar V R (STAGE_FINAL_APPROVER_EMAILS). Superusers do NOT
+// count here; this alone gates Team Lead mapping.
+async function isTlMappingHead(user) {
+  if (user?.role === 'design_mgmt_head') return true;
+  if (user?.role !== 'technical_director') return false;
+  const email = String(user.email ?? (await User.findById(user.id).select('email').lean())?.email ?? '').trim().toLowerCase();
+  return STAGE_FINAL_APPROVER_EMAILS.includes(email);
+}
+
+// Directory-members writes also allow the superusers (FD/WD/ED), who pass requireRole.
+async function isDesignMgmtHead(user) {
+  return isSuperRole(user?.role) || isTlMappingHead(user);
+}
+
+// GET /api/projects/:id/directory — the automatic Project Directory.
+export async function getProjectDirectory(req, res, next) {
+  try {
+    if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
+    if (!(await projectVisible(req.user, req.params.id))) return res.status(404).json({ message: 'Project not found.' });
+    const directory = await buildDirectory(req.params.id);
+    if (!directory) return res.status(404).json({ message: 'Project not found.' });
+    return res.status(200).json(directory);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// PUT /api/projects/:id/directory-members — the SPOC's working members for the
+// directory. Replaces the saved list; directory only (Teams and hours are untouched).
+export async function saveDirectoryMembers(req, res, next) {
+  try {
+    if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
+    if (!(await projectVisible(req.user, req.params.id))) return res.status(404).json({ message: 'Project not found.' });
+    const parsed = directoryMembersSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ message: 'Invalid directory members.', issues: validationIssues(parsed.error) });
+    const project = await Project.findById(req.params.id).select('activation directoryMembers');
+    if (!project) return res.status(404).json({ message: 'Project not found.' });
+    if (req.user.role === 'coordinator') {
+      const me = await User.findById(req.user.id).select('employee').lean();
+      const mine = String(me?.employee ?? '');
+      const spoc = mine && (String(project.activation?.spoc ?? '') === mine
+        || !!(await SpocAllocation.exists({ project: project._id, coordinator: mine, status: 'Approved', active: { $ne: false } })));
+      if (!spoc) return res.status(403).json({ message: 'Only the SPOC of this project can add working members.' });
+    } else if (!(await isDesignMgmtHead(req.user))) {
+      return res.status(403).json({ message: 'You do not have access to this area.' });
+    }
+    const ids = [...new Set(parsed.data.members.map(m => m.employee))];
+    const employees = await Employee.find({ _id: { $in: ids } }).select('firstName lastName empId designation').lean();
+    const byId = new Map(employees.map(e => [String(e._id), e]));
+    const previous = new Map((project.directoryMembers ?? []).map(m => [`${m.service}|${m.employee}`, m]));
+    const seen = new Set();
+    const members = [];
+    for (const m of parsed.data.members) {
+      const employee = byId.get(m.employee);
+      if (!employee) return res.status(400).json({ message: 'Choose a valid employee.' });
+      const key = `${m.service}|${m.employee}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const before = previous.get(key);
+      members.push({
+        service: m.service,
+        employee: m.employee,
+        name: [employee.firstName, employee.lastName].filter(Boolean).join(' ') || employee.empId,
+        designation: employee.designation ?? '',
+        addedBy: before?.addedBy ?? req.user.id,
+        addedAt: before?.addedAt ?? new Date(),
+      });
+    }
+    project.directoryMembers = members;
+    await project.save();
+    return res.status(200).json({ members: project.directoryMembers });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 // PUT /api/projects/:id/team-leads — SPOC-owned principal team leads
 // (+ optional related director/head). Admin side is display-only.
 // Multiple people per service supported via repeated rows or names[].
 export async function saveTeamLeads(req, res, next) {
   try {
+    // 09 Dec 2026: only the Design Management Head (a design_mgmt_head login, or the
+    // technical_director Santosh Kumar V R by email) maps Team Leads. Not the SPOC, not
+    // any other TD, and not the superusers (FD/WD/ED).
+    if (!(await isTlMappingHead(req.user))) return res.status(403).json({ message: 'Only the Design Management Head maps Team Leads.' });
     if (!(await projectVisible(req.user, req.params.id))) return res.status(404).json({ message: 'Project not found.' });
     const parsed = teamLeadsSchema.safeParse(req.body ?? {});
     if (!parsed.success) {

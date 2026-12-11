@@ -45,6 +45,7 @@ import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import FollowUpsAssignedToMe from '../components/FollowUpsAssignedToMe.jsx';
 
 const EMPTY_LIST = [];
 
@@ -1370,6 +1371,8 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
             {setTaskStatus.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{setTaskStatus.error.message}</div>}
           </Panel>
 
+          <FollowUpsAssignedToMe />
+
           <Panel title="Awaiting response - items with me" sub="Logged by you against your own work">
             {rfisMineQ.isLoading ? <EmptyState text="Loading your waiting items…" /> : rfisMineQ.isError ? (
               <div className="login-error" role="alert" style={{ display: 'block' }}>{rfisMineQ.error.message}</div>
@@ -1692,7 +1695,26 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
             columns={[
               { key: 'wu', label: 'WU / Ref', render: (e) => wuDisplay(e) },
               { key: 'date', label: 'Date', render: (e) => fmtDate(e.date) },
-              { key: 'project', label: 'Project', render: (e) => projLabel(e.project) },
+              {
+                key: 'project',
+                label: 'Project',
+                render: (e) => (
+                  <>
+                    {projLabel(e.project)}
+                    {(e.otherHours ?? []).filter((r) => r?.project).map((r, i) => (
+                      <div key={i} style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Other project: {projLabel(r.project)} · {Number(r.hours ?? 0)} h</div>
+                    ))}
+                  </>
+                ),
+              },
+              {
+                key: 'hours',
+                label: 'Hours',
+                render: (e) => {
+                  const other = (e.otherHours ?? []).reduce((sum, r) => sum + (Number(r?.hours) || 0), 0);
+                  return `${Number(e.hours ?? 0)} h${other > 0 ? ` (+${Math.round(other * 100) / 100} h other)` : ''}`;
+                },
+              },
               { key: 'deliverable', label: 'Deliverable', render: (e) => e.deliverable ?? e.taskActivity ?? '—' },
               { key: 'progressPct', label: 'Progress %', render: (e) => e.progressPct ?? '—' },
               { key: 'status', label: 'Status', render: (e) => <StatusPill tone={toneFor(e.status)}>{updateStatusLabel(e.status)}</StatusPill> },

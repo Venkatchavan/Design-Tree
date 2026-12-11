@@ -77,15 +77,20 @@ async function assignments(user, project, service) {
     (coversService(spocServices, service) || activatedSpoc && coversService(projectServices, service));
   const directorAccess = await directorCovers(user, project, service);
   const director = directorAccess.owns;
+  // 09 Dec 2026: the SPOC's approval completes the stage — there is no further
+  // TD / Design Management Head approval. A project without a SPOC (activated
+  // with "No SPOC", or a single-service project run by a Team Lead) is completed
+  // by the TD / ATD of the service or the Design Management Head instead.
+  const noSpocProject = !project.activation?.spoc && (!!project.activation?.noSpoc || (!!project.activation?.teamLead && allocations.length === 0));
+  let dmh = user.role === 'design_mgmt_head';
+  if (noSpocProject && !spoc && !dmh && !directorAccess.department) {
+    dmh = STAGE_FINAL_APPROVER_EMAILS.includes(String(user.email ?? (await User.findById(user.id).select('email').lean())?.email ?? '').trim().toLowerCase());
+  }
   return {
     plan: ptl || director,
     request: ptl,
-    confirm: spoc,
-    // 04 Dec 2026: TL / PTL completes → assigned SPOC approves → the TD (or ATD)
-    // of the service gives the final approval, which makes the stage Ready for
-    // billing and emails the billing department. The Design Management Head
-    // (Santosh Kumar V R) keeps the 25 Nov final-approval authority as well.
-    approve: directorAccess.department || user.role === 'design_mgmt_head' || STAGE_FINAL_APPROVER_EMAILS.includes(String(user.email ?? (await User.findById(user.id).select('email').lean())?.email ?? '').trim().toLowerCase()),
+    confirm: spoc || (noSpocProject && (directorAccess.department || dmh)),
+    approve: false,
     teams,
     allocations
   };
@@ -186,8 +191,9 @@ export async function stageTimeline(req, res, next) {
             plan: stage === current && permissions.plan && !row.actualCompletion,
             request: stage === current && permissions.request && row.confirmationStatus === 'None',
             progress: stage === current && permissions.request && row.confirmationStatus === 'None',
-            confirm: stage === current && permissions.confirm && row.confirmationStatus === 'PTL Requested',
-            approve: stage === current && permissions.approve && row.confirmationStatus === 'SPOC Confirmed'
+            // 'SPOC Confirmed' rows are legacy rows awaiting the removed final approval; the SPOC completes them now.
+            confirm: stage === current && permissions.confirm && ['PTL Requested', 'SPOC Confirmed'].includes(row.confirmationStatus),
+            approve: false
           },
           planningTarget: targetFor(service, serviceRows, stage)
         });
@@ -263,10 +269,10 @@ async function billingEmail(project, service, doc, user) {
     text: [
       'Dear Billing team,',
       '',
-      `The ${doc.stage} stage of ${service} for ${project.name}${project.jobNumber ? ` (${project.jobNumber})` : ''} has received the Design Management Head's final approval. Please proceed with billing.`,
+      `The ${doc.stage} stage of ${service} for ${project.name}${project.jobNumber ? ` (${project.jobNumber})` : ''} has been approved by the SPOC. Please proceed with billing.`,
       '',
       `Actual completion: ${day(doc.actualCompletion) || '—'}`,
-      `Approved by: ${approver?.name || 'Design Management Head'}`,
+      `Approved by: ${approver?.name || 'SPOC'}`,
       '',
       'This is an automated message from DesignTree MIS.',
     ].join('\n'),
@@ -282,6 +288,9 @@ export async function upsertStage(req, res, next) {
   });
   try {
     const data = parsed.data;
+    if (data.approveCompletion) return res.status(400).json({
+      message: 'The SPOC approval completes the stage; no further approval is needed.'
+    });
     const project = await effectiveProject(await Project.findById(data.project).lean());
     if (!project) return res.status(404).json({
       message: 'Project not found.'
@@ -297,8 +306,8 @@ export async function upsertStage(req, res, next) {
       message: 'Service is not assigned to this project.'
     });
     const access = await assignments(req.user, project, service);
-    if (!access.plan && !access.confirm && !access.approve) return res.status(403).json({
-      message: 'Only the assigned TL / PTL, SPOC, TD / ATD of this service or the Design Management Head can act.'
+    if (!access.plan && !access.confirm) return res.status(403).json({
+      message: 'Only the assigned TL / PTL, the SPOC or the TD / ATD of this service can act.'
     });
     const serviceRows = rows.filter(r => sameService(r.service, service));
     const old = serviceRows.find(r => r.stage === data.stage),
@@ -419,45 +428,29 @@ export async function upsertStage(req, res, next) {
         if (data.actualCompletion) return res.status(400).json({
           message: 'Only PTL submission records the actual date.'
         });
-        if (data.confirmCompletion) {
-          if (!access.confirm) return res.status(403).json({
-            message: 'Only the assigned SPOC can approve.'
-          });
-          if (from !== 'PTL Requested') return res.status(409).json({
-            message: 'A PTL submission is required first.'
-          });
-          // 25 Nov 2026: the SPOC approves the PTL's submission as it stands — the
-          // dates belong to the Sr TL / TL / PTL / ATD, so none are asked for here.
-          // The stage then waits for the Design Management Head's final approval.
-          patch = {
-            ...patch,
-            confirmationStatus: 'SPOC Confirmed',
-            spocConfirmedBy: req.user.id,
-            spocConfirmedAt: new Date(),
-            spocRemark: data.spocRemark,
-            currentStatus: 'Pending Design Management Head approval',
-            billingReadiness: 'Pending'
-          };
-          action = 'SPOC approved completion';
-        } else {
-          if (!access.approve) return res.status(403).json({
-            message: 'Only the TD / ATD of this service (or the Design Management Head) gives the final approval.'
-          });
-          if (from !== 'SPOC Confirmed') return res.status(409).json({
-            message: 'The SPOC must approve the stage before the final approval.'
-          });
-          patch = {
-            ...patch,
-            confirmationStatus: 'TD Approved',
-            approvalSequenceVerified: true,
-            tdApprovedBy: req.user.id,
-            tdApprovedAt: new Date(),
-            tdRemark: data.tdRemark,
-            currentStatus: 'Completed',
-            billingReadiness: 'Ready for billing'
-          };
-          action = `${req.user.role === 'design_mgmt_head' ? 'Design Management Head' : 'TD'} final approval — ready for billing`;
-        }
+        if (!data.confirmCompletion) return res.status(400).json({
+          message: 'Choose a stage action.'
+        });
+        if (!access.confirm) return res.status(403).json({
+          message: 'Only the assigned SPOC can approve.'
+        });
+        if (!['PTL Requested', 'SPOC Confirmed'].includes(from)) return res.status(409).json({
+          message: 'A PTL submission is required first.'
+        });
+        // 09 Dec 2026: the SPOC approves the PTL's submission as it stands and that
+        // completes the stage (stored as 'TD Approved' so billing and the stage
+        // timeline keep reading one completed state).
+        patch = {
+          ...patch,
+          confirmationStatus: 'TD Approved',
+          approvalSequenceVerified: true,
+          spocConfirmedBy: req.user.id,
+          spocConfirmedAt: new Date(),
+          spocRemark: data.spocRemark,
+          currentStatus: 'Completed',
+          billingReadiness: 'Ready for billing'
+        };
+        action = 'SPOC approved — stage completed, ready for billing';
       }
     }
     const history = {
@@ -513,7 +506,7 @@ export async function upsertStage(req, res, next) {
       await stageNotification(req.user, project, service, doc, access, action);
     } catch {/* A saved action survives notification transport failure. */}
     let billingMail = null;
-    if (data.approveCompletion && doc.confirmationStatus === 'TD Approved') {
+    if (doc.confirmationStatus === 'TD Approved') {
       try {
         billingMail = await billingEmail(project, service, doc, req.user);
       } catch {/* The approval stands even if mail fails. */}

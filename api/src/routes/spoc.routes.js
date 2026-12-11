@@ -1,6 +1,7 @@
 import { requireSpocWriter, saveSpocDay, updateSpocEntry } from '../controllers/spocDay.controller.js';
 import { entryDocumentsUpload, attachEntryDocuments, downloadEntryDocument, spocDocumentAccess } from '../controllers/entryDocuments.controller.js';
-import { FOLLOW_UP_WRITERS, completeFollowUp, createFollowUp, followUpOptions, listFollowUpActivity, listFollowUps, reopenFollowUp, updateFollowUp } from '../controllers/spocFollowUp.controller.js';
+import { FOLLOW_UP_WRITERS, completeFollowUp, createFollowUp, followUpOptions, listFollowUpActivity, listFollowUps, reopenFollowUp, respondFollowUp, updateFollowUp } from '../controllers/spocFollowUp.controller.js';
+import { createPeerReviewComment, listPeerReviewAssignees, listPeerReviewComments, respondPeerReviewComment, updatePeerReviewComment } from '../controllers/peerReviewComment.controller.js';
 import { Router } from 'express';
 import { requireAuth } from '../middlewares/auth.js';
 import {
@@ -74,5 +75,14 @@ router.post('/follow-ups', requireRole(...FOLLOW_UP_WRITERS), createFollowUp);
 router.patch('/follow-ups/:id', requireRole(...FOLLOW_UP_WRITERS), updateFollowUp);
 router.post('/follow-ups/:id/complete', requireRole(...FOLLOW_UP_WRITERS), completeFollowUp);
 router.post('/follow-ups/:id/reopen', requireRole(...FOLLOW_UP_WRITERS), reopenFollowUp);
+// 09 Dec 2026: the person a follow-up is assigned to answers it (any internal login).
+router.post('/follow-ups/:id/respond', requireInternal(), respondFollowUp);
+// 09 Dec 2026: Peer Review Comments & Follow-up. The SPOC enters and manages the
+// comments; assignees and project leads respond.
+router.get('/peer-review-comments', requireInternal(), listPeerReviewComments);
+router.get('/peer-review-comments/assignees', requireInternal(), listPeerReviewAssignees);
+router.post('/peer-review-comments', requireRole('coordinator'), createPeerReviewComment);
+router.patch('/peer-review-comments/:id', requireRole('coordinator'), updatePeerReviewComment);
+router.post('/peer-review-comments/:id/respond', requireInternal(), respondPeerReviewComment);
 
 export default router;

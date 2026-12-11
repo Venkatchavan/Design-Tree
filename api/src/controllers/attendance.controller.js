@@ -296,15 +296,26 @@ export async function listExtraHours(req, res, next) {
     const status = ['pending', 'approved', 'declined'].includes(req.query.status) ? req.query.status : null;
     const filter = status ? { extraHoursStatus: status } : { extraHoursStatus: { $ne: null } };
     if (!scope.all) filter.employee = { $in: scope.ids };
+    // Optional date range (IST day keys). A ranged view lists up to 500 requests.
+    const ymd = /^\d{4}-\d{2}-\d{2}$/;
+    const from = ymd.test(req.query.from ?? '') ? req.query.from : null;
+    const to = ymd.test(req.query.to ?? '') ? req.query.to : null;
+    if (from || to) {
+      filter.date = {};
+      if (from) filter.date.$gte = from;
+      if (to) filter.date.$lte = to;
+    }
     const items = await AttendanceDay.find(filter)
       .populate('employee', 'firstName middleName lastName empId designation department branch')
       .populate('extraHoursDecidedBy', 'name')
       .sort({ date: -1 })
-      .limit(200);
+      .limit(from || to ? 500 : 200);
     return res.status(200).json({
       items,
       total: items.length,
       canDecide: !EXTRA_HOURS_VIEW_ONLY_ROLES.includes(req.user.role),
+      // False when the caller has nobody to approve for, so the panel can hide itself.
+      inScope: scope.all || (scope.ids ?? []).length > 0,
     });
   } catch (err) {
     return next(err);

@@ -51,7 +51,7 @@ import { PROCESS_STAGES, manualStage, stageDeliverables } from '../lib/processMa
 import { DESIGN_SERVICE_CODES, SERVICE_CODE_LABELS, expandServiceCodes } from '../lib/serviceCodes.js';
 import ProjectDeliverables from '../components/ProjectDeliverables.jsx';
 import { TeamServiceHandover } from '../components/ServiceHandoverPanel.jsx';
-import { DRAWING_SUBMITTED, drawingStatusLabel, drawingSubmissionLabel } from '../lib/drawingStatus.js';
+import FollowUpsAssignedToMe from '../components/FollowUpsAssignedToMe.jsx';
 
 const TL_CHAIN = new Set(['team_lead', 'assoc_technical_director', 'technical_director']);
 const REV_CREATE_ROLES = new Set([
@@ -125,6 +125,12 @@ function idOf(v) {
   if (v == null) return '';
   if (typeof v === 'object') return String(v._id ?? v.id ?? '');
   return String(v);
+}
+// Hours a work update carries on one project: the primary hours when it is that
+// project, plus any saved "other project" rows for it.
+function hoursOnProject(w, pid) {
+  const primary = idOf(w.project) === pid ? Number(w.hours) || 0 : 0;
+  return primary + (w.otherHours ?? []).filter((r) => idOf(r.project) === pid).reduce((sum, r) => sum + (Number(r.hours) || 0), 0);
 }
 function daysSince(v) {
   if (!v) return '—';
@@ -424,6 +430,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
     const all = entriesQ.data?.items ?? [];
     if (!myServices.length) return all;
     return all.filter((e) => {
+      if (e.ledOtherHours) return true;
       const theirs = serviceNames([e.employee?.department ?? e.service]);
       return !theirs.length || theirs.some((svc) => myServices.includes(svc));
     });
@@ -533,29 +540,6 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
     return { mon, sun, label: `Week of ${f(mon)} – ${f(sun)}` };
   }, []);
 
-  const weekHours = useMemo(() => {
-    const map = new Map();
-    for (const e of entries) {
-      const d = e.date ? new Date(e.date) : null;
-      if (!d || Number.isNaN(d.getTime())) continue;
-      if (d < weekRange.mon || d > weekRange.sun) continue;
-      const emp = e.employee;
-      const key = typeof emp === 'object' && emp ? String(emp._id ?? emp.id ?? empName(emp)) : String(emp ?? '—');
-      const label = typeof emp === 'object' && emp ? empName(emp) : String(emp ?? '—');
-      const roleLabel = typeof emp === 'object' && emp ? (emp.designation ?? emp.role ?? '—') : '—';
-      const cur = map.get(key) ?? { id: key, name: label, role: roleLabel, hours: 0, count: 0, statuses: [], pendingIds: [] };
-      cur.hours += Number(e.hours ?? 0);
-      cur.count += 1;
-      const st = String(e.status ?? 'Pending').toLowerCase();
-      cur.statuses.push(st);
-      if (st === 'pending') cur.pendingIds.push(e._id);
-      map.set(key, cur);
-    }
-    return [...map.values()].sort((a, b) => b.hours - a.hours);
-  }, [entries, weekRange]);
-
-  const weekHoursTotal = weekHours.reduce((s, r) => s + r.hours, 0);
-
   // Roster grouped by seniority for the team + assign views.
   const roleGroups = useMemo(() => {
     const groups = { Senior: [], Junior: [], Drafter: [], Other: [] };
@@ -574,13 +558,6 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
       ...(groups.Other.length > 0 ? [{ key: 'Other roles', members: groups.Other }] : []),
     ].filter((g) => g.members.length > 0);
   }, [members]);
-
-  function expText(e) {
-    const exp = e?.experience;
-    if (exp == null || exp === '') return '';
-    const t = String(exp).trim();
-    return /yr|year/i.test(t) ? `${t} exp.` : `${t} yrs exp.`;
-  }
 
   // Hours per project+stage this week for the efficiency panel.
   const efficiencyRows = useMemo(() => {
@@ -620,29 +597,6 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
     },
   });
 
-  const [drawingAction, setDrawingAction] = useState(null);
-  const drawingStatus = useMutation({
-    mutationFn: ({ id, status, remark, awaitingOn }) => drawingsApi.update(id, { status, statusRemark: remark ?? '', ...(awaitingOn ? { awaitingOn } : {}) }),
-    onSuccess: () => {
-      setDrawingAction(null);
-      queryClient.invalidateQueries({ queryKey: ['drawings'] });
-      queryClient.invalidateQueries({ queryKey: ['drawings-recent'] });
-      queryClient.invalidateQueries({ queryKey: ['project-drawings'] });
-    },
-  });
-
-  const bulkApprove = useMutation({
-    mutationFn: async (ids) => {
-      for (const id of ids) {
-        await workEntriesApi.decide(id, { status: 'Approved' });
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['team-work-entries'] });
-      queryClient.invalidateQueries({ queryKey: ['work-entries'] });
-    },
-  });
-
   const [revisionAction, setRevisionAction] = useState(null);
   const revStatus = useMutation({
     mutationFn: ({ id, status, note }) => revisionsApi.setStatus(id, status, note),
@@ -652,8 +606,6 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
       setRevisionAction(null);
     },
   });
-
-  const [showAllWeekly, setShowAllWeekly] = useState(false);
 
   const isTL = role === 'team_lead';
   const isATD = role === 'assoc_technical_director';
@@ -748,6 +700,18 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
             { key: 'project', label: 'Project', render: (e) => projLabel(e.project) },
             { key: 'stage', label: 'Stage', render: (e) => e.stage ?? '—' },
             { key: 'deliverable', label: 'Deliverable', render: (e) => e.deliverable ?? e.taskActivity ?? '—' },
+            {
+              key: 'hours',
+              label: 'Hours',
+              render: (e) => (
+                <>
+                  {Number(e.hours ?? 0)} h
+                  {(e.otherHours ?? []).filter((r) => r?.project).map((r) => (
+                    <div key={idOf(r.project)} style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Other: {projLabel(r.project)} · {Number(r.hours ?? 0)} h</div>
+                  ))}
+                </>
+              ),
+            },
             {
               key: 'status',
               label: 'Status',
@@ -890,6 +854,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                 )}
               </Panel>
               {teamWorkItemsPanel}
+              {!projectId && !projectWorkspace && <FollowUpsAssignedToMe />}
             </>
           )}
 
@@ -913,12 +878,18 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                 ) : (
                   <DataTable
                     columns={[
-                      { key: 'name', label: 'Team member', render: memberName },
-                      { key: 'service', label: 'Service' },
-                      { key: 'designation', label: 'Designation', render: (m) => memberEmp(m)?.designation || '—' },
-                      { key: 'experience', label: 'Experience', render: (m) => expText(memberEmp(m)) },
+                      {
+                        key: 'name',
+                        label: 'Team member',
+                        render: (m) => (
+                          <>
+                            {memberName(m)}
+                            {memberEmp(m)?.designation ? <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{memberEmp(m).designation}</div> : null}
+                          </>
+                        ),
+                      },
                       { key: 'openTasks', label: 'Open tasks', render: (m) => allTasks.filter((t) => idOf(t.project) === pickedTeamProjectId && t.status !== 'Approved' && (t.members ?? []).some((x) => idOf(x) === memberId(m))).length },
-                      { key: 'hours', label: 'Hours logged (recent)', render: (m) => entries.filter((w) => idOf(w.project) === pickedTeamProjectId && idOf(w.employee) === memberId(m)).reduce((sum, w) => sum + (Number(w.hours) || 0), 0).toFixed(1) },
+                      { key: 'hours', label: 'Hours logged (recent)', render: (m) => entries.filter((w) => idOf(w.employee) === memberId(m)).reduce((sum, w) => sum + hoursOnProject(w, pickedTeamProjectId), 0).toFixed(1) },
                     ]}
                     rows={projectMembers(teams, pickedTeamProject, true)}
                     emptyText="No confirmed members yet."
@@ -926,7 +897,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                 )}
               </Panel>
               {/* 13 Nov 2026: stage-wise man-hours and login hours for TL and above. */}
-              <TeamStageHoursPanel project={projectId} />
+              <TeamStageHoursPanel project={projectId} onOpenExtraHours={() => setTab('monitoring')} />
               <Panel title="Team efficiency this week" sub="Hours spent in each stage of project design">
                 <DataTable
                   columns={[
@@ -945,63 +916,6 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
             <>
               {teamWorkItemsPanel}
               {!projectId && !projectWorkspace && <ExtraHoursApprovals/>}
-              <Panel title="Weekly approval" sub={`${weekRange.label} · ${Math.round(weekHoursTotal)} hours · ${showAllWeekly ? weekHours.length : Math.min(5, weekHours.length)} of ${weekHours.length} shown`}>
-                {!canApprove ? (
-                  <EmptyState text="Approval actions are available to team leads and directors." />
-                ) : weekHours.length === 0 ? (
-                  <EmptyState text="No hours logged this week." />
-                ) : (
-                  <>
-                    <DataTable
-                      columns={[
-                        { key: 'name', label: 'Employee' },
-                        { key: 'role', label: 'Role' },
-                        { key: 'hours', label: 'Hours', render: (r) => Number(r.hours ?? 0).toFixed(0) },
-                        {
-                          key: 'status',
-                          label: 'Status',
-                          // 13 Nov 2026: the week is Approved only once the TL has approved
-                          // every update of that week; never shown approved by default.
-                          render: (r) => {
-                            const st = r.statuses ?? [];
-                            if (st.includes('pending')) return <StatusPill tone="amber">Pending TL approval</StatusPill>;
-                            if (st.some((x) => x === 'needs attention' || x === 'revise')) return <StatusPill tone="rust">Revise</StatusPill>;
-                            if (st.length && st.every((x) => x === 'approved')) return <StatusPill tone="forest">Approved</StatusPill>;
-                            return <StatusPill tone="amber">Pending TL approval</StatusPill>;
-                          },
-                        },
-                        {
-                          key: 'approve',
-                          label: '',
-                          render: (r) => {
-                            const ids = r.pendingIds ?? [];
-                            return ids.length > 0 ? (
-                              <button
-                                type="button"
-                                className="approve-btn"
-                                disabled={bulkApprove.isPending}
-                                onClick={() => bulkApprove.mutate(ids)}
-                              >
-                                Approve
-                              </button>
-                            ) : '—';
-                          },
-                        },
-                      ]}
-                      rows={showAllWeekly ? weekHours : weekHours.slice(0, 5)}
-                      emptyText="No hours logged this week."
-                    />
-                    {weekHours.length > 5 && (
-                      <button type="button" className="approve-btn" style={{ marginTop: 10 }} onClick={() => setShowAllWeekly((v) => !v)}>
-                        {showAllWeekly ? 'Show less' : `Show all ${weekHours.length}`}
-                      </button>
-                    )}
-                    {bulkApprove.isError && (
-                      <div className="login-error" role="alert" style={{ display: 'block' }}>{bulkApprove.error.message}</div>
-                    )}
-                  </>
-                )}
-              </Panel>
             </>
           )}
 
@@ -1129,26 +1043,10 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                   { key: 'rev', label: 'Rev', render: (d) => d.rev ?? d.revNo ?? '—' },
                   { key: 'date', label: 'Revision date', render: (d) => fmtDate(d.date ?? d.createdAt) },
                   { key: 'drawingDate', label: 'Drawing date', render: (d) => fmtDate(d.drawingDate ?? d.date ?? d.createdAt) },
-                  {
-                    key: 'status',
-                    label: 'Status',
-                    render: (d) => (
-                      <span style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-                        <StatusPill tone={toneFor(d.status === 'Resubmit' ? 'Awaiting' : d.status ?? DRAWING_SUBMITTED)}>{drawingSubmissionLabel(d)}</StatusPill>
-                        {d.statusRemark && <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{d.statusRemark}</span>}
-                        {isLeadView && (
-                          <button type="button" className="approve-btn" aria-label={`Set status of drawing ${d.drawingNo ?? ''}`} onClick={() => setDrawingAction(d)}>
-                            {d.status ? 'Change status' : 'Set status'}
-                          </button>
-                        )}
-                      </span>
-                    ),
-                  },
                 ]}
                 rows={teamDrawings}
                 emptyText="No drawings yet."
               />
-              {drawingStatus.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{drawingStatus.error.message}</div>}
             </Panel>
             </>
           )}
@@ -1189,9 +1087,6 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
       {allocOpen && selectedTeam && (
         <AllocationModal team={selectedTeam} onClose={() => setAllocOpen(false)} />
       )}
-      {drawingAction && (
-        <DrawingActionModal drawing={drawingAction} onClose={() => setDrawingAction(null)} act={drawingStatus} />
-      )}
       {revisionAction && (
         <RevisionActionModal revision={revisionAction} onClose={() => setRevisionAction(null)} act={revStatus} />
       )}
@@ -1224,8 +1119,6 @@ function editedBadgeTitle(t) {
 }
 const TL_DELIVERABLE_STATUSES = ['Planned', 'In Progress', 'Submitted', 'Approved', 'Overdue'];
 const TL_STAGES = ['CD', 'SD', 'DD', 'TD', 'GFC'];
-const DRAWING_STATUSES = ['Approved', 'Revise', 'Awaiting'];
-const AWAITING_TARGETS = ['Client', 'Architect', 'Peer Review', 'STR', 'PHE', 'ELE', 'HVAC', 'F&LS'];
 
 function dateInput(v) {
   return v ? String(v).slice(0, 10) : '';
@@ -1767,88 +1660,6 @@ const WORK_DECISIONS = [
   { label: 'Revise', status: 'Needs Attention' },
   { label: 'Awaiting', status: 'Pending' },
 ];
-
-// Team lead's decision on a drawing, same layout as the work-update dialog.
-function DrawingActionModal({ drawing, onClose, act }) {
-  const current = drawingStatusLabel(drawing);
-  const [choice, setChoice] = useState(drawing.status === 'Resubmit' ? 'Awaiting' : (drawing.status ?? 'Approved'));
-  const [awaitingOn, setAwaitingOn] = useState(drawing.awaitingOn ?? '');
-  const [remark, setRemark] = useState('');
-  const revise = choice === 'Revise';
-  const awaiting = choice === 'Awaiting';
-  return (
-    <Modal title="Action by team lead" onClose={onClose}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          act.mutate({
-            id: drawing._id ?? drawing.id,
-            status: choice,
-            remark: remark.trim() || undefined,
-            awaitingOn: awaiting ? awaitingOn : undefined,
-          });
-        }}
-      >
-        <p style={{ color: 'var(--ink-muted)', margin: '0 0 10px' }}>{drawing.drawingNo ?? '—'}{drawing.rev ? ` · ${drawing.rev}` : ''}</p>
-        <div className="panel-body" style={{ background: 'var(--surface-2, rgba(0,0,0,0.04))', borderRadius: 8, marginBottom: 14 }}>
-          <div><b>{drawing.title ?? '—'}</b> · {projLabel(drawing.project)}</div>
-          <div>{[drawing.service, drawing.stage, current ? `Now: ${current}` : null].filter(Boolean).join(' · ') || '—'}</div>
-        </div>
-        <div role="group" aria-label="Decision" style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-          {DRAWING_STATUSES.map((st) => (
-            <button
-              key={st}
-              type="button"
-              className="approve-btn"
-              aria-pressed={choice === st}
-              style={{ flex: 1, padding: '14px 10px', ...(choice === st ? { outline: '2px solid var(--blueprint)', fontWeight: 700 } : {}) }}
-              onClick={() => setChoice(st)}
-            >
-              {st}
-            </button>
-          ))}
-        </div>
-        {awaiting && (
-          <div className="form-row">
-            <label className="form-label" htmlFor="drawing-awaiting-on">Awaiting on *</label>
-            <select
-              id="drawing-awaiting-on"
-              className="filter-select"
-              required
-              value={awaitingOn}
-              onChange={(e) => setAwaitingOn(e.target.value)}
-            >
-              <option value="">Select who it is awaiting</option>
-              {AWAITING_TARGETS.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </div>
-        )}
-        {choice !== 'Approved' && (
-          <div className="form-row">
-            <label className="form-label" htmlFor="drawing-decision-remark">{revise ? 'What needs to be revised *' : 'Remark'}</label>
-            <textarea
-              id="drawing-decision-remark"
-              className="form-input"
-              rows={3}
-              maxLength={1000}
-              required={revise}
-              value={remark}
-              onChange={(e) => setRemark(e.target.value)}
-              placeholder={revise ? 'Tell the team what to change on this drawing' : 'Optional note'}
-            />
-          </div>
-        )}
-        {act.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{act.error.message}</div>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <button type="button" className="approve-btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={act.isPending || (revise && !remark.trim()) || (awaiting && !awaitingOn)}>
-            {act.isPending ? 'Saving…' : 'Confirm decision'}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
 
 function DecideModal({ entry, onClose, decide }) {
   const [choice, setChoice] = useState('Approved');

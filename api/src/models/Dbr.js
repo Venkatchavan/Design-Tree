@@ -18,11 +18,17 @@ export const DBR_STATUSES = [
   'Approved',
 ];
 export const DBR_CLIENT_STATUSES = ['Not shared', 'Awaiting Response', 'Approved', 'Revision Required'];
+// 09 Dec 2026: the same workflow also runs for the Soil Report (docType), and a
+// share can go to the Client, the Peer Reviewer and the PMC; the response comes
+// from one of them (responseFrom).
+export const DBR_DOC_TYPES = ['DBR', 'Soil Report'];
+export const DBR_PARTIES = ['Client', 'Peer Review', 'PMC'];
 
 const dbrSchema = new mongoose.Schema(
   {
     project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
     service: { type: String, trim: true, default: 'STR' },
+    docType: { type: String, enum: DBR_DOC_TYPES, default: 'DBR' },
     title: { type: String, trim: true, default: 'Design Basis Report' },
     details: { type: String, trim: true },
     reference: { type: String, trim: true },
@@ -38,6 +44,16 @@ const dbrSchema = new mongoose.Schema(
     clientEmail: { type: String, trim: true, lowercase: true },
     sharedAt: { type: Date },
     sharedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    sharedWith: [
+      {
+        party: { type: String, enum: DBR_PARTIES },
+        email: { type: String, trim: true, lowercase: true },
+        at: { type: Date },
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        _id: false,
+      },
+    ],
+    responseFrom: { type: String, enum: DBR_PARTIES },
     clientStatus: { type: String, enum: DBR_CLIENT_STATUSES, default: 'Not shared' },
     clientComments: { type: String, trim: true },
     clientRespondedAt: { type: Date },
@@ -58,6 +74,8 @@ const dbrSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-dbrSchema.index({ project: 1, service: 1 }, { unique: true });
+// One DBR and one Soil Report per project + service. The index created before
+// 09 Dec (project_1_service_1) is dropped once at run time by ensureDbrIndexes().
+dbrSchema.index({ project: 1, service: 1, docType: 1 }, { unique: true });
 
 export const Dbr = mongoose.models.Dbr ?? mongoose.model('Dbr', auditProjectSchema(dbrSchema));

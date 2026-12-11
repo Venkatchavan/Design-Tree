@@ -22,6 +22,7 @@ import {
 import { isTraveller } from '../utils/travelScope.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { requireRole } from '../middlewares/requireRole.js';
+import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
 
 const router = Router();
 
@@ -37,12 +38,16 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   const traveller = !travelManager && ['client', 'architect', 'superuser'].indexOf(role) < 0
     ? await isTraveller(req.user.id)
     : false;
+  // Santosh (Technical Director - Design Management) is identified by login email.
+  const designMgmtHead = role === 'design_mgmt_head'
+    || STAGE_FINAL_APPROVER_EMAILS.includes(String(req.user.email ?? '').trim().toLowerCase());
   const nav = navFor(role, {
     traveller,
     dtPeerReview: dtPr.read && !['founding_director', 'working_director', 'executive_director'].includes(role),
     dtPeerReviewer: dtPr.reviewer,
     peerDashboard: role === 'peer_reviewer' && dtPr.allot,
     qsAllocation: qsAccess.allocate || qsAccess.qsMember,
+    designMgmtHead,
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   const home = role === 'peer_reviewer' && dtPr.allot ? 'peer-dashboard' : homeView(role);
@@ -54,6 +59,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     nav,
     capabilities: {
       designTeam: designAccess.designTeam,
+      designMgmtHead,
       stageTimeline: canAccess(role, 'stage-timeline'),
       // KPI dropdown rows link to project pages only for logins that can open them.
       projectDetail: canAccess(role, 'project-detail'),

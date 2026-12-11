@@ -118,8 +118,9 @@ function RespondModal({ rfi, onClose }) {
 }
 
 // mode: 'spoc' (register + close), 'lead' (respond to RFIs assigned to me),
-// 'log' (PTL and above: read-only full log).
-export default function ClientRfiPanel({ projectId, mode = 'log' }) {
+// 'log' (PTL and above: read-only full log). serviceCodes (optional) narrows the
+// rows to one service, matched case-insensitively against the RFI's service.
+export default function ClientRfiPanel({ projectId, mode = 'log', serviceCodes }) {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [responding, setResponding] = useState(null);
@@ -129,7 +130,9 @@ export default function ClientRfiPanel({ projectId, mode = 'log' }) {
     mutationFn: (id) => rfiApi.clientStatus(id, 'Closed'),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['client-rfis'] }),
   });
-  const rows = q.data?.items ?? [];
+  const allRows = q.data?.items ?? [];
+  const wanted = Array.isArray(serviceCodes) ? serviceCodes.filter(Boolean).map((c) => String(c).trim().toLowerCase()) : [];
+  const rows = wanted.length ? allRows.filter((r) => wanted.includes(String(r.service ?? '').trim().toLowerCase())) : allRows;
   const columns = [
     { key: 'rfiNo', label: 'RFI No.', render: (r) => r.rfiNo ?? '—' },
     ...(mode === 'lead' ? [{ key: 'project', label: 'Project', render: (r) => projText(r.project) }] : []),
