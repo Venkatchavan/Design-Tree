@@ -1,6 +1,23 @@
 import { auditProjectSchema } from '../utils/projectAudit.js';
 import mongoose from 'mongoose';
 
+// 15 Dec 2026: a Discrepancy also carries a QA/QC quality observation / NCR. The
+// first three statuses are the original ones; the next four are the QA/QC flow.
+export const DISCREPANCY_STATUSES = ['Open', 'In Progress', 'Closed', 'Under Review', 'Action Assigned', 'Rectification in Progress', 'Awaiting Re-inspection'];
+
+const historySchema = new mongoose.Schema(
+  {
+    at: { type: Date, default: Date.now },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    byName: { type: String, trim: true },
+    action: { type: String, trim: true, required: true },
+    fromStatus: { type: String, trim: true },
+    toStatus: { type: String, trim: true },
+    note: { type: String, trim: true, maxlength: 2000 },
+  },
+  { _id: true },
+);
+
 const discrepancySchema = new mongoose.Schema(
   {
     project: {
@@ -26,13 +43,39 @@ const discrepancySchema = new mongoose.Schema(
     due: { type: Date },
     status: {
       type: String,
-      enum: ['Open', 'In Progress', 'Closed'],
+      enum: DISCREPANCY_STATUSES,
       default: 'Open',
       index: true,
     },
     // Set when raised automatically from a site visit that found a drawing issue.
     siteVisit: { type: mongoose.Schema.Types.ObjectId, ref: 'SiteVisit', index: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // QA/QC observation / NCR fields (all optional).
+    qaqc: { type: Boolean, default: false, index: true },
+    isNcr: { type: Boolean, default: false },
+    ncrApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    ncrApprovedAt: { type: Date },
+    raisedByEmployee: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', index: true },
+    assignee: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', index: true },
+    assigneeTeam: { type: String, trim: true },
+    correctiveAction: { type: String, trim: true, maxlength: 4000 },
+    targetDate: { type: Date, index: true },
+    reinspectionDate: { type: Date },
+    closedAt: { type: Date },
+    closedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    evidence: [{
+      name: { type: String, trim: true },
+      file: { type: String, trim: true },
+      note: { type: String, trim: true },
+      by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      at: { type: Date, default: Date.now },
+      _id: false,
+    }],
+    history: [historySchema],
+    // Alert claims: the date each reminder was already sent for.
+    soonNotifiedFor: { type: Date },
+    overdueNotifiedFor: { type: Date },
+    reinspectionNotifiedFor: { type: Date },
   },
   { timestamps: true },
 );

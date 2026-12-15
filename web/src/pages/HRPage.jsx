@@ -1114,6 +1114,88 @@ function LoginRoleEditor({ bootstrap, login, loginId, onSaved }) {
   );
 }
 
+// 15 Dec 2026: superuser-only review of employee records that look like the same person.
+// "Keep this record" moves the other record's links and login onto it and removes the other.
+function DuplicatesPanel() {
+  const queryClient = useQueryClient();
+  const [confirm, setConfirm] = useState(null); // { keep, drop }
+  const [err, setErr] = useState('');
+  const groupsQ = useQuery({ queryKey: ['employee-duplicates'], queryFn: employeesApi.duplicates });
+  const merge = useMutation({
+    mutationFn: ({ keep, drop }) => employeesApi.merge(drop._id, keep._id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['employee-duplicates'] });
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
+      queryClient.invalidateQueries({ queryKey: ['employees-dir'] });
+    },
+    onError: (e) => setErr(e.message),
+  });
+  const groups = groupsQ.data?.groups ?? [];
+  if (groupsQ.isLoading || groupsQ.isError || groups.length === 0) return null;
+  return (
+    <Panel title="Possible duplicates" sub="Records with the same name. Keep one: the others' links and login move onto it and the others are removed.">
+      {groups.map((g) => (
+        <div key={g.key} style={{ marginBottom: 14 }}>
+          <div className="section-label">{g.name}</div>
+          <DataTable
+            columns={[
+              { key: 'empId', label: 'Emp ID', render: (e) => e.empId ?? '—' },
+              { key: 'designation', label: 'Designation', render: (e) => e.designation || '—' },
+              { key: 'branch', label: 'Branch', render: (e) => e.branch || '—' },
+              { key: 'email', label: 'Email', render: (e) => e.email || '—' },
+              { key: 'status', label: 'Status', render: (e) => <StatusPill tone={statusTone(e.status)}>{e.status ?? '—'}</StatusPill> },
+              { key: 'login', label: 'Login', render: (e) => e.login?.email ?? 'None' },
+              { key: 'references', label: 'Linked records', render: (e) => e.references },
+              {
+                key: 'keep',
+                label: '',
+                render: (e) => (
+                  <button
+                    type="button"
+                    className="approve-btn"
+                    onClick={() => { setErr(''); setConfirm({ keep: e, drop: g.employees.filter((o) => o._id !== e._id) }); }}
+                  >
+                    Keep this record, remove the others
+                  </button>
+                ),
+              },
+            ]}
+            rows={g.employees}
+            emptyText="No records."
+          />
+        </div>
+      ))}
+      {confirm && (
+        <Modal title="Remove duplicate record" onClose={() => { setConfirm(null); setErr(''); }}>
+          <p style={{ fontSize: 13 }}>
+            Keep {confirm.keep.name} ({confirm.keep.empId}) and permanently remove {confirm.drop.map((d) => d.empId).join(', ')}?
+            Team memberships, allocations, work entries and every other record linked to the removed
+            {confirm.drop.length > 1 ? ' records move' : ' record moves'} to {confirm.keep.empId}, and a login on the removed record moves across if {confirm.keep.empId} has none. This cannot be undone.
+          </p>
+          {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+            <button type="button" className="approve-btn" onClick={() => { setConfirm(null); setErr(''); }}>Cancel</button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={merge.isPending}
+              onClick={async () => {
+                setErr('');
+                for (const drop of confirm.drop) {
+                  try { await merge.mutateAsync({ keep: confirm.keep, drop }); } catch { return; }
+                }
+                setConfirm(null);
+              }}
+            >
+              {merge.isPending ? 'Merging…' : 'Remove duplicate'}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </Panel>
+  );
+}
+
 function ManageTab({ bootstrap }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -1184,6 +1266,7 @@ function ManageTab({ bootstrap }) {
 
   return (
     <>
+      {bootstrap?.role?.key === 'superuser' && <DuplicatesPanel />}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
         <input className="form-input" style={{ maxWidth: 220 }} placeholder="Search employees" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="filter-select" value={branch} onChange={(e) => setBranch(e.target.value)}>

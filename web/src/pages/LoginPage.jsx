@@ -58,13 +58,6 @@ export default function LoginPage() {
     }
   }
 
-  function skipLateReason() {
-    // Lets the user in; the reason stays pending and sign-out will
-    // require it (enforced server-side).
-    setLateOpen(false);
-    enterApp();
-  }
-
   // Cursor-follow spotlight on the showcase panel (sets CSS vars, no re-render).
   function handleSideMove(e) {
     const el = sideRef.current;
@@ -228,9 +221,9 @@ export default function LoginPage() {
         </aside>
       </main>
       {lateOpen && (
-        <Modal title="You signed in after 9:45" onClose={skipLateReason}>
+        <Modal title="You signed in after 9:45" onClose={() => {}}>
           <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginBottom: 8 }}>
-            Late sign-in needs a reason. Add it now, or sign-out will ask for it later.
+            Late sign-in needs a reason. Add it to continue.
           </p>
           <div className="form-row">
             <label className="form-label">Reason for late sign-in *</label>
@@ -249,9 +242,6 @@ export default function LoginPage() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
             <button type="button" className="btn-primary" disabled={lateSaving} onClick={saveLateReason}>
               {lateSaving ? 'Saving…' : 'Save reason & continue'}
-            </button>
-            <button type="button" className="approve-btn" onClick={skipLateReason}>
-              Skip for now
             </button>
           </div>
         </Modal>

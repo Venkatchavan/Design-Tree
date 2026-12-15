@@ -200,6 +200,10 @@ export const employeesApi = {
   list: (params = {}) => directoryList('/api/employees', params),
   filters: () => request('/api/employees/filters'),
   get: (id) => request(`/api/employees/${id}`),
+  // Superuser only: possible duplicate records, and merging one into another.
+  duplicates: () => request('/api/employees/duplicates'),
+  merge: (id, keepId) =>
+    request(`/api/employees/${id}/merge`, { method: 'POST', body: JSON.stringify({ keepId }) }),
   create: (body) =>
     request('/api/employees', { method: 'POST', body: JSON.stringify(body) }),
   update: (id, body) =>

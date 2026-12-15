@@ -50,6 +50,10 @@ const TravelBookingActionPage = lazy(() => import('./pages/TravelBookingActionPa
 import AnnouncementsPage from './pages/AnnouncementsPage.jsx'
 import EscalationsPage from './pages/EscalationsPage.jsx'
 import QsAllocationPage from './pages/QsAllocationPage.jsx'
+import QaqcTlPage from './pages/QaqcTlPage.jsx'
+import QsHeadDashboardPage from './pages/QsHeadDashboardPage.jsx'
+import BimTlPage from './pages/BimTlPage.jsx'
+import BimEngineerPage from './pages/BimEngineerPage.jsx'
 const PeerReviewCommentsPage = lazy(() => import('./pages/PeerReviewCommentsPage.jsx'))
 const TlMappingPage = lazy(() => import('./pages/TlMappingPage.jsx'))
 
@@ -73,6 +77,10 @@ const VIEW_COMPONENTS = {
   'my-coordination': MyCoordinationPage,
   escalations: EscalationsPage,
   'qs-allocation': QsAllocationPage,
+  'qaqc-tl': QaqcTlPage,
+  'qs-head-dashboard': QsHeadDashboardPage,
+  'bim-tl': BimTlPage,
+  'bim-engineer': BimEngineerPage,
   'peer-review-comments': PeerReviewCommentsPage,
   'tl-mapping': TlMappingPage,
   'my-meetings': MyMeetingsPage,

@@ -37,6 +37,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import { MAN_HOUR_NOTE } from '../components/SignOutButton.jsx';
 import { docsApi, fileUrl } from '../lib/docsApi.js';
+import QaqcLogWork from '../components/qaqc/QaqcLogWork.jsx';
 
 const VARIANT_FOR_ROLE = {
   qs: 'qs',
@@ -2029,11 +2030,13 @@ function PeerReview({ projects, employees, roleKey, user }) {
 /* ---------------- Page ---------------- */
 
 export default function WorkTrackingPage({ bootstrap, user }) {
-  const [tab, setTab] = useState('work');
+  const [pickedTab, setTab] = useState('work');
   const roleKey = bootstrap?.role?.key;
   const isSuper = SUPER_ROLES.includes(roleKey);
   const [superVariant, setSuperVariant] = useState('qs');
   const variant = isSuper ? superVariant : (VARIANT_FOR_ROLE[roleKey] ?? 'qs');
+  // 15 Dec 2026: BIM has no Log work tab (its dashboard replaces it) and starts on Revisions.
+  const tab = variant === 'bim' && pickedTab === 'work' ? 'revisions' : pickedTab;
 
   const projectsQ = useQuery({
     queryKey: ['projects', 'active-wt'],
@@ -2071,14 +2074,15 @@ export default function WorkTrackingPage({ bootstrap, user }) {
       <CoordinationPanel service={({qs:'QS',qaqc:'QA/QC',bim:'BIM',gbs:'GBS',peer:'Peer Review'})[variant]}/>
       <Tabs
         tabs={[
-          { key: 'work', label: 'Log work' },
+          ...(variant === 'bim' ? [] : [{ key: 'work', label: 'Log work' }]),
           { key: 'revisions', label: 'Revisions' },
           { key: 'function', label: title },
         ]}
         active={tab}
         onChange={setTab}
       />
-      {tab === 'work' && <LogWorkTab projects={projects} variant={variant} />}
+      {tab === 'work' && variant === 'qaqc' && <QaqcLogWork projects={projects} user={user} />}
+      {tab === 'work' && variant !== 'qaqc' && <LogWorkTab projects={projects} variant={variant} />}
       {tab === 'revisions' && <RevisionsTab projects={projects} />}
       {tab === 'function' && variant === 'qs' && <QsSettlement projects={projects} roleKey={roleKey} />}
       {tab === 'function' && variant === 'qs' && <BoqItems projects={projects} roleKey={roleKey} />}

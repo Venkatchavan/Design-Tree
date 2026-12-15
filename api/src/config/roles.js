@@ -40,7 +40,7 @@ export const ROLES = [
   { key: 'engineer_drafter', label: 'Engineer / Drafter', designation: 'Junior designer, Structural', home: 'my-work' },
   { key: 'qs', label: 'QS', designation: 'QS Lead', home: 'work-tracking' },
   { key: 'qaqc', label: 'QA/QC', designation: 'QA/QC Lead', home: 'work-tracking' },
-  { key: 'bim', label: 'BIM', designation: 'BIM Lead', home: 'work-tracking' },
+  { key: 'bim', label: 'BIM', designation: 'BIM Lead', home: 'bim-engineer' },
   { key: 'gbs', label: 'GBS', designation: 'GBS Lead', home: 'work-tracking' },
   { key: 'marketing', label: 'Marketing', designation: 'Marketing Lead', home: 'marketing' },
   { key: 'design_mgmt_head', label: 'Design Management Head', designation: 'Design Management Head', home: 'my-team' },
@@ -116,6 +116,11 @@ export const VIEWS = {
   'meetings': { path: '/meetings', label: 'Meetings', sub: 'Meeting log of projects under you', phase: 2 },
   'qs-log': { path: '/qs-log', label: 'QS', sub: 'BOQ, area settlement and pending review per project', phase: 4 },
   'work-tracking': { path: '/work-tracking', label: 'Work tracking', sub: 'Service work tracking', phase: 2 },
+  // 15 Dec 2026: service-lead dashboards. Per login (see utils/serviceLeads.js); the API checks the flag.
+  'qaqc-tl': { path: '/qaqc/team-lead', label: 'QA/QC TL dashboard', sub: 'Site visits, observations, follow-ups and team performance', phase: 4 },
+  'qs-head-dashboard': { path: '/qs/head', label: 'QS dashboard', sub: 'BOQ allocation, review and approval', phase: 4 },
+  'bim-tl': { path: '/bim/team-lead', label: 'BIM TL dashboard', sub: 'BIM allocation, tasks, review, issues and files', phase: 4 },
+  'bim-engineer': { path: '/bim/my-dashboard', label: 'BIM dashboard', sub: 'My BIM projects, tasks, issues and documents', phase: 4 },
   'qs-allocation': { path: '/qs-allocation', label: 'QS Allocation', sub: 'Structural allocates projects to the QS Head with the stage and the work to be done', phase: 4 },
   'peer-review-comments': { path: '/peer-review/comments', label: 'Peer review', sub: 'Peer Review Comments & Follow-up', phase: 4 },
   'tl-mapping': { path: '/design-management/tl-mapping', label: 'Service-wise TL mapping', sub: 'Team Leads per project and service · automatic Project Directory', phase: 4 },
@@ -287,7 +292,6 @@ export const NAV_BY_ROLE = {
   qaqc: [
     { view: 'dashboard', label: 'Dashboard' },
     { view: 'dashboard', label: 'Projects' },
-    { view: 'transmittal-log' },
     { view: 'update-work-progress' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
@@ -295,6 +299,7 @@ export const NAV_BY_ROLE = {
   { view: 'my-meetings' },
   ],
   bim: [
+    { view: 'bim-engineer' },
     { view: 'update-work-progress' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
@@ -347,7 +352,7 @@ export const NAV_BY_ROLE = {
   ],
   qaqc_head: [
     { view: 'qaqc-specs' },
-    { view: 'update-work-progress' },
+    { view: 'dashboard', label: 'Dashboard' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
   { view: 'my-meetings' },
@@ -372,6 +377,7 @@ export const NAV_BY_ROLE = {
     {view:'leave-travel'}, {view:'employee-support'}, {view:'my-meetings'},
   ],
   qs_head: [
+    { view: 'qs-head-dashboard' },
     { view: 'work-tracking' },
     { view: 'update-work-progress' },
     { view: 'leave-travel' },
@@ -415,8 +421,14 @@ export const TRAVEL_WRITER_ROLES = ['receptionist'];
 
 // Nav with resolved labels/paths for a role. `traveller` adds the personal
 // Travel Booking entry for a non-manager who has saved bookings.
-export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false } = {}) {
+export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false } = {}) {
   let items = [...(NAV_BY_ROLE[role] ?? [])];
+  // 15 Dec 2026: QA/QC TL, QS and BIM TL logins (per login, see utils/serviceLeads.js) get their
+  // service dashboard first; the QA/QC TL and QS Head logins no longer list the Transmittal Log.
+  if (qaqcLead || qsHead) items = items.filter((i) => i.view !== 'transmittal-log');
+  if (qaqcLead && !items.some((i) => i.view === 'qaqc-tl')) items.unshift({ view: 'qaqc-tl' });
+  if ((qsHead || qsMember) && !items.some((i) => i.view === 'qs-head-dashboard')) items.unshift({ view: 'qs-head-dashboard' });
+  if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });
   // 04 Dec 2026: Structural AD / TD / ATD / PTL / TL / Sr. TL and the QS department (per login).
   if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation' });
   // Santosh (Technical Director - Design Management, by login email) maps Team Leads per service.
@@ -456,6 +468,8 @@ export function canAccess(role, view, { designMgmtHead = false } = {}) {
   if (view === 'escalations') return ESCALATION_NAV_ROLES.includes(role);
   // Per-login (Structural / QS department); the API checks the employee record.
   if (view === 'qs-allocation') return INTERNAL_ROLES.includes(role) && role !== 'superuser';
+  // 15 Dec 2026: per-login service dashboards; each API enforces its own flag.
+  if (['qaqc-tl', 'qs-head-dashboard', 'bim-tl', 'bim-engineer'].includes(view)) return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   if (view === 'travel-booking') return TRAVEL_MANAGER_ROLES.includes(role);
   if (view.startsWith('travel-booking-')) return TRAVEL_WRITER_ROLES.includes(role);
   // Retain the existing DMH workflow API while its menu moves under My Team.

@@ -6,7 +6,20 @@ import mongoose from 'mongoose';
 // (exactly what QS has to do); the QS Head accepts it, picks the QS team and
 // marks it In Progress / Completed. Every step is kept in `log`.
 export const QS_STAGES = ['Preliminary concept', 'Concept', 'Schematic', 'Design development', 'Tender', 'GFC'];
-export const QS_ALLOCATION_STATUSES = ['Allocated', 'Accepted', 'In Progress', 'Completed', 'Cancelled'];
+// 15 Dec 2026 (QS Head dashboard): the BOQ workflow adds Not Started, Submitted for
+// Review, Under Review, Revision Required, Resubmitted, Approved and On Hold.
+// "Allocated" is what the dashboard shows as "Yet to be assigned".
+export const QS_ALLOCATION_STATUSES = [
+  'Allocated', 'Accepted', 'Not Started', 'In Progress', 'Submitted for Review', 'Under Review',
+  'Revision Required', 'Resubmitted', 'Approved', 'On Hold', 'Completed', 'Cancelled',
+];
+export const QS_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+export const QS_ACTIVITY_STATUSES = ['Not Started', 'In Progress', 'Completed', 'Not Applicable'];
+export const QS_COORDINATION_KINDS = ['Missing drawings', 'Design clarifications', 'Revised drawings', 'Quantity discrepancies', 'Project scope changes'];
+// Coordination kinds that leave the project waiting on the Structural design team.
+export const QS_AWAITING_KINDS = ['Missing drawings', 'Design clarifications', 'Revised drawings'];
+export const QS_DOC_CATEGORIES = ['Structural drawings', 'BOQ Excel files', 'Quantity calculation sheets', 'Revision documents', 'Review comments', 'Approved final BOQ'];
+export const QS_ESCALATION_ROLES = ['design_mgmt_head', 'technical_director', 'assoc_technical_director', 'associate_director', 'founding_director', 'working_director', 'executive_director'];
 
 const logSchema = new mongoose.Schema(
   {
@@ -17,6 +30,96 @@ const logSchema = new mongoose.Schema(
     fromStatus: { type: String, trim: true },
     toStatus: { type: String, trim: true },
     note: { type: String, trim: true, maxlength: 2000 },
+  },
+  { _id: true },
+);
+
+const fileSchema = new mongoose.Schema(
+  {
+    name: { type: String, trim: true },
+    file: { type: String, required: true },
+    category: { type: String, trim: true },
+    note: { type: String, trim: true, maxlength: 1000 },
+    size: { type: Number },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    byName: { type: String, trim: true },
+    at: { type: Date, default: Date.now },
+  },
+  { _id: true },
+);
+
+// Quantity-surveying checklist per allocation (structural quantity estimation +
+// BOQ preparation and verification). Keys come from the template in qsHead.controller.js.
+const activitySchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true, trim: true },
+    group: { type: String, trim: true },
+    label: { type: String, trim: true },
+    status: { type: String, enum: QS_ACTIVITY_STATUSES, default: 'Not Started' },
+    quantity: { type: Number },
+    unit: { type: String, trim: true, maxlength: 20 },
+    remarks: { type: String, trim: true, maxlength: 1000 },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    updatedByName: { type: String, trim: true },
+    updatedAt: { type: Date },
+  },
+  { _id: false },
+);
+
+// Follow-up log: due date, remarks, action taken and revised deadline. `auto`
+// entries are written by the workflow and closed when the workflow moves on.
+const followUpSchema = new mongoose.Schema(
+  {
+    due: { type: Date, required: true },
+    origDue: { type: Date },
+    remarks: { type: String, trim: true, maxlength: 1000 },
+    actionTaken: { type: String, trim: true, maxlength: 1000 },
+    revisedDue: { type: Date },
+    auto: { type: Boolean, default: false },
+    stage: { type: String, trim: true },
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
+    ownerName: { type: String, trim: true },
+    status: { type: String, enum: ['Open', 'Done'], default: 'Open' },
+    doneAt: { type: Date },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    createdByName: { type: String, trim: true },
+    createdAt: { type: Date, default: Date.now },
+    overdueNotifiedFor: { type: Date, default: null },
+  },
+  { _id: true },
+);
+
+const escalationSchema = new mongoose.Schema(
+  {
+    to: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    toName: { type: String, trim: true },
+    toRole: { type: String, trim: true },
+    reason: { type: String, trim: true, required: true, maxlength: 2000 },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    byName: { type: String, trim: true },
+    at: { type: Date, default: Date.now },
+    status: { type: String, enum: ['Open', 'Resolved'], default: 'Open' },
+    resolvedAt: { type: Date },
+    resolution: { type: String, trim: true, maxlength: 2000 },
+    mail: { type: String, trim: true },
+  },
+  { _id: true },
+);
+
+// Coordination with the Structural design team (missing drawings, clarifications, ...).
+const coordinationSchema = new mongoose.Schema(
+  {
+    kind: { type: String, enum: QS_COORDINATION_KINDS, required: true },
+    subject: { type: String, trim: true, required: true, maxlength: 300 },
+    details: { type: String, trim: true, maxlength: 2000 },
+    status: { type: String, enum: ['Open', 'Resolved'], default: 'Open' },
+    response: { type: String, trim: true, maxlength: 2000 },
+    raisedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    raisedByName: { type: String, trim: true },
+    raisedAt: { type: Date, default: Date.now },
+    resolvedAt: { type: Date },
+    resolvedByName: { type: String, trim: true },
+    files: [fileSchema],
   },
   { _id: true },
 );
@@ -36,6 +139,24 @@ const qsAllocationSchema = new mongoose.Schema(
     qsHead: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', required: true, index: true },
     qsHeadName: { type: String, trim: true },
     qsTeam: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Employee', index: true }],
+    // 15 Dec 2026: QS Head dashboard. The Head allocates the project to a QS Team
+    // Lead and the engineers (qsTeam above), with priority and target date.
+    workOrderNo: { type: String, trim: true, maxlength: 80 },
+    qsTeamLead: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', index: true },
+    priority: { type: String, enum: QS_PRIORITIES, default: 'Medium' },
+    targetSubmissionDate: { type: Date },
+    remarks: { type: String, trim: true, maxlength: 2000 },
+    assignedAt: { type: Date },
+    statusBeforeHold: { type: String, trim: true },
+    holdReason: { type: String, trim: true, maxlength: 1000 },
+    activities: [activitySchema],
+    followUps: [followUpSchema],
+    escalations: [escalationSchema],
+    coordination: [coordinationSchema],
+    documents: [fileSchema],
+    // Alert idempotency: the target date each reminder was last sent for.
+    upcomingNotifiedFor: { type: Date, default: null },
+    overdueNotifiedFor: { type: Date, default: null },
     status: { type: String, enum: QS_ALLOCATION_STATUSES, default: 'Allocated', index: true },
     completedAt: { type: Date },
     log: [logSchema],

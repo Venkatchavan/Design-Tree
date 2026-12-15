@@ -43,6 +43,10 @@ export const transmittalRegisterApi = {
   list: (params = {}) => request(`/api/transmittal-register${toQuery(params)}`),
   create: (body) => request('/api/transmittal-register', { method: 'POST', body: JSON.stringify(body) }),
   update: (id, body) => request(`/api/transmittal-register/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  setStatus: (id, status, reason) => request(`/api/transmittal-register/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, reason }) }),
+  drawingList: (params = {}) => request(`/api/transmittal-register/reports/drawing-list${toQuery({ ...params, format: 'json' })}`),
+  drawingListPdf: (params = {}) => download(`/api/transmittal-register/reports/drawing-list${toQuery({ ...params, format: 'pdf' })}`, 'drawing-list.pdf'),
+  drawingListXlsx: (params = {}) => download(`/api/transmittal-register/reports/drawing-list${toQuery({ ...params, format: 'xlsx' })}`, 'drawing-list.xlsx'),
 };
 
 export const billingApi = {

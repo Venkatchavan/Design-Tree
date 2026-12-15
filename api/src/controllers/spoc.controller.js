@@ -8,6 +8,10 @@ import { WorkEntry } from '../models/WorkEntry.js';
 import { spocEntrySchema } from '../validation/phase2.schema.js';
 import { MAN_HOUR_EXEMPT_ROLES } from '../config/roles.js';
 
+// 15 Dec 2026: the QA/QC head logs no man-hours of their own; kept local so the shared
+// exempt list (used by other screens) is unchanged.
+const GATE_EXEMPT_ROLES = [...MAN_HOUR_EXEMPT_ROLES, 'qaqc_head'];
+
 function todayRange() {
   const start = dayStart(workDate());
   return { start, now: new Date() };
@@ -81,7 +85,7 @@ export async function listSpocEntries(req, res, next) {
 export async function manHourStatus(req, res, next) {
   try {
     const role = req.user.role;
-    if (MAN_HOUR_EXEMPT_ROLES.includes(role)) {
+    if (GATE_EXEMPT_ROLES.includes(role)) {
       return res
         .status(200)
         .json({ required: false, logged: true, hours: 0 });
@@ -115,6 +119,16 @@ export async function manHourStatus(req, res, next) {
   }
 }
 
+// The employee named by teamViewOf (empId, email or full name); null unless exactly one active match.
+async function teamViewSpoc(self) {
+  const norm = (v) => String(v ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+  const key = norm(self?.teamViewOf);
+  if (!key) return null;
+  const people = await Employee.find({ status: { $ne: 'Exited' } }).select('empId email firstName middleName lastName').lean();
+  const hits = people.filter((e) => [e.empId, e.email, [e.firstName, e.lastName].filter(Boolean).join(' '), [e.firstName, e.middleName, e.lastName].filter(Boolean).join(' ')].some((v) => norm(v) === key));
+  return hits.length === 1 && String(hits[0]._id) !== String(self._id) ? hits[0] : null;
+}
+
 export async function myAllocations(req, res, next) {
   try {
     const { SpocAllocation } = await import('../models/SpocAllocation.js');
@@ -122,6 +136,17 @@ export async function myAllocations(req, res, next) {
     if (!me?.employee) return res.status(200).json({ items: [], total: 0 });
     const items = await SpocAllocation.find({ coordinator: me.employee })
       .populate('project', 'name code branch currentStage status');
+    // 15 Dec 2026: a SPOC who also sees another SPOC's team (Employee.teamViewOf) reads that
+    // SPOC's allocations too, flagged viaTeamOf. Logging and changes stay with the owner.
+    const owner = await teamViewSpoc(await Employee.findById(me.employee).select('teamViewOf').lean());
+    if (owner) {
+      const viaTeamOf = [owner.firstName, owner.middleName, owner.lastName].filter(Boolean).join(' ');
+      const own = new Set(items.map((a) => String(a._id)));
+      const shared = await SpocAllocation.find({ coordinator: owner._id })
+        .populate('project', 'name code branch currentStage status');
+      const all = [...items, ...shared.filter((a) => !own.has(String(a._id))).map((a) => ({ ...a.toObject(), viaTeamOf }))];
+      return res.status(200).json({ items: all, total: all.length });
+    }
     return res.status(200).json({ items, total: items.length });
   } catch (err) {
     return next(err);

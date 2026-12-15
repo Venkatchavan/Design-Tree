@@ -1,0 +1,22 @@
+/* 15 Dec 2026: QA/QC Log work and QA/QC TL dashboard (existing DT-MIS tokens only). */
+.qaqc-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.qaqc-photos img { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line, #d9dfe3); display: block; }
+.qaqc-files { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin: 4px 0 10px; }
+.qaqc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; font-size: 13px; margin: 0; }
+.qaqc-grid dt { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+.qaqc-grid dd { margin: 0; word-break: break-word; }
+.qaqc-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.qaqc-muted { color: var(--ink-muted); font-size: 12.5px; }
+.qaqc-pre { white-space: pre-wrap; font-size: 13.5px; margin: 2px 0 10px; }
+.qaqc-box { border: 1px solid var(--line, #d9dfe3); border-radius: 8px; padding: 10px; margin: 10px 0; }
+.qaqc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 14px; margin: 6px 0; }
+.qaqc-pick label { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; }
+.qaqc-pick .form-input { margin-top: 4px; }
+.qaqc-row-overdue td { background: var(--rust-bg); }
+.qaqc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.qaqc-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; margin: 6px 0; }
+.qaqc-checks label { display: flex; gap: 6px; align-items: center; }
+.qaqc-scroll { overflow-x: auto; }
+@media (max-width: 760px) {
+  .qaqc-photos img { width: 78px; height: 60px; }
+}

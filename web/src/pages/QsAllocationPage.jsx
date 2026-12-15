@@ -11,7 +11,11 @@ import Tabs from '../components/Tabs.jsx';
 // dropdown, QS Head, and the work QS has to do) and "Allocated projects".
 // QS Head (Sumathi) and the QS team: "Allocated to QS" and "Completed", with
 // accept / pick QS team / In Progress / Completed and comments.
-const STATUS_TONE = { Allocated: 'violet', Accepted: 'teal', 'In Progress': 'forest', Completed: 'blueprint', Cancelled: 'rust' };
+// 15 Dec 2026: the BOQ statuses the QS Head dashboard adds (Allocated reads "Yet to be assigned" there).
+const STATUS_TONE = {
+  Allocated: 'violet', Accepted: 'teal', 'Not Started': 'neutral', 'In Progress': 'forest', 'Submitted for Review': 'amber', 'Under Review': 'amber',
+  'Revision Required': 'rust', Resubmitted: 'amber', Approved: 'forest', 'On Hold': 'neutral', Completed: 'blueprint', Cancelled: 'rust',
+};
 const DONE = ['Completed', 'Cancelled'];
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 const fmtAt = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');

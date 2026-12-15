@@ -50,6 +50,10 @@ import teamsRoutes from './routes/teams.routes.js';
 import workflowRoutes from './routes/workflow.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import workEntriesRoutes from './routes/workEntries.routes.js';
+import qaqcRoutes from './routes/qaqc.routes.js';
+import qsHeadRoutes from './routes/qsHead.routes.js';
+import bimTlRoutes from './routes/bimTl.routes.js';
+import bimEngineerRoutes from './routes/bimEngineer.routes.js';
 
 export function createApp() {
   const app = express();
@@ -131,6 +135,10 @@ export function createApp() {
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/escalations', escalationsRoutes);
   app.use('/api/qs-allocations', qsAllocationRoutes);
+  app.use('/api/qaqc', qaqcRoutes);
+  app.use('/api/qs-head', qsHeadRoutes);
+  app.use('/api/bim-tl', bimTlRoutes);
+  app.use('/api/bim-engineer', bimEngineerRoutes);
   app.use('/api/push', pushRoutes);
   app.use('/api/announcements', announcementRoutes);
   app.use('/api/reports', reportsRoutes);

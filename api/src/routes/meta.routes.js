@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { designTeamAccess } from '../utils/designTeam.js';
 import { dtPrAccess } from '../controllers/dtPeerReview.controller.js';
 import { qsAllocationAccess } from '../controllers/qsAllocation.controller.js';
+import { serviceLeads } from '../utils/serviceLeads.js';
 import {
   ATTENDANCE_LATE_CUTOFF,
   ATTENDANCE_STANDARD_HOURS,
@@ -33,6 +34,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   const designAccess = await designTeamAccess(req.user);
   const dtPr = await dtPrAccess(req.user);
   const qsAccess = await qsAllocationAccess(req.user);
+  const leads = await serviceLeads(req.user);
   const role = req.user.role;
   const travelManager = TRAVEL_MANAGER_ROLES.includes(role);
   const traveller = !travelManager && ['client', 'architect', 'superuser'].indexOf(role) < 0
@@ -48,9 +50,18 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     peerDashboard: role === 'peer_reviewer' && dtPr.allot,
     qsAllocation: qsAccess.allocate || qsAccess.qsMember,
     designMgmtHead,
+    qaqcLead: leads.qaqcLead,
+    qsHead: leads.qsHead,
+    qsMember: leads.qsMember,
+    bimLead: leads.bimLead,
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
-  const home = role === 'peer_reviewer' && dtPr.allot ? 'peer-dashboard' : homeView(role);
+  // 15 Dec 2026: QA/QC TL, QS Head and BIM TL logins land on their service dashboard.
+  const home = role === 'peer_reviewer' && dtPr.allot ? 'peer-dashboard'
+    : leads.qaqcLead ? 'qaqc-tl'
+    : leads.qsHead ? 'qs-head-dashboard'
+    : leads.bimLead ? 'bim-tl'
+    : homeView(role);
   res.status(200).json({
     roles: ROLES,
     views: VIEWS,

@@ -264,3 +264,29 @@ export async function updateEmployee(req, res, next) {
     return next(err);
   }
 }
+
+// 15 Dec 2026: superuser-only duplicate review and merge.
+export async function listDuplicateEmployees(_req, res, next) {
+  try {
+    const { duplicateGroups } = await import('../utils/employeeMerge.js');
+    return res.status(200).json({ groups: await duplicateGroups() });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function mergeEmployee(req, res, next) {
+  try {
+    const { mergeEmployees, MergeError } = await import('../utils/employeeMerge.js');
+    try {
+      const result = await mergeEmployees({ duplicateId: req.params.id, keepId: req.body?.keepId });
+      console.info(`[employee-merge] ${req.user?.id} merged ${result.removed.empId} (${result.removed.name}) into ${result.kept.empId}; login moved: ${result.loginMoved}; references: ${result.repointed.join(', ') || 'none'}`);
+      return res.status(200).json(result);
+    } catch (err) {
+      if (err instanceof MergeError) return res.status(err.status).json({ message: err.message });
+      throw err;
+    }
+  } catch (err) {
+    return next(err);
+  }
+}

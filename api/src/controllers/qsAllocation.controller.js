@@ -78,7 +78,7 @@ export async function qsAllocationAccess(user) {
 function visibilityFilter(access, user) {
   if (access.qsHead || isSuperRole(user.role) || (OVERSIGHT_ROLES.includes(user.role) && access.allocate)) return {};
   const or = [{ allocatedBy: user.id }];
-  if (access.emp?._id) or.push({ qsTeam: access.emp._id }, { qsHead: access.emp._id });
+  if (access.emp?._id) or.push({ qsTeam: access.emp._id }, { qsHead: access.emp._id }, { qsTeamLead: access.emp._id });
   return { $or: or };
 }
 
@@ -86,11 +86,12 @@ const populate = (q) => q
   .populate('project', 'name code branch')
   .populate('allocatedBy', 'name')
   .populate('qsHead', 'firstName middleName lastName empId designation')
+  .populate('qsTeamLead', 'firstName middleName lastName empId designation')
   .populate('qsTeam', 'firstName middleName lastName empId designation');
 
 function shape(doc, user, access) {
   const myEmp = id(access.emp);
-  const onTeam = (doc.qsTeam ?? []).some((m) => id(m) === myEmp);
+  const onTeam = (doc.qsTeam ?? []).some((m) => id(m) === myEmp) || (!!myEmp && id(doc.qsTeamLead) === myEmp);
   const isHead = access.qsHead && (id(doc.qsHead) === myEmp || user.role === 'qs_head' || isSuperRole(user.role));
   const open = !['Completed', 'Cancelled'].includes(doc.status);
   return {

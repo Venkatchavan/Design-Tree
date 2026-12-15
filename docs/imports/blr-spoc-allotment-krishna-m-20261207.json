@@ -1,0 +1,279 @@
+{
+ "mode": "apply",
+ "at": "2026-12-07T07:08:04.530Z",
+ "source": "Krishna-1.xlsx (sheet: Sheet1 - the only visible sheet; header \"SMEP Project list - Shruthi N / Krishna M\", dated 01.12.2026)",
+ "spoc": {
+  "empId": "EMP-0050",
+  "name": "Krishna M",
+  "email": "krishnam@designtreeconsultants.com",
+  "role": "coordinator"
+ },
+ "allocations": [
+  {
+   "sheet": "Sheet1",
+   "sl": 3,
+   "sheetProject": "Hombale Taj Gateway",
+   "code": "PRJ-00879",
+   "project": "Gateway Bangalore, Hombale project - STR",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a90"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 3,
+   "sheetProject": "Hombale Taj Gateway",
+   "code": "PRJ-00881",
+   "project": "Gateway Bangalore, Hombale project - MEP",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a91"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 4,
+   "sheetProject": "Taj Gateway Hennur",
+   "code": "PRJ-00794",
+   "project": "Taj Gateway Hotel (SSB Resorts & Hotels) @ Hennur, Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a92"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 7,
+   "sheetProject": "SKAV",
+   "code": "PRJ-01101",
+   "project": "SKAV’s Residential Project in Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a93"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 8,
+   "sheetProject": "Aparna Sarjapur",
+   "code": "PRJ-00554",
+   "project": "Aparna Residential Township 25Acres (Blocks A to K)@ Sarjapur, Bengaluru",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a94"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 8,
+   "sheetProject": "Abhee Venture",
+   "code": "PRJ-00829",
+   "project": "Abhee Ventures Residential Project @ Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a95"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 9,
+   "sheetProject": "Bricks & Milestone Hennur",
+   "code": "PRJ-00827",
+   "project": "Residential Development @ Rampura, Hennur Road, Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a96"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 11,
+   "sheetProject": "Soul space NH",
+   "code": "PRJ-00766",
+   "project": "NH Hospital Soulspace Project @ Marathahalli, Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a97"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 14,
+   "sheetProject": "Dayananda Sagar University block B & D",
+   "code": "PRJ-00836",
+   "project": "B Block – MGVPT Harohalli, Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a98"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 14,
+   "sheetProject": "Dayananda Sagar University block B & D",
+   "code": "PRJ-00833",
+   "project": "D Block – MGVPT Harohalli, Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a99"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 16,
+   "sheetProject": "Birla Temple",
+   "code": "PRJ-00806",
+   "project": "Birla Temple Project @ Sarjapur, Bengaluru",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a9a"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 17,
+   "sheetProject": "My Home Sathanur",
+   "code": "PRJ-00830",
+   "project": "My home Residential Project at Sathanur, Bangalore",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a9b"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 26,
+   "sheetProject": "Assetz KIDB (10arces)",
+   "code": "PRJ-01032",
+   "project": "KIADB 10 Acre Project",
+   "spoc": "EMP-0050",
+   "result": "created",
+   "id": "6b165b49696e8cb223677a9c"
+  }
+ ],
+ "skipped": [
+  {
+   "sheet": "Sheet1",
+   "sl": 2,
+   "project": "Pullman Hotel",
+   "codes": [
+    "PRJ-01305"
+   ],
+   "note": "Already allotted to SPOC Shruthi N (07 Dec import) - left with Shruthi per instruction"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 6,
+   "project": "Vaswani Belmount",
+   "codes": [
+    "PRJ-00985"
+   ],
+   "note": "Already allotted to SPOC Shruthi N (07 Dec import) - left with Shruthi per instruction"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 12,
+   "project": "At One Manipal Hospital",
+   "codes": [
+    "PRJ-00659"
+   ],
+   "note": "Already allotted to SPOC Shruthi N (07 Dec import) - left with Shruthi per instruction"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 13,
+   "project": "Sattva OMR",
+   "codes": [
+    "PRJ-00639"
+   ],
+   "note": "Already allotted to SPOC Shruthi N (07 Dec import) - left with Shruthi per instruction"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 20,
+   "project": "Divyasree A07",
+   "codes": [
+    "PRJ-01084"
+   ],
+   "note": "Already allotted to SPOC Shruthi N (07 Dec import) - left with Shruthi per instruction"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 21,
+   "project": "Mahendra Homes",
+   "codes": [
+    "PRJ-00418",
+    "PRJ-00417"
+   ],
+   "note": "Already allotted to SPOC Shruthi N (07 Dec import) - left with Shruthi per instruction"
+  },
+  {
+   "sheet": "Sheet1",
+   "sl": 23,
+   "project": "At One Commercial",
+   "codes": [
+    "PRJ-00844"
+   ],
+   "note": "Already allotted to SPOC Shruthi N (07 Dec import) - left with Shruthi per instruction"
+  }
+ ],
+ "possibleNotApplied": [
+  {
+   "sl": 15,
+   "project": "Sattva Knowledge District",
+   "candidate": "PRJ-01285 / PRJ-00714",
+   "note": "Knowledge Point TCS or Knowledge Centre (Airport)?"
+  },
+  {
+   "sl": 18,
+   "project": "Kalyani LivingTree Residential Phase 1",
+   "candidate": "PRJ-00583",
+   "note": "= Residential R7 [Living Tree], Bangalore?"
+  },
+  {
+   "sl": 19,
+   "project": "Birla Trimaya Phase 3",
+   "candidate": "PRJ-01134 / PRJ-00493 / PRJ-00764",
+   "note": "Trimaya (Arnaa) P3-P5 STR, Infra Works MEPF, or Phase 3 ELV?"
+  },
+  {
+   "sl": 22,
+   "project": "Birla Trimaya Phase 4",
+   "candidate": "PRJ-01134 / PRJ-00493 / PRJ-00762",
+   "note": "as Phase 3"
+  },
+  {
+   "sl": 3,
+   "project": "Kalyani Aerospace Hotel",
+   "candidate": "PRJ-01194",
+   "note": "= Hotel @ Aerospace Park, Bangalore?"
+  },
+  {
+   "sl": 3,
+   "project": "Hombale Taj Gateway",
+   "candidate": "PRJ-01002",
+   "note": "MEP Interior Fit Out job - STR/MEP (PRJ-00879/00881) allotted"
+  },
+  {
+   "sl": 21,
+   "project": "Mahendra Homes",
+   "candidate": "PRJ-00620",
+   "note": "Third Mahendra Hulimangala job; PRJ-00417/00418 are with Shruthi N"
+  }
+ ],
+ "unmatched": [
+  {
+   "sl": 1,
+   "project": "MRG Prestige"
+  },
+  {
+   "sl": 5,
+   "project": "XlRI University"
+  },
+  {
+   "sl": 9,
+   "project": "Aparna Sadahalli"
+  },
+  {
+   "sl": 10,
+   "project": "NSL IT Park"
+  },
+  {
+   "sl": 8,
+   "project": "Purva Esplande"
+  },
+  {
+   "sl": 25,
+   "project": "Mahendra Hotel"
+  }
+ ]
+}

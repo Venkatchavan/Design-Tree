@@ -67,24 +67,41 @@ export const importConfirmSchema = z
   })
   .strict();
 
+// 15 Dec 2026: new entries pick Revision from a fixed list (R0-R5, AMD or blank)
+// and may be saved as Draft; edits of existing rows stay permissive.
+const transmittalRecordShape = {
+  date: dateOpt,
+  project: objectId.optional(),
+  projectName: strOpt,
+  dept: strOpt,
+  print: strOpt,
+  docType: strOpt,
+  service: strOpt,
+  team: strOpt,
+  teamEmployee: objectId.optional(),
+  trNo: strOpt,
+  qty: z.number().min(0).optional(),
+  sets: z.number().min(0).optional(),
+  rev: strOpt,
+  reason: strOpt,
+};
 export const transmittalRecordSchema = z
   .object({
-    date: dateOpt,
-    project: objectId.optional(),
-    projectName: strOpt,
-    dept: strOpt,
-    print: strOpt,
-    docType: strOpt,
-    service: strOpt,
-    team: strOpt,
-    trNo: strOpt,
-    qty: z.number().min(0).optional(),
-    sets: z.number().min(0).optional(),
-    rev: strOpt,
-    reason: strOpt,
+    ...transmittalRecordShape,
+    rev: z.string().trim().regex(/^(R[0-5]|AMD)?$/i, 'Revision must be R0-R5 or AMD.').optional(),
+    status: z.enum(['Issued', 'Draft']).optional(),
   })
   .strict();
-export const transmittalRecordUpdateSchema = transmittalRecordSchema.partial();
+export const transmittalRecordUpdateSchema = z
+  .object({
+    ...transmittalRecordShape,
+    status: z.enum(['Issued', 'Draft', 'Cancelled']).optional(),
+  })
+  .strict()
+  .partial();
+export const transmittalRecordStatusSchema = z
+  .object({ status: z.enum(['Issued', 'Draft', 'Cancelled']), reason: strOpt })
+  .strict();
 
 export const claimSchema = z
   .object({

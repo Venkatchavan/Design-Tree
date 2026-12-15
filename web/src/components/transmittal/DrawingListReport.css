@@ -1,0 +1,23 @@
+/* Drawing List report: printed-sheet look, thin grey grid, Calibri 11. */
+.dlr-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 14px; }
+.dlr-field { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--ink-muted); }
+.dlr-warn { border: 1px solid #e3c27a; background: #fff7e0; color: #5a4310; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 12.5px; }
+.dlr-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.dlr-sheet { min-width: 0; max-width: 100%; overflow-x: auto; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 13.5px; }
+.dlr-title { font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+.dlr-branch { margin-bottom: 14px; }
+.dlr-branch-name { background: var(--surface-alt, #eef2f5); border: 1px solid var(--border-strong, #c7ccd6); padding: 4px 8px; font-weight: 700; }
+.dlr-section { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin-bottom: 6px; }
+.dlr-table { border-collapse: collapse; width: 540px; max-width: 100%; }
+.dlr-table th, .dlr-table td { border: 1px solid var(--border-strong, #c7ccd6); padding: 3px 7px; text-align: left; }
+.dlr-table th { background: var(--surface-alt, #eef2f5); font-weight: 700; }
+.dlr-table .num { text-align: right; width: 56px; }
+.dlr-sub td { background: var(--surface-alt, #f3f6f8); font-weight: 700; }
+.dlr-total td { background: #d6dde2; font-weight: 700; }
+.dlr-closing { margin-bottom: 10px; }
+.dlr-chart { position: relative; width: 380px; max-width: 100%; height: 230px; }
+.dlr-link { background: none; border: none; padding: 0; color: #2f6fb5; text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 900px) {
+  .dlr-section { flex-direction: column; }
+  .dlr-sheet { overflow-x: auto; }
+}

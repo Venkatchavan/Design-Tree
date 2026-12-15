@@ -11,6 +11,7 @@ import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import DtPeerReview from '../components/DtPeerReview.jsx';
+import HeadForwarded from '../components/qaqc/HeadForwarded.jsx';
 
 const arr = (v) => (Array.isArray(v) ? v : (v?.items ?? []));
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString() : '—');
@@ -394,6 +395,7 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
 
       {active === 'qaqc-specs' && (
         <>
+          {role === 'qaqc_head' && <HeadForwarded />}
           <KpiDropGrid cards={[
             { key: 'visits', label: 'Site visits', value: visitRows.length, accent: 'blueprint' },
             { key: 'disc', label: 'Open discrepancies', value: discRows.filter((d) => !['closed', 'resolved', 'completed'].includes(String(d.status ?? '').toLowerCase())).length, accent: 'rust' },

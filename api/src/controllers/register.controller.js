@@ -1,4 +1,8 @@
 import { sendTransmittalPdf } from '../utils/transmittalPdf.js';
+import { build as buildDrawingList, branchLabel, monthBounds } from '../utils/drawingListReport.js';
+import { sendDrawingListPdf, sendDrawingListXlsx } from '../utils/drawingListExport.js';
+import { Employee } from '../models/Employee.js';
+import { Project } from '../models/Project.js';
 import { SpocAllocation } from '../models/SpocAllocation.js';
 import { Team } from '../models/Team.js';
 import { TransmittalRecord } from '../models/TransmittalRecord.js';
@@ -7,6 +11,7 @@ import { makeCrud } from '../utils/crud.js';
 import { directorTeams } from '../utils/directorTeams.js';
 import {
   transmittalRecordSchema,
+  transmittalRecordStatusSchema,
   transmittalRecordUpdateSchema,
 } from '../validation/phase3.schema.js';
 
@@ -112,6 +117,19 @@ const crud = makeCrud(TransmittalRecord, {
   populate: [{ path: 'project', select: 'name code branch' }],
 });
 
+async function employeeBranchOf(userId) {
+  const me = await User.findById(userId).select('employee').lean();
+  const emp = me?.employee ? await Employee.findById(me.employee).select('branch').lean() : null;
+  return String(emp?.branch ?? '').trim();
+}
+
+async function loggingBranch(userId, projectId) {
+  const own = await employeeBranchOf(userId);
+  if (own || !projectId) return own;
+  const proj = await Project.findById(projectId).select('branch').lean();
+  return String(proj?.branch ?? '').trim();
+}
+
 export async function createRecord(req, res, next) {
   const parsed = transmittalRecordSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -129,9 +147,14 @@ export async function createRecord(req, res, next) {
         return res.status(403).json({ message: 'You can only log transmittals for your assigned team projects.' });
       }
     }
+    // Branch is never typed: it comes from the logging user's employee
+    // record, else the project's branch (Drawing List report, 15 Dec 2026).
+    const branch = await loggingBranch(req.user.id, parsed.data.project);
     // Create directly: re-parsing would reject the injected createdBy key.
     const doc = await TransmittalRecord.create({
       ...parsed.data,
+      status: parsed.data.status ?? 'Issued',
+      ...(branch ? { branch } : {}),
       createdBy: req.user.id,
     });
     return res.status(201).json({ item: doc });
@@ -150,3 +173,81 @@ export async function updateRecord(req, res, next) {
 }
 
 export const getRecord = crud.get;
+
+// PATCH /:id/status - the row's creator or Admin/Billing issues a Draft or
+// cancels a row; Draft and Cancelled rows are left out of the Drawing List.
+export async function setRecordStatus(req, res, next) {
+  const parsed = transmittalRecordStatusSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: 'Invalid data.' });
+  try {
+    const doc = await TransmittalRecord.findById(req.params.id);
+    if (!doc) return res.status(404).json({ message: 'Not found.' });
+    const own = doc.createdBy && String(doc.createdBy) === String(req.user.id);
+    if (!own && req.user.role !== 'admin_billing') {
+      return res.status(403).json({ message: 'Only the person who logged this transmittal, or Admin, can change its status.' });
+    }
+    doc.status = parsed.data.status;
+    doc.statusReason = parsed.data.reason || undefined;
+    await doc.save();
+    return res.status(200).json({ item: doc });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+const DRAWING_LIST_ROLES = [
+  'team_lead',
+  'assoc_technical_director',
+  'technical_director',
+  'associate_director',
+  'executive_director',
+  'founding_director',
+  'working_director',
+  'design_mgmt_head',
+];
+
+// GET /reports/drawing-list?month=YYYY-MM&branch=ALL|<label>&format=json|pdf|xlsx
+export async function drawingListReport(req, res, next) {
+  try {
+    if (!DRAWING_LIST_ROLES.includes(req.user.role)) {
+      return res.status(403).json({ message: 'You do not have access to the Drawing List report.' });
+    }
+    const now = new Date();
+    const month = String(req.query.month ?? `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`);
+    const bounds = monthBounds(month);
+    if (!bounds) return res.status(400).json({ message: 'Month must be YYYY-MM.' });
+    const format = String(req.query.format ?? 'json');
+    if (!['json', 'pdf', 'xlsx'].includes(format)) return res.status(400).json({ message: 'Format must be json, pdf or xlsx.' });
+    let branch = String(req.query.branch ?? 'ALL').trim() || 'ALL';
+    const teamLead = req.user.role === 'team_lead';
+    if (teamLead) {
+      // A TL only ever sees their own branch, whatever was asked for.
+      const own = branchLabel(await employeeBranchOf(req.user.id));
+      if (!own) return res.status(403).json({ message: 'Your branch is not set on your employee record; ask HR to set it.' });
+      branch = own;
+    }
+    const [rows, employees] = await Promise.all([
+      TransmittalRecord.find({
+        date: { $gte: bounds.windowStart, $lt: bounds.end },
+        status: { $nin: ['Draft', 'Cancelled'] },
+      })
+        .select('date branch dept service team docType rev qty sets total trNo projectName status createdBy')
+        .lean(),
+      Employee.find({}).select('firstName lastName status').lean(),
+    ]);
+    const roster = employees.map((e) => ({
+      name: `${e.firstName ?? ''} ${e.lastName ?? ''}`.trim(),
+      status: e.status,
+    }));
+    // A TL must not see other people's rows that lack a branch.
+    const visible = teamLead
+      ? rows.filter((r) => String(r.branch ?? '').trim() || String(r.createdBy) === String(req.user.id))
+      : rows;
+    const model = buildDrawingList({ month, branch, rows: visible, roster, today: now });
+    if (format === 'pdf') return sendDrawingListPdf(res, model);
+    if (format === 'xlsx') return sendDrawingListXlsx(res, model);
+    return res.status(200).json({ report: model });
+  } catch (err) {
+    return next(err);
+  }
+}

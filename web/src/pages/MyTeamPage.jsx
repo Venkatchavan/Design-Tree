@@ -1125,8 +1125,12 @@ function dateInput(v) {
 }
 
 function blankDeliverable(service = '') {
-  return { _id: '', deliverable: '', service, stage: '', plannedDate: '', dueDate: '', revisedDate: '', revisedReason: '', status: 'Planned', _custom: false };
+  return { _id: '', deliverable: '', service, stage: '', plannedDate: '', dueDate: '', revisedDate: '', revisedReason: '', status: 'Planned' };
 }
+
+// 15 Dec 2026: the list's due date comes from the stage plan (Stage completion), not typed in.
+const TL_STAGE_OF = { 'Preliminary concept': 'CD', Concept: 'CD', Schematic: 'SD', 'Design development': 'DD', Tender: 'TD', GFC: 'GFC' };
+const stageKey = (code, stage) => `${code}|${TL_STAGE_OF[manualStage(stage)] ?? ''}`;
 
 const OTHER_DELIVERABLE = '__other';
 const rowSnapshot = (r) => JSON.stringify([r.deliverable.trim(), r.service, r.stage, r.plannedDate, r.dueDate, r.revisedDate, r.revisedReason.trim(), r.status]);
@@ -1136,7 +1140,6 @@ function DeliverableListPanel({ teamProjects }) {
   const [projectId, setProjectId] = useState('');
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState('');
-  const [standardStage, setStandardStage] = useState('');
   // 17 Nov 2026: each service (S, M, E, P, F) keeps its own stage-wise list.
   const [serviceFilter, setServiceFilter] = useState('');
   const activeProject = projectId || String(teamProjects[0]?._id ?? teamProjects[0]?.id ?? '');
@@ -1148,6 +1151,21 @@ function DeliverableListPanel({ teamProjects }) {
     queryFn: () => deliverablesApi.list({ project: activeProject }),
     enabled: !!activeProject,
   });
+  const planQ = useQuery({
+    queryKey: ['tl-deliverable-stage-plan', activeProject],
+    queryFn: () => billingApi.stages({ project: activeProject }),
+    enabled: !!activeProject,
+  });
+  // plannedCompletion per service code + stage (CD/SD/DD/TD/GFC) from StageStatus.
+  const planned = useMemo(() => {
+    const out = new Map();
+    for (const st of planQ.data?.items ?? []) {
+      if (idOf(st.project) !== activeProject || !st.plannedCompletion) continue;
+      for (const code of expandServiceCodes([st.service])) out.set(`${code}|${st.stage}`, dateInput(st.plannedCompletion));
+    }
+    return out;
+  }, [planQ.data, activeProject]);
+  const derivedDue = (r) => planned.get(stageKey(r.service, r.stage)) ?? '';
   useEffect(() => {
     const items = (listQ.data?.items ?? []).filter((d) => idOf(d.project) === activeProject);
     setRows(items.map((d) => {
@@ -1162,7 +1180,7 @@ function DeliverableListPanel({ teamProjects }) {
         revisedReason: d.revisedReason ?? '',
         status: d.status ?? 'Planned',
       };
-      return { ...row, _custom: !!row.deliverable && !stageDeliverables(row.stage, row.service).includes(row.deliverable), _snap: rowSnapshot(row) };
+      return { ...row, _snap: rowSnapshot(row) };
     }));
   }, [listQ.data, activeProject]);
 
@@ -1180,7 +1198,8 @@ function DeliverableListPanel({ teamProjects }) {
       if (list.some((r) => !r.stage)) throw new Error('Choose a stage for every deliverable.');
       if (list.some((r) => !r.deliverable.trim())) throw new Error('Every row needs a deliverable name.');
       if (list.some((r) => r.revisedDate && !r.revisedReason.trim())) throw new Error('Give a reason for every revised date.');
-      for (const r of list) {
+      for (const saved of list) {
+        const r = { ...saved, dueDate: derivedDue(saved) || saved.dueDate };
         if (r._id && r._snap === rowSnapshot(r)) continue;
         const body = {
           project: activeProject,
@@ -1203,20 +1222,29 @@ function DeliverableListPanel({ teamProjects }) {
   function patchRow(i, patch) {
     setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   }
-  function addStandard() {
-    if (!standardStage) return;
-    setRows((prev) => {
-      const have = new Set(prev.filter((r) => r.stage === standardStage && r.service === serviceFilter).map((r) => r.deliverable.trim().toLowerCase()));
-      const add = stageDeliverables(standardStage, serviceFilter)
-        .filter((name) => !have.has(name.toLowerCase()))
-        .map((name) => ({ ...blankDeliverable(serviceFilter), stage: standardStage, deliverable: name }));
-      return [...prev, ...add];
-    });
+  const isStandard = (r) => !r._custom && !!r.deliverable && stageDeliverables(r.stage, r.service).includes(r.deliverable);
+  // 15 Dec 2026: with a service chosen, its process-manual deliverables are listed for every
+  // stage as read-only names, merged with saved rows. A listed row is saved once it is edited.
+  const view = [];
+  rows.forEach((r, i) => { if (!serviceFilter || r.service === serviceFilter) view.push({ i, r, stage: r.stage, standard: isStandard(r) }); });
+  if (serviceFilter) {
+    const have = new Set(rows.filter((r) => r.service === serviceFilter).map((r) => `${r.stage}|${r.deliverable.trim().toLowerCase()}`));
+    for (const stage of PROCESS_STAGES) {
+      for (const name of stageDeliverables(stage, serviceFilter)) {
+        if (!have.has(`${stage}|${name.toLowerCase()}`)) view.push({ i: null, r: { ...blankDeliverable(serviceFilter), stage, deliverable: name, _custom: false }, stage, standard: true });
+      }
+    }
+    const rank = (v) => { const k = PROCESS_STAGES.indexOf(v.stage); return k < 0 ? PROCESS_STAGES.length : k; };
+    view.sort((x, y) => rank(x) - rank(y) || (x.standard === y.standard ? 0 : x.standard ? -1 : 1));
+  }
+  function patchView(v, patch) {
+    if (v.i !== null) patchRow(v.i, patch);
+    else setRows((prev) => [...prev, { ...v.r, ...patch }]);
   }
 
   return (
     <>
-    <Panel title="List of deliverables" sub="Stages and deliverables follow the process manual — change any field in place, add or remove rows, then save. The whole project team sees this list.">
+    <Panel title="List of deliverables" sub="Choose a service to list its process-manual deliverables for every stage. Due dates follow the stage plan; add custom deliverables if needed, then save. The whole project team sees this list.">
       <div className="form-row" style={{ maxWidth: 360 }}>
         <label className="form-label">Project</label>
         <select className="filter-select" style={{ width: '100%' }} value={activeProject} onChange={(e) => setProjectId(e.target.value)}>
@@ -1232,15 +1260,6 @@ function DeliverableListPanel({ teamProjects }) {
           {serviceOptions.map((code) => <option key={code} value={code}>{SERVICE_CODE_LABELS[code] ?? code}</option>)}
         </select>
       </div>
-      {serviceFilter && stageDeliverables(PROCESS_STAGES[PROCESS_STAGES.length - 1], serviceFilter).length > 0 && (
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-        <select aria-label="Stage to add standard deliverables for" className="filter-select" value={standardStage} onChange={(e) => setStandardStage(e.target.value)}>
-          <option value="">Add the process-manual deliverables for…</option>
-          {PROCESS_STAGES.map((st) => <option key={st} value={st}>{st}</option>)}
-        </select>
-        <button type="button" className="approve-btn" disabled={!standardStage} onClick={addStandard}>Add standard deliverables</button>
-      </div>
-      )}
       <div style={{ overflowX: 'auto', marginTop: 12 }}>
         <table className="data">
           <thead>
@@ -1249,45 +1268,37 @@ function DeliverableListPanel({ teamProjects }) {
             </tr>
           </thead>
           <tbody>
-            {!rows.some((r) => !serviceFilter || r.service === serviceFilter) ? (
+            {view.length === 0 ? (
               <tr><td colSpan={8}>No deliverables for this {serviceFilter ? 'service' : 'project'} yet.</td></tr>
-            ) : rows.map((r, i) => {
-              if (serviceFilter && r.service !== serviceFilter) return null;
-              const options = stageDeliverables(r.stage, r.service);
+            ) : view.map((v) => {
+              const { r, standard } = v;
+              const due = derivedDue(r) || r.dueDate;
               return (
-              <tr key={r._id || `new-${i}`}>
+              <tr key={standard ? `std-${r.service}-${r.stage}-${r.deliverable}-${r._id}` : r._id || `new-${v.i}`}>
                 <td>
-                  <select aria-label="Service" className="filter-select" value={r.service} onChange={(e) => patchRow(i, { service: e.target.value, ...(r._custom ? {} : { deliverable: '' }) })}>
+                  {standard ? (SERVICE_CODE_LABELS[r.service] ?? r.service) : (
+                  <select aria-label="Service" className="filter-select" value={r.service} onChange={(e) => patchView(v, { service: e.target.value })}>
                     <option value="">Select service</option>
                     {[...new Set([...serviceOptions, r.service].filter(Boolean))].map((code) => <option key={code} value={code}>{SERVICE_CODE_LABELS[code] ?? code}</option>)}
                   </select>
+                  )}
                 </td>
                 <td>
-                  <select aria-label="Stage" className="filter-select" value={r.stage} onChange={(e) => patchRow(i, { stage: e.target.value, ...(r._custom ? {} : { deliverable: '' }) })}>
+                  {standard ? r.stage : (
+                  <select aria-label="Stage" className="filter-select" value={r.stage} onChange={(e) => patchView(v, { stage: e.target.value })}>
                     <option value="">Select stage</option>
                     {[...new Set([...PROCESS_STAGES, r.stage].filter(Boolean))].map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
-                </td>
-                <td>
-                  <select
-                    aria-label="Deliverable"
-                    className="filter-select"
-                    value={r._custom ? OTHER_DELIVERABLE : r.deliverable}
-                    onChange={(e) => (e.target.value === OTHER_DELIVERABLE
-                      ? patchRow(i, { _custom: true, deliverable: '' })
-                      : patchRow(i, { _custom: false, deliverable: e.target.value }))}
-                  >
-                    <option value="">{r.stage ? 'Select deliverable' : 'Select a stage first'}</option>
-                    {options.map((name) => <option key={name} value={name}>{name}</option>)}
-                    <option value={OTHER_DELIVERABLE}>Other (specify)</option>
-                  </select>
-                  {r._custom && (
-                    <input aria-label="Deliverable name" className="form-input" style={{ marginTop: 6 }} value={r.deliverable} placeholder="Name the deliverable" onChange={(e) => patchRow(i, { deliverable: e.target.value })} />
                   )}
                 </td>
-                <td><input type="date" className="form-input" value={r.plannedDate} onChange={(e) => patchRow(i, { plannedDate: e.target.value })} /></td>
-                <td><input type="date" className="form-input" value={r.dueDate} onChange={(e) => patchRow(i, { dueDate: e.target.value })} /></td>
-                <td><input type="date" aria-label="Revised date" className="form-input" value={r.revisedDate} onChange={(e) => patchRow(i, { revisedDate: e.target.value, ...(e.target.value ? {} : { revisedReason: '' }) })} /></td>
+                <td>
+                  {standard ? r.deliverable : (
+                    <input aria-label="Deliverable name" className="form-input" value={r.deliverable} placeholder="Name the deliverable" onChange={(e) => patchView(v, { deliverable: e.target.value })} />
+                  )}
+                </td>
+                <td><input type="date" className="form-input" value={r.plannedDate} onChange={(e) => patchView(v, { plannedDate: e.target.value })} /></td>
+                <td>{due ? fmtDate(due) : <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Set stage dates under Stage completion</span>}</td>
+                <td><input type="date" aria-label="Revised date" className="form-input" value={r.revisedDate} onChange={(e) => patchView(v, { revisedDate: e.target.value, ...(e.target.value ? {} : { revisedReason: '' }) })} /></td>
                 <td>
                   <input
                     aria-label="Reason for revised date"
@@ -1296,11 +1307,11 @@ function DeliverableListPanel({ teamProjects }) {
                     value={r.revisedReason}
                     disabled={!r.revisedDate}
                     placeholder={r.revisedDate ? 'Why is the date revised? *' : 'Set revised date first'}
-                    onChange={(e) => patchRow(i, { revisedReason: e.target.value })}
+                    onChange={(e) => patchView(v, { revisedReason: e.target.value })}
                   />
                 </td>
                 <td>
-                  <select className="filter-select" value={r.status} onChange={(e) => patchRow(i, { status: e.target.value })}>
+                  <select className="filter-select" value={r.status} onChange={(e) => patchView(v, { status: e.target.value })}>
                     {TL_DELIVERABLE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </td>
@@ -1312,7 +1323,7 @@ function DeliverableListPanel({ teamProjects }) {
       </div>
       {err && <div className="login-error" role="alert" style={{ display: 'block', marginTop: 10 }}>{err}</div>}
       <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-        <button type="button" className="approve-btn" onClick={() => setRows((prev) => [...prev, blankDeliverable(serviceFilter)])}>+ Add deliverable</button>
+        <button type="button" className="approve-btn" onClick={() => setRows((prev) => [...prev, { ...blankDeliverable(serviceFilter), _custom: true }])}>+ Add deliverable</button>
         <button type="button" className="btn-primary" disabled={save.isPending || !activeProject} onClick={() => save.mutate(rows)}>
           {save.isPending ? 'Saving…' : 'Save list'}
         </button>

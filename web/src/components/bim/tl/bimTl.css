@@ -1,0 +1,26 @@
+/* BIM Team Lead dashboard: only layout helpers; colours and fonts come from the app theme. */
+.bimtl-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 14px; }
+.bimtl-filters label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--ink-muted); min-width: 0; }
+.bimtl-filters select, .bimtl-filters input { min-width: 130px; max-width: 190px; }
+.bimtl-progress { position: relative; height: 8px; min-width: 70px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; }
+.bimtl-progress > span { position: absolute; inset: 0 auto 0 0; background: var(--forest); border-radius: 999px; }
+.bimtl-progress.warn > span { background: var(--amber); }
+.bimtl-progress.bad > span { background: var(--rust); }
+.bimtl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bimtl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 16px; margin: 0; font-size: 13px; }
+.bimtl-grid dt { font-size: 11.5px; color: var(--ink-muted); }
+.bimtl-grid dd { margin: 0; }
+.bimtl-box { border: 1px solid var(--border-strong, #c7ccd6); border-radius: 8px; padding: 10px; margin: 10px 0; }
+.bimtl-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 12px; }
+.bimtl-checks label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.bimtl-chart { position: relative; height: 260px; }
+.bimtl-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 14px; }
+.bimtl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.bimtl-chip { border: 1px solid var(--border-strong, #c7ccd6); background: none; border-radius: 999px; padding: 4px 11px; font-size: 12.5px; cursor: pointer; color: inherit; }
+.bimtl-chip.active { background: var(--blueprint-bg); border-color: var(--blueprint); color: var(--blueprint-dark); font-weight: 600; }
+.bimtl-linkbtn { background: none; border: none; padding: 0; color: var(--blueprint-dark, #2f6fb5); text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }
+.bimtl-muted { color: var(--ink-muted); font-size: 12px; }
+.bimtl-sub { margin: 14px 0 6px; }
+@media (max-width: 700px) {
+  .bimtl-filters select, .bimtl-filters input { max-width: none; width: 100%; }
+}

@@ -59,6 +59,10 @@ export function startTaskAlerts({ intervalMs = 3600000 } = {}) {
     import('../controllers/spocFollowUp.controller.js').then((m) => m.runFollowUpAlerts()).catch(() => {});
     // 04 Dec 2026: escalations awaiting acknowledgement for 24 h get one pending reminder.
     import('../controllers/escalations.controller.js').then((m) => m.runEscalationReminders()).catch(() => {});
+    // 15 Dec 2026: QA/QC, QS and BIM follow-up / due-date alerts (each module owns its sweep).
+    import('./qaqcAlerts.js').then((m) => m.run()).catch(() => {});
+    import('./qsAlerts.js').then((m) => m.run()).catch(() => {});
+    import('./bimAlerts.js').then((m) => m.run()).catch(() => {});
   };
   setTimeout(run, 60000).unref();
   return setInterval(run, intervalMs).unref();
