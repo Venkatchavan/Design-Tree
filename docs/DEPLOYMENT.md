@@ -145,8 +145,9 @@ as public, so never turn the flag on before the gateway image is rebuilt.
 1. Build the new images first (the script ships in the api image; the nginx config is baked
    into the gateway image): `docker compose build api gateway`.
 2. Grant access. Dry-run first, read the report (shared emails, unmatched rows, conflicts), then add `--apply`:
-   `docker compose run --rm -v "${PWD}/docs/imports:/data:ro" api node src/scripts/set-public-access.js --file /data/public-access-20261218.json`
-   (the compose `MONGO_URI` is used). `--revoke-missing` also removes access from logins not in the file.
+   `docker compose cp docs/imports/public-access-20261218.json api:/tmp/pa.json`, then
+   `docker compose exec -T api node src/scripts/set-public-access.js --file /tmp/pa.json`
+   (the compose `MONGO_URI` is used; `/data` is already the uploads mount, so don't mount the file there). `--revoke-missing` also removes access from logins not in the file.
    One person: `--email <address> [--revoke] [--apply]`.
 3. Set `RESTRICT_PUBLIC_ENTRY=true` in `.env`, then `docker compose up -d api gateway`.
 4. Check from outside the office: an allowed login signs in; a non-allowed one is refused with the office-network message.
