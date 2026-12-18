@@ -48,6 +48,9 @@ export const config = {
   smtpUser: (process.env.SMTP_USER ?? '').trim(),
   smtpPass: process.env.SMTP_PASS ?? '',
   mailFrom: (process.env.MAIL_FROM ?? '').trim(),
+  // 18 Dec 2026: when true, only superuser / client / architect logins and logins
+  // with User.publicAccess may use the public URL; everyone else is office-only.
+  restrictPublicEntry: process.env.RESTRICT_PUBLIC_ENTRY === 'true',
   seedName: process.env.SEED_NAME ?? '',
   seedEmail: (process.env.SEED_EMAIL ?? '').toLowerCase().trim(),
   seedPassword: process.env.SEED_PASSWORD ?? '',

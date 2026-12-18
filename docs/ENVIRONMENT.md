@@ -24,6 +24,7 @@ Copy `.env.example` to `.env` and fill every `REPLACE_WITH_…` value.
 | `JWT_SECRET` | yes | — | 64-char hex | App refuses to boot without it; rotating logs everyone out (by design) |
 | `JWT_EXPIRES_IN` | no | `1d` | `1d` | Session lifetime |
 | `COOKIE_NAME` | no | `token` | `token` | Must match across deploys or all sessions invalidate |
+| `RESTRICT_PUBLIC_ENTRY` | no | off | `true` | Only the exact value `true` turns it on. Then the public URL (gateway port 4433, i.e. `:4443`) accepts only superuser / client / architect logins and logins with `publicAccess`; every other login must use the office URL. Needs the rebuilt gateway (it sets `X-DT-Entry`); see DEPLOYMENT.md "Public URL access" |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | no | — | from `npx web-push generate-vapid-keys` | Enables Web Push (alerts when the app is closed) alongside the bell; off if either is unset. Generate once and keep stable — changing the pair drops every subscribed device. Needs HTTPS in browsers |
 | `VAPID_SUBJECT` | no | `mailto:admin@designtree.local` | `mailto:it@yourfirm.com` | Contact URL (`mailto:` or `https:`) sent to the push services; set a real address in production |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | no | — / `587` / `false` | your mail server | Sends RFI responses and revision notifications by email; with `SMTP_HOST` unset mails are only logged as queued |

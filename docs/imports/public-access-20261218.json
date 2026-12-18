@@ -1,0 +1,1218 @@
+[
+ {
+  "empId": "DT-26-2042",
+  "name": "Abid Shajiuddin S",
+  "branch": "HYDERABAD",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "abidshajiuddin@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1068",
+  "name": "Ayan Kumar Sar",
+  "branch": "KOLKATA",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "ayankumarsar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-637",
+  "name": "Annie Usha A",
+  "branch": "CHENNAI",
+  "department": "GBS",
+  "designation": "Project Manager - GBS",
+  "email": "annieusha@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-974",
+  "name": "Akshay Kumar S",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Manager - QA/QC",
+  "email": "sakshaykumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-664",
+  "name": "Aravind Kumar J",
+  "branch": "HYDERABAD",
+  "department": "Fire & Life Safety",
+  "designation": "Sr. Team Lead - F&Ls",
+  "email": "aravindkumarj@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-21",
+  "name": "Bandi Jagadeeswara Reddy",
+  "branch": "HYDERABAD",
+  "department": "Structure",
+  "designation": "Technical Director - Structure",
+  "email": "bjreddy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-17-558",
+  "name": "Basavaraju Y K",
+  "branch": "HYDERABAD",
+  "department": "Structure",
+  "designation": "Sr. Team Lead - Structure",
+  "email": "basavaraju@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-24-1419",
+  "name": "Charan Aravind V V S",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Design Manager",
+  "email": "aravindkumarj@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-24-1314",
+  "name": "Anand C M",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "anandcm@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-684",
+  "name": "Deepak Kumar U",
+  "branch": "CHENNAI",
+  "department": "GBS",
+  "designation": "Sr. Manager - Technical - GBS",
+  "email": "dkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-17-557",
+  "name": "Ananda K",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "anandak@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1679",
+  "name": "Deeksha Reddy S",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Design Co-ordinator",
+  "email": "deeksha@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1697",
+  "name": "Saee Kholkute",
+  "branch": "MUMBAI",
+  "department": "Design Management",
+  "designation": "Design Co-ordinator",
+  "email": "kholkutesaee@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1123",
+  "name": "Ankith Kumar D R",
+  "branch": "BENGALURU",
+  "department": "QA/QC",
+  "designation": "Engineer - QA/QC",
+  "email": "ankithkumardr@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-24-1435",
+  "name": "Magesh K",
+  "branch": "CHENNAI",
+  "department": "Structure",
+  "designation": "Principal Team Lead - Structure",
+  "email": "magesh@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-622",
+  "name": "Gopavarapu Gopalakrishna",
+  "branch": "HYDERABAD",
+  "department": "Fire & Life Safety",
+  "designation": "Team Lead - F&LS",
+  "email": "gkrishna@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1594",
+  "name": "Arpitha D",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Design & Material Science Engineer - Structure",
+  "email": "arpithad@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-05",
+  "name": "Arun Karanth N",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Technical Director - Structure",
+  "email": "arun@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-15-474",
+  "name": "Arun Kumar M",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "arunm@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-24-1507",
+  "name": "Gurlakunta Suresh Kumar",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Sr. Design Manager - MEP",
+  "email": "gsureshkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-28",
+  "name": "Arun Kumar S R",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Principal Team Lead - Structure",
+  "email": "arunkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-2000",
+  "name": "Devunuri Manoj",
+  "branch": "MUMBAI",
+  "department": "Design Management",
+  "designation": "Design Co-ordinator",
+  "email": "manojd@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-14-414",
+  "name": "Arunagiri A",
+  "branch": "BENGALURU",
+  "department": "QA/QC",
+  "designation": "Principal Team Lead - QA/QC",
+  "email": "arunagiri@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-749",
+  "name": "Arunkumar G N",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "arunkumargn@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-23",
+  "name": "Arun Murthy",
+  "branch": "MUMBAI",
+  "department": "Design Management",
+  "designation": "Principal Team Lead",
+  "email": "arunmurthy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-41",
+  "name": "Azharuddin Mohammad",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Associate Technical Director - Electrical",
+  "email": "azharuddin@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-10-268",
+  "name": "Basappa adeppanvar",
+  "branch": "BENGALURU",
+  "department": "Fire & Life Safety",
+  "designation": "Team Lead - F&LS",
+  "email": "basappa@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-14-447",
+  "name": "Bhanuprakash K",
+  "branch": "BENGALURU",
+  "department": "QA/QC",
+  "designation": "Manager - QA/QC",
+  "email": "bhanu@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-10-217",
+  "name": "Bharath Kumar R",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "bharath@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1647",
+  "name": "Chaithra",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Sr.Design Co-ordinator",
+  "email": "chaithra@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-15-480",
+  "name": "Chaitra H K",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "chaithra@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-11",
+  "name": "Chandrasekar B N",
+  "branch": "BENGALURU",
+  "department": "QA/QC",
+  "designation": "Associate Director - Technical & BD",
+  "email": "bnc@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-22",
+  "name": "Harathi Veeravalli",
+  "branch": "HYDERABAD",
+  "department": "Electrical",
+  "designation": "Technical Director - Electrical",
+  "email": "harathi@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-08-143",
+  "name": "Deepak Kumar B",
+  "branch": "BENGALURU",
+  "department": "HVAC",
+  "designation": "Associate Technical Director - HVAC",
+  "email": "deepak@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1853",
+  "name": "Deepika G",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Jr. Design Coordinator",
+  "email": "deepikag@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-10-254",
+  "name": "Gowrish S B",
+  "branch": "BENGALURU",
+  "department": "Fire & Life Safety",
+  "designation": "Technical Director - F&Ls",
+  "email": "gowrish@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-06",
+  "name": "H N Prakasha",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Technical Director - Structure",
+  "email": "prakash@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-690",
+  "name": "Hemanth Kumar D S",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "hemanthkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-754",
+  "name": "Imran Pasha C",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Team Lead - Electrical",
+  "email": "imranpasha@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1032",
+  "name": "Karthik A S",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "karthikas@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1073",
+  "name": "Karthik H",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "hkarthik@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1049",
+  "name": "Karthik S",
+  "branch": "BENGALURU",
+  "department": "QA/QC",
+  "designation": "Sr. Engineer - QA/QC",
+  "email": "karthiks@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-09",
+  "name": "Kartick V Bhat",
+  "branch": "BENGALURU",
+  "department": "HVAC",
+  "designation": "Associate Director",
+  "email": "kvbhat@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1614",
+  "name": "Rupali Satish Patil",
+  "branch": "MUMBAI",
+  "department": "Electrical",
+  "designation": "Sr. Team Lead - Electrical",
+  "email": "rupalip@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1696",
+  "name": "Mohamed Vasif Ali S",
+  "branch": "CHENNAI",
+  "department": "Electrical",
+  "designation": "Team Lead - Electrical",
+  "email": "vasif@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1968",
+  "name": "Akshay Gurunath Mayekar",
+  "branch": "MUMBAI",
+  "department": "Electrical",
+  "designation": "Team Lead - Electrical",
+  "email": "akshaym@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-672",
+  "name": "Kashiprabhu P S",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Sr.Team Lead - Structure",
+  "email": "kashiprabhups@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1833",
+  "name": "Krishna",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Design Co-ordinator",
+  "email": "krishna@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-24-1487",
+  "name": "Hemanth Kumar D",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "QA/QC Engineer - MEP",
+  "email": "hemanthd@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-15-467",
+  "name": "Krishna K L",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Sr.Team Lead - Structure",
+  "email": "krishna@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-15",
+  "name": "Lakshmi M",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Technical Director - PHE",
+  "email": "lakshmimp@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-44",
+  "name": "Lakshmikeshav B S",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Technical Director - PHE",
+  "email": "keshav@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-984",
+  "name": "Lohith Kumar T S",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "lohithkumarts@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-36",
+  "name": "Madhu C",
+  "branch": "BENGALURU",
+  "department": "HVAC",
+  "designation": "Technical Director - HVAC",
+  "email": "madhuc@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1542",
+  "name": "Hitendra L",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Sr. Design Co-ordinator",
+  "email": "hitendral@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-720",
+  "name": "Jillella Raju",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Sr. Team Lead - QA/QC",
+  "email": "rajuj@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-10-244",
+  "name": "Manjunath D",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "manjunathd@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1979",
+  "name": "Manjunath Yadav K",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Design Coordinator",
+  "email": "manjunathk@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-04",
+  "name": "Manjunatha B",
+  "branch": "BENGALURU",
+  "department": "Director",
+  "designation": "Director",
+  "email": "majunath@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-634",
+  "name": "Nupur Risbood",
+  "branch": "PUNE",
+  "department": "GBS",
+  "designation": "Technical Director - GBS",
+  "email": "nupur@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1626",
+  "name": "Mohith Bandi Reddy",
+  "branch": "CHENNAI",
+  "department": "Design Management",
+  "designation": "Manager - Projects",
+  "email": "mohithreddy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1970",
+  "name": "Pachaiyappan S",
+  "branch": "CHENNAI",
+  "department": "HVAC",
+  "designation": "Team Lead - HVAC",
+  "email": "pachaiyappan@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1189",
+  "name": "Manjunatha K R",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Site Engineer - Electrical",
+  "email": "manjunathkr@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-698",
+  "name": "Jyoti Kumari",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Sr. Design Manager",
+  "email": "jyotitiwari@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-641",
+  "name": "Manjunathprasad R",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Team Lead - Electrical",
+  "email": "manjunathprasad@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1104",
+  "name": "Kannan K",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Sr. Manager - QA/QC",
+  "email": "kannank@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-24-1484",
+  "name": "Matam Umakanth",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Associate Technical Director - Electrical",
+  "email": "umakanth@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-16-526",
+  "name": "Komari Sapthagiri",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Sr. Team Lead - QA/QC",
+  "email": "sapthagirik@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1949",
+  "name": "Mittapalli Yashaswini",
+  "branch": "BENGALURU",
+  "department": "IT",
+  "designation": "Software Developer",
+  "email": "yashaswinim@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1278",
+  "name": "Konda Reddy",
+  "branch": "HYDERABAD",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "kondareddy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-17-554",
+  "name": "Mohana R",
+  "branch": "BENGALURU",
+  "department": "Fire & Life Safety",
+  "designation": "Team Lead - F&LS",
+  "email": "mohanar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1099",
+  "name": "Paramasivam Saravanan",
+  "branch": "CHENNAI",
+  "department": "QA/QC",
+  "designation": "Design Manager - MEP",
+  "email": "paramasivamsaravanan@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-919",
+  "name": "Nagabhushan S Singri",
+  "branch": "BENGALURU",
+  "department": "Fire & Life Safety",
+  "designation": "Team Lead - F&LS",
+  "email": "nagabhushansingri@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-2010",
+  "name": "Nagaraj D G",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Sr. Design Manager",
+  "email": "nagarajdg@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-45",
+  "name": "Abdul Qadir",
+  "branch": "MUMBAI",
+  "department": "HVAC",
+  "designation": "Technical Director - HVAC",
+  "email": "abdulqadir@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1953",
+  "name": "Nikhil G",
+  "branch": "BENGALURU",
+  "department": "QA/QC",
+  "designation": "Engineer - QA/QC",
+  "email": "nikhilnaik@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-16-538",
+  "name": "Debasis Seal",
+  "branch": "KOLKATA",
+  "department": "QA/QC",
+  "designation": "Sr. Manager - QA/QC",
+  "email": "debasisseal@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-2002",
+  "name": "Dinesh Tiwari",
+  "branch": "MUMBAI",
+  "department": "MEP",
+  "designation": "Sr. Design Co-ordinator - MEP",
+  "email": "dineshtiwari@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1920",
+  "name": "M Umeshchandra",
+  "branch": "HYDERABAD",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "umeshchandra@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-15-501",
+  "name": "Ninganagouda Patil",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "patil@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-43",
+  "name": "Pradeepa J",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Associate Technical Director - Structure",
+  "email": "pradeepaj@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1219",
+  "name": "Mahesh Kumar G",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Sr. Manager - QA/QC",
+  "email": "maheshg@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-2005",
+  "name": "Pramod Kumar K R",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Design Manager",
+  "email": "pramodkumarkr@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1115",
+  "name": "Pramodh Kumar",
+  "branch": "BENGALURU",
+  "department": "Fire & Life Safety",
+  "designation": "Team Lead - F&LS",
+  "email": "pramodhkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-02",
+  "name": "Prasanna Kumar B O",
+  "branch": "BENGALURU",
+  "department": "Director",
+  "designation": "Joint Managing Director",
+  "email": "prasanna@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-640",
+  "name": "Prashanth D K",
+  "branch": "BENGALURU",
+  "department": "HVAC",
+  "designation": "Principal Team Lead - HVAC",
+  "email": "prashanthdk@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-07",
+  "name": "Prashanth Gururaj",
+  "branch": "BENGALURU",
+  "department": "Fire & Life Safety",
+  "designation": "Associate Director",
+  "email": "prashanth@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1716",
+  "name": "Mahipal Macha",
+  "branch": "HYDERABAD",
+  "department": "HVAC",
+  "designation": "Principal Team Lead - HVAC",
+  "email": "machamahipal@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1915",
+  "name": "Rajapandiyan N",
+  "branch": "CHENNAI",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "rajapandiyan@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-15-464",
+  "name": "Praveen G M",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "praveengm@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1222",
+  "name": "MD. Mukhiyar",
+  "branch": "HYDERABAD",
+  "department": "HVAC",
+  "designation": "Team Lead - HVAC",
+  "email": "mukthiyar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-17-591",
+  "name": "Praveen Telkar",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Sr.Team Lead - Structure",
+  "email": "praveentelkar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-03",
+  "name": "Pruthviraja B E",
+  "branch": "BENGALURU",
+  "department": "Director",
+  "designation": "Director",
+  "email": "pruthviraj@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-11-312",
+  "name": "Puneeth",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Team Lead - PHE",
+  "email": "puneeth@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-29",
+  "name": "Rahul Manjunatha",
+  "branch": "KOLKATA",
+  "department": "Business Development",
+  "designation": "Executive Director – Kolkata & Eastern India",
+  "email": "rahul@designtreeconsultants.com'"
+ },
+ {
+  "empId": "DT-25-1561",
+  "name": "Puneeth D M",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Design Co-ordinator",
+  "email": "puneethdm@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1292",
+  "name": "Rajkumar G",
+  "branch": "BENGALURU",
+  "department": "QA/QC",
+  "designation": "Sr. Engineer - QA/QC",
+  "email": "grajkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-19",
+  "name": "Mithun Reddy K S",
+  "branch": "HYDERABAD",
+  "department": "Business Development",
+  "designation": "Executive Director - AP&Telangana",
+  "email": "mithunkreddy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1527",
+  "name": "Samiran Das",
+  "branch": "KOLKATA",
+  "department": "MEP",
+  "designation": "Sr. Design Manager - MEP",
+  "email": "samirandas@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1260",
+  "name": "Nagireddy A",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Sr. Engineer - QA/QC",
+  "email": "nagireddy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-832",
+  "name": "Pakki Sateesh Kumar",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Manager - QA/QC",
+  "email": "sateeshkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1176",
+  "name": "Raheem Shaik",
+  "branch": "HYDERABAD",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "raheem@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-14-435",
+  "name": "Rajasekhar Pushpala",
+  "branch": "HYDERABAD",
+  "department": "HVAC",
+  "designation": "Sr. Team Lead - HVAC",
+  "email": "rajasekharp@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-938",
+  "name": "Rajkumar T",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Manager - QA/QC",
+  "email": "rajkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1012",
+  "name": "Ranjithkumar Arumuram",
+  "branch": "CHENNAI",
+  "department": "QA/QC",
+  "designation": "Manager - QA/QC",
+  "email": "ranjithka@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-673",
+  "name": "Ravi Kumar",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Team Lead - Electrical",
+  "email": "eravikumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-12-350",
+  "name": "Uma Shankar R N",
+  "branch": "CHENNAI",
+  "department": "Design Management",
+  "designation": "Principal Team Lead - Design Management - MEP",
+  "email": "umashankar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-12-361",
+  "name": "Rakesh H R",
+  "branch": "HYDERABAD",
+  "department": "PHE",
+  "designation": "Principal Team Lead - PHE",
+  "email": "rakesh@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-737",
+  "name": "Revathi Das N",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Team Lead - Electrical",
+  "email": "revathidas@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1218",
+  "name": "Rasam Krishna",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Sr. Engineer - QA/QC",
+  "email": "rasamkrishna@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1259",
+  "name": "Sai Akhil M",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "QA/QC Engineer - MEP",
+  "email": "akhilm@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-844",
+  "name": "Saikaushik K",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Sr. Engineer - QA/QC",
+  "email": "kaushik@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-703",
+  "name": "Sameer Joshi",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Sr. Team Lead - Design Management",
+  "email": "sameerjoshi@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1709",
+  "name": "Rohini R K",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Sr.Design Co-ordinator",
+  "email": "rohinirk@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-624",
+  "name": "Sayyed Samdani",
+  "branch": "HYDERABAD",
+  "department": "HVAC",
+  "designation": "Principal Team Lead - HVAC",
+  "email": "sayyed@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1961",
+  "name": "Soumya Kukkala",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Design Co-ordinator",
+  "email": "soumyak@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-19-692",
+  "name": "Sachin L",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "QA/QC Engineer - Electrical",
+  "email": "sachin@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-603",
+  "name": "Sandesh K V",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "sandesh@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-37",
+  "name": "Santhosh Kumar K N",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Associate Technical Director - PHE",
+  "email": "santhoshkn@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-40",
+  "name": "Santosh Kumar V R",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Technical Director - Design Management",
+  "email": "santoshkumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-14-418",
+  "name": "Sathisha R",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Sr. Team Lead - QA/QC Electrical",
+  "email": "sathishar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-849",
+  "name": "Shilpa T M",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Sr. Team Lead - PHE",
+  "email": "shilpatm@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-10-205",
+  "name": "Shivaprasad K S",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Team Lead - Electrical",
+  "email": "shivaprasad@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-980",
+  "name": "Shobhit S H",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Team Lead - Structure",
+  "email": "shobhitsh@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-10-224",
+  "name": "Shoeb Zaki",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Technical Director - Electrical",
+  "email": "shoeb@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-990",
+  "name": "Shruthi N",
+  "branch": "BENGALURU",
+  "department": "Design Management",
+  "designation": "Team Lead - Design Management",
+  "email": "shruthi@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-14-417",
+  "name": "Srikanth Kumar B",
+  "branch": "HYDERABAD",
+  "department": "Electrical",
+  "designation": "Sr. Team Lead - Electrical",
+  "email": "srikanthb@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-10-238",
+  "name": "Sujan K",
+  "branch": "HYDERABAD",
+  "department": "PHE",
+  "designation": "Associate Technical Director - PHE",
+  "email": "sujan@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-16",
+  "name": "Sowmya D U",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Associate Technical Director - Electrical",
+  "email": "dusowmya@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-13",
+  "name": "Srinivasa Rao",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Associate Director - Structure",
+  "email": "srinivasarao@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-01",
+  "name": "Srinivasa Reddy K",
+  "branch": "BENGALURU",
+  "department": "Director",
+  "designation": "Managing Director",
+  "email": "reddy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-08",
+  "name": "Sripada VVSS Mitra",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Executive Director",
+  "email": "mitra@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-897",
+  "name": "Shankhadip Saha",
+  "branch": "KOLKATA",
+  "department": "Structure",
+  "designation": "Sr. Team Lead - Structure",
+  "email": "shankhadipsaha@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-21-825",
+  "name": "Sudheer M Naik",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Principal Team Lead - Electrical",
+  "email": "sudheernaik@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1165",
+  "name": "Sucharita Roy",
+  "branch": "KOLKATA",
+  "department": "PHE & FIRE",
+  "designation": "Design Coordinator - PHE & FIRE",
+  "email": "sucharitaroy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1121",
+  "name": "Sumathi K R",
+  "branch": "BENGALURU",
+  "department": "QS",
+  "designation": "Principal Team Lead - QS",
+  "email": "sumathi@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-16-534",
+  "name": "Sunil P S",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Sr.Team Lead - Structure",
+  "email": "sunilps@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-22-1074",
+  "name": "Sushma B",
+  "branch": "BENGALURU",
+  "department": "Revit",
+  "designation": "Team Lead - MEP",
+  "email": "sushmab@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-20",
+  "name": "Thanu Kumar K M",
+  "branch": "HYDERABAD",
+  "department": "PHE",
+  "designation": "Technical Director - PHE",
+  "email": "tanu@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-09-194",
+  "name": "Swapna Appireddy",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Principal Team Lead - Structure",
+  "email": "swapna@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-25-1724",
+  "name": "Yogesh K Gaonkar",
+  "branch": "CHENNAI",
+  "department": "Design Management",
+  "designation": "Design Co-ordinator",
+  "email": "yogeshk@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1125",
+  "name": "Swaroop N",
+  "branch": "BENGALURU",
+  "department": "Structure",
+  "designation": "Principal Team Lead - Structure",
+  "email": "swaroopn@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1839",
+  "name": "Venkatkalyan Joga",
+  "branch": "HYDERABAD",
+  "department": "QA/QC",
+  "designation": "Jr. QA/QC Engineer - MEP",
+  "email": "venkatakalyan@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-18-602",
+  "name": "Vivek G S",
+  "branch": "HYDERABAD",
+  "department": "Structure",
+  "designation": "Sr. Team Lead - Structure",
+  "email": "vivekgowra@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-23-1238",
+  "name": "Theju B M",
+  "branch": "BENGALURU",
+  "department": "HVAC",
+  "designation": "Sr. Site Co-ordinator - HVAC",
+  "email": "thejubm@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-17-542",
+  "name": "Vedamurthy G R",
+  "branch": "BENGALURU",
+  "department": "HVAC",
+  "designation": "Team Lead - HVAC",
+  "email": "vedamurthy@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1775",
+  "name": "Venkadesh S",
+  "branch": "BENGALURU",
+  "department": "HVAC",
+  "designation": "Team Lead - HVAC",
+  "email": "venkat@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-17",
+  "name": "Sumita Dey",
+  "branch": "KOLKATA",
+  "department": "Structure",
+  "designation": "Branch Head",
+  "email": "sumitadey@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-26-1780",
+  "name": "Yammala Vidyasagar Sagar",
+  "branch": "HYDERABAD",
+  "department": "Design Management",
+  "designation": "Design Manager",
+  "email": "vidyasagary@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-26",
+  "name": "Vijay Kumar V",
+  "branch": "BENGALURU",
+  "department": "Electrical",
+  "designation": "Technical Director - Electrical",
+  "email": "vijaykumar@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-42",
+  "name": "Sagar R D",
+  "branch": "PUNE",
+  "department": "Structure",
+  "designation": "Technical Director - Structure",
+  "email": "sagar.d@designtreeconsultants.com"
+ },
+ {
+  "empId": "DT-CON-27",
+  "name": "Viswanageswara K",
+  "branch": "BENGALURU",
+  "department": "PHE",
+  "designation": "Associate Technical Director - PHE",
+  "email": "bobby@designtreeconsultants.com"
+ }
+]

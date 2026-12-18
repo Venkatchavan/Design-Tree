@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../config/config.js';
 import { User } from '../models/User.js';
+import { OFFICE_ONLY, entryAllowed } from './entryAccess.js';
 
 // 07 Dec 2026: a session is checked against the login it belongs to on every
 // request, not trusted from the token alone. Before this, the role inside the
@@ -16,7 +17,7 @@ const cache = new Map();
 async function loadSessionUser(id) {
   const hit = cache.get(id);
   if (hit && hit.at > Date.now() - CACHE_MS) return hit.user;
-  const user = await User.findById(id).select('email role isActive sessionsValidAfter').lean();
+  const user = await User.findById(id).select('email role isActive sessionsValidAfter publicAccess').lean();
   cache.set(id, { at: Date.now(), user });
   if (cache.size > 5000) cache.delete(cache.keys().next().value);
   return user;
@@ -35,7 +36,7 @@ export async function sessionUserFromPayload(payload) {
   if (!user || user.isActive === false) return null;
   const validAfter = user.sessionsValidAfter ? new Date(user.sessionsValidAfter).getTime() : 0;
   if (validAfter && (payload.iat ?? 0) * 1000 < validAfter) return null;
-  return { id: String(user._id), email: user.email, role: user.role };
+  return { id: String(user._id), email: user.email, role: user.role, publicAccess: user.publicAccess === true };
 }
 
 export async function requireAuth(req, res, next) {
@@ -52,6 +53,7 @@ export async function requireAuth(req, res, next) {
   try {
     const user = await sessionUserFromPayload(payload);
     if (!user) return res.status(401).json({ message: 'Not authenticated.' });
+    if (!entryAllowed(req.headers, user)) return res.status(403).json(OFFICE_ONLY);
     req.user = user;
     return next();
   } catch (err) {

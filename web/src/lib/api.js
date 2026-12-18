@@ -23,6 +23,9 @@ export async function request(path, options = {}) {
   // 07 Dec 2026: a session that ended (signed out elsewhere, revoked, expired)
   // goes straight back to the sign-in page instead of showing stale pages.
   if (res.status === 401 && !path.startsWith('/api/auth/')) queryClient.invalidateQueries({ queryKey: ['me'] });
+  // 18 Dec 2026: an office-only login that reaches the public URL (for example with a
+  // session started on the office network) is sent back to sign-in with the reason.
+  if (res.status === 403 && data.code === 'OFFICE_NETWORK_ONLY' && !path.startsWith('/api/auth/')) queryClient.invalidateQueries({ queryKey: ['me'] });
   if (!res.ok) {
     const err = new Error(data.message ?? 'Request failed.');
     err.status = res.status;

@@ -5,6 +5,7 @@ import { config } from '../config/config.js';
 import { User } from '../models/User.js';
 import { resolveDraftingRole } from '../utils/draftingRole.js';
 import { loginSchema } from '../validation/auth.schema.js';
+import { OFFICE_ONLY, entryAllowed } from '../middlewares/entryAccess.js';
 import {
   ATTENDANCE_STANDARD_HOURS,
   EXTRA_HOURS_THRESHOLD,
@@ -60,6 +61,10 @@ export async function login(req, res, next) {
     if (!ok) {
       return res.status(401).json({ message: INVALID_MSG });
     }
+
+    // 18 Dec 2026: office-only logins are refused on the public URL after the password
+    // check: no cookie, no attendance record.
+    if (!entryAllowed(req.headers, user)) return res.status(403).json(OFFICE_ONLY);
 
     // Drafting designations always sign in to the Engineer / Drafter dashboard.
     const draftingRole = await resolveDraftingRole(user);

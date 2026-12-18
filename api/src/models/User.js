@@ -24,6 +24,9 @@ const userSchema = new mongoose.Schema(
     // 07 Dec 2026: sessions issued before this time are rejected (sign out everywhere).
     sessionsValidAfter: { type: Date },
     employee: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
+    // 18 Dec 2026: may sign in through the public URL. Everyone else is office-network only
+    // once RESTRICT_PUBLIC_ENTRY is on. Superuser / client / architect are exempt by role.
+    publicAccess: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

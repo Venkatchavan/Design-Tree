@@ -9,7 +9,7 @@ import BrandLogo from '../components/BrandLogo.jsx';
 import LoginScene from './LoginScene.jsx';
 import LoginEye from './LoginEye.jsx';
 
-export default function LoginPage() {
+export default function LoginPage({ notice = '' }) {
   const queryClient = useQueryClient();
   const sideRef = useRef(null);
   const [email, setEmail] = useState('');
@@ -92,6 +92,11 @@ export default function LoginPage() {
               <div className="login-error" id="login-error" role="alert" style={{ display: 'flex' }}>
                 <CircleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
                 <span>{errorMsg}</span>
+              </div>
+            ) : notice ? (
+              <div className="login-error" id="login-error" role="alert" style={{ display: 'flex' }}>
+                <CircleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
+                <span>{notice}</span>
               </div>
             ) : (
               <p className="login-sub">Sign in with your work account to continue.</p>

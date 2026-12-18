@@ -129,6 +129,33 @@ LAN `443` always uses the internal bootstrap certificate.
 - [ ] `.\scripts\backup.ps1` runs clean; both artifacts listed with sizes.
 - [ ] `docker compose logs --tail=50 api gateway certbot` shows no errors.
 
+## Public URL access
+
+With `RESTRICT_PUBLIC_ENTRY=true`, the public URL (`https://mis.designtreeconsultants.com:4443`,
+gateway port 4433) is limited to:
+
+- superuser, client and architect logins (always allowed);
+- logins flagged `publicAccess` (the 152 people in `docs/imports/public-access-20261218.json`).
+
+Everyone else gets "office network only" and must use the LAN URL (host ports 80 / 443).
+The gateway tells the api which door a request used (`X-DT-Entry`); any port other
+than 80 / 443 counts as public. Without the rebuilt gateway (no header) every request counts
+as public, so never turn the flag on before the gateway image is rebuilt.
+
+1. Build the new images first (the script ships in the api image; the nginx config is baked
+   into the gateway image): `docker compose build api gateway`.
+2. Grant access. Dry-run first, read the report (shared emails, unmatched rows, conflicts), then add `--apply`:
+   `docker compose run --rm -v "${PWD}/docs/imports:/data:ro" api node src/scripts/set-public-access.js --file /data/public-access-20261218.json`
+   (the compose `MONGO_URI` is used). `--revoke-missing` also removes access from logins not in the file.
+   One person: `--email <address> [--revoke] [--apply]`.
+3. Set `RESTRICT_PUBLIC_ENTRY=true` in `.env`, then `docker compose up -d api gateway`.
+4. Check from outside the office: an allowed login signs in; a non-allowed one is refused with the office-network message.
+
+Never forward WAN to host 80 / 443: those are the private door, and the api would treat
+that traffic as office traffic.
+
+Rollback: set `RESTRICT_PUBLIC_ENTRY=false` and `docker compose up -d api`.
+
 ## Phase 5 — handover
 
 - Record (outside the repo): FD app password, dbadmin passwords,

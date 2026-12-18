@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { Server } from 'socket.io';
 import { config } from '../config/config.js';
 import { sessionUserFromPayload } from '../middlewares/auth.js';
+import { entryAllowed } from '../middlewares/entryAccess.js';
 
 let io = null;
 
@@ -35,7 +36,7 @@ export function initRealtime(httpServer) {
       const payload = jwt.verify(token, config.jwtSecret);
       // Same check as requireAuth: current role, active login, session not revoked.
       const user = await sessionUserFromPayload(payload);
-      if (!user) return next(new Error('unauthorized'));
+      if (!user || !entryAllowed(socket.handshake.headers, user)) return next(new Error('unauthorized'));
       socket.data.user = user;
       return next();
     } catch {

@@ -253,7 +253,7 @@ function ShellRoutes({ user }) {
 }
 
 function AuthGate() {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['me'],
     queryFn: meApi,
     retry: false,
@@ -263,7 +263,7 @@ function AuthGate() {
   // Keyed by the login: a different user signing in on this browser gets a fresh
   // shell, never the previous person's mounted pages.
   if (!isError && data?.user) return <ShellRoutes key={data.user.id} user={data.user} />
-  return <LoginPage />
+  return <LoginPage notice={error?.data?.code === 'OFFICE_NETWORK_ONLY' ? error.message : ''} />
 }
 
 export default function App() {
