@@ -29,7 +29,8 @@ export async function sweep(now = new Date()) {
 
   // Deadlines: one pass over open allocations that still have a target date.
   const allocations = await QsAllocation.find({
-    status: { $in: PRE_SUBMIT }, targetSubmissionDate: { $ne: null }, qsTeamLead: { $ne: null },
+    status: { $in: PRE_SUBMIT }, targetSubmissionDate: { $ne: null, $lte: asDate(soon) }, qsTeamLead: { $ne: null },
+    $expr: { $ne: ['$overdueNotifiedFor', '$targetSubmissionDate'] },
   }).populate('project', 'name code').lean();
   for (const a of allocations) {
     const target = dayOf(a.targetSubmissionDate);

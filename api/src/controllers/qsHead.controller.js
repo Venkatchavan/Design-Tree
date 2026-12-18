@@ -640,7 +640,13 @@ export async function updateBoq(req, res, next) {
 }
 
 const boqUpload = uploadMany('files', 'qs-head', 10, 25 * 1024 * 1024);
-const withUpload = (handler) => (req, res, next) => boqUpload(req, res, (err) => (err ? next(err) : handler(req, res, next)));
+// The access check runs before multer, so nothing is stored for a login without QS access.
+const withUpload = (handler) => async (req, res, next) => {
+  try {
+    if (!(await accessOf(req.user))) return res.status(403).json({ message: 'You do not have access to this area.' });
+  } catch (err) { return next(err); }
+  return boqUpload(req, res, (err) => (err ? next(err) : handler(req, res, next)));
+};
 const stored = (f) => `qs-head/${f.filename}`;
 const discard = (req) => { for (const f of req.files ?? []) removeFile(stored(f)); };
 const fileDocs = (req, c, category) => (req.files ?? []).map((f) => ({ name: f.originalname, file: stored(f), category, size: f.size, by: c.user.id, byName: c.name }));

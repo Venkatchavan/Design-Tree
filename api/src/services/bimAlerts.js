@@ -55,7 +55,9 @@ const leadsOf = async (allocationIds) => {
 async function taskDueAlerts(now) {
   const today = istDayKey(now);
   const tomorrow = istDayKey(new Date(now.getTime() + DAY_MS));
-  const tasks = await BimTask.find({ status: { $nin: FINISHED }, dueDate: { $ne: null } })
+  // Only tasks due by tomorrow whose overdue notice has not gone out for this due date.
+  const horizon = new Date(new Date(`${tomorrow}T00:00:00.000Z`).getTime() + DAY_MS);
+  const tasks = await BimTask.find({ status: { $nin: FINISHED }, dueDate: { $ne: null, $lt: horizon }, $expr: { $ne: ['$overdueNotifiedFor', '$dueDate'] } })
     .populate('project', 'name code').lean();
   const leads = await leadsOf([...new Set(tasks.map((t) => id(t.allocation)))]);
   let sent = 0;
@@ -117,7 +119,7 @@ async function issueAlerts(now) {
     if (i.assignee) await notifyEmployees([i.assignee], { title: `Coordination issue assigned to you: ${i.number}`, detail: i.description.slice(0, 200), project: i.project?._id, type: 'bim-issue-assigned' });
     sent += 1;
   }
-  const late = await BimIssue.find({ status: { $nin: BIM_ISSUE_DONE }, dueDate: { $lt: new Date(`${today}T00:00:00.000Z`) } }).populate('project', 'name code').lean();
+  const late = await BimIssue.find({ status: { $nin: BIM_ISSUE_DONE }, dueDate: { $lt: new Date(`${today}T00:00:00.000Z`) }, $expr: { $ne: ['$overdueNotifiedFor', '$dueDate'] } }).populate('project', 'name code').lean();
   const lateLeads = await leadsOf([...new Set(late.map((i) => id(i.allocation)).filter(Boolean))]);
   for (const i of late) {
     if (dayOf(i.overdueNotifiedFor) === dayOf(i.dueDate)) continue;

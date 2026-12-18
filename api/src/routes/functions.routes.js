@@ -58,9 +58,14 @@ router.put('/boq/:id', requireRole('qs'), boqItems.update);
 // QA/QC site visits + discrepancies + conveyance + RFIs
 router.get('/site-visits', requireInternal(), siteVisits.list);
 router.post('/site-visits', requireRole('qaqc'), siteVisits.create);
+// 15 Dec 2026: the QA/QC review fields move only through /api/qaqc (TL review flow).
+const QAQC_REVIEW_FIELDS = ['approvalStatus', 'submittedAt', 'reviewedAt', 'reviewedBy', 'approvedBy', 'approvedAt', 'reviewRemarks', 'revision', 'forwardedTo', 'forwardedAt', 'history', 'approvalNotifiedFor'];
 router.put(
   '/site-visits/:id',
   requireRole('qaqc_head', 'team_lead'),
+  (req, res, next) => (QAQC_REVIEW_FIELDS.some((k) => k in (req.body ?? {}))
+    ? res.status(400).json({ message: 'Review the inspection report from the QA/QC dashboard.' })
+    : next()),
   siteVisits.update,
 );
 router.get('/discrepancies', requireInternal(), discrepancies.list);

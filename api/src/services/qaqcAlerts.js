@@ -59,10 +59,12 @@ export async function sweep(now = new Date()) {
   const today = istDayKey(now);
   const tomorrow = istDayKey(new Date(now.getTime() + DAY_MS));
   const leadUsers = await qaqcLeadUserIds();
+  // Only dates up to tomorrow are ever announced; overdue ones once per date.
+  const horizon = new Date(new Date(`${tomorrow}T00:00:00.000Z`).getTime() + DAY_MS);
   let sent = 0;
 
   // Visit follow-up dates (engineer and Team Lead).
-  const visits = await SiteVisit.find({ nextFollowUpDate: { $ne: null }, followUpDone: { $ne: true }, employee: { $ne: null } }).populate('project', 'name code').lean();
+  const visits = await SiteVisit.find({ nextFollowUpDate: { $ne: null, $lt: horizon }, followUpDone: { $ne: true }, employee: { $ne: null }, $expr: { $ne: ['$overdueNotifiedFor', '$nextFollowUpDate'] } }).populate('project', 'name code').lean();
   for (const v of visits) {
     const due = dayOf(v.nextFollowUpDate);
     const overdue = due < today;
@@ -75,7 +77,7 @@ export async function sweep(now = new Date()) {
   }
 
   // Rectification target dates and re-inspection dates of open observations.
-  const observations = await Discrepancy.find({ qaqc: true, status: { $in: [...OPEN_OBSERVATION, 'Awaiting Re-inspection'] }, $or: [{ targetDate: { $ne: null } }, { reinspectionDate: { $ne: null } }] }).populate('project', 'name code').lean();
+  const observations = await Discrepancy.find({ qaqc: true, status: { $in: [...OPEN_OBSERVATION, 'Awaiting Re-inspection'] }, $or: [{ targetDate: { $ne: null, $lt: horizon } }, { reinspectionDate: { $ne: null, $lt: horizon } }] }).populate('project', 'name code').lean();
   for (const o of observations) {
     const people = [o.assignee, o.raisedByEmployee].filter(Boolean);
     const due = dayOf(o.targetDate);
@@ -96,7 +98,7 @@ export async function sweep(now = new Date()) {
   }
 
   // Target inspection dates of allocated projects.
-  const allocations = await QaqcAllocation.find({ status: { $in: ['Allocated', 'Under Inspection'] }, targetInspectionDate: { $ne: null } }).populate('project', 'name code').lean();
+  const allocations = await QaqcAllocation.find({ status: { $in: ['Allocated', 'Under Inspection'] }, targetInspectionDate: { $ne: null, $lt: horizon }, $expr: { $ne: ['$overdueNotifiedFor', '$targetInspectionDate'] } }).populate('project', 'name code').lean();
   for (const a of allocations) {
     const due = dayOf(a.targetInspectionDate);
     const overdue = due < today;

@@ -347,7 +347,7 @@ export const uploadEvidenceFiles = uploadMany('files', 'qaqc', 10);
 export async function addVisitFiles(req, res, next) {
   try {
     const ctx = await loadOwnVisit(req, res);
-    if (!ctx) return undefined;
+    if (!ctx) { [...(req.files?.photos ?? []), ...(req.files?.reports ?? [])].forEach((f) => removeFile(fileOf(f))); return undefined; }
     const { visit, a } = ctx;
     const photos = req.files?.photos ?? [];
     const reports = req.files?.reports ?? [];
@@ -539,9 +539,10 @@ export async function observationProgress(req, res, next) {
 export async function addEvidence(req, res, next) {
   try {
     const a = await accessOf(req);
+    const drop = () => (req.files ?? []).forEach((f) => removeFile(fileOf(f)));
     const o = await loadObservation(req, res, a);
-    if (!o) return undefined;
-    if (!shapeObs(o.toObject(), a).can.evidence) return fail(res, 409, 'This observation is closed.');
+    if (!o) { drop(); return undefined; }
+    if (!shapeObs(o.toObject(), a).can.evidence) { drop(); return fail(res, 409, 'This observation is closed.'); }
     if (!req.files?.length) return fail(res, 400, 'No files uploaded.');
     const note = String(req.body?.note ?? '').trim().slice(0, 1000) || undefined;
     o.evidence.push(...req.files.map((f) => ({ name: f.originalname, file: fileOf(f), note, by: a.userId })));
