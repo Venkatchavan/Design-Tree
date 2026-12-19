@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { meApi } from '../lib/api.js';
 import { notificationsApi } from '../lib/phase4bApi.js';
+import { notificationCategory, defaultNotificationTab } from '../lib/notificationCategory.js';
 import { subscribeNotifications } from '../lib/realtime.js';
 import {
   disablePush,
@@ -87,6 +88,10 @@ export default function NotifBell() {
 
   const items = q.data?.items ?? [];
   const unread = q.data?.unread ?? items.filter((n) => !n.read).length;
+  // 19 Dec 2026 (S40): Meetings / Projects / Others tabs; default is the tab with the newest unread.
+  const [pickedTab, setPickedTab] = useState('');
+  const activeTab = pickedTab || defaultNotificationTab(items);
+  const tabItems = items.filter((n) => notificationCategory(n) === activeTab);
 
   // Bell swings when new notifications arrive (harder for several at once);
   // the count rolls to its new value and the badge shrinks away at zero.
@@ -206,7 +211,11 @@ export default function NotifBell() {
       <button
         type="button"
         className={`notif-bell bell${open ? ' is-open' : ''}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          // 19 Dec 2026 (S40): pin the default tab when the panel opens so it does not jump as items are read.
+          if (!open) setPickedTab(defaultNotificationTab(items));
+          setOpen((v) => !v);
+        }}
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         aria-expanded={open}
         aria-haspopup="true"
@@ -240,15 +249,33 @@ export default function NotifBell() {
               </button>
             )}
           </div>
+          <div className="notif-tabs" role="tablist" style={{ display: 'flex', gap: 6, padding: '6px 10px' }}>
+            {[['meetings', 'Meetings'], ['projects', 'Projects'], ['others', 'Others']].map(([key, label]) => {
+              const count = items.filter((n) => !n.read && notificationCategory(n) === key).length;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === key}
+                  className="approve-btn"
+                  style={activeTab === key ? { fontWeight: 700 } : undefined}
+                  onClick={() => setPickedTab(key)}
+                >
+                  {label}{count > 0 ? ` (${count})` : ''}
+                </button>
+              );
+            })}
+          </div>
           {q.isLoading ? (
             <div className="notif-empty empty">Loading…</div>
           ) : q.isError ? (
             <div className="notif-empty empty">{q.error.message}</div>
-          ) : items.length === 0 ? (
+          ) : tabItems.length === 0 ? (
             <div className="notif-empty empty">No notifications.</div>
           ) : (
             <div className="notif-list list">
-              {items.map((n, i) => (
+              {tabItems.map((n, i) => (
                 <div
                   key={String(n.id ?? n._id ?? i)}
                   className={`notif-item item${n.read ? '' : ' unread'}`}

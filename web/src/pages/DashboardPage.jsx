@@ -43,6 +43,9 @@ export default function DashboardPage({ bootstrap }) {
   const roleKey = bootstrap?.role?.key;
   const [search, setSearch] = useState('');
   const [branch, setBranch] = useState('');
+  const [openBranch, setOpenBranch] = useState('');
+  // 19 Dec 2026 (S18): only technical directors get the branch project list.
+  const isTd = roleKey === 'technical_director';
   const [service, setService] = useState('');
   const [status, setStatus] = useState('');
   const [coordOpenKpi, setCoordOpenKpi] = useState('');
@@ -65,6 +68,11 @@ export default function DashboardPage({ bootstrap }) {
     queryKey: ['projects-summary', { search, branch, service }],
     queryFn: () => projectsApi.summary({ search, branch, service }),
     refetchInterval: 10000,
+  });
+  const branchProjectsQuery = useQuery({
+    queryKey: ['branch-projects', openBranch],
+    queryFn: () => projectsApi.summary({ branch: openBranch }),
+    enabled: isTd && !!openBranch,
   });
   const filtersQuery = useQuery({ queryKey: ['projects-filters'], queryFn: projectsApi.filters });
   const listQuery = useQuery({
@@ -247,6 +255,16 @@ export default function DashboardPage({ bootstrap }) {
               >
                 <div className="branch-head">
                   <span className="branch-name">{b.branch}</span>
+                  {isTd && (
+                    <button
+                      type="button"
+                      className="approve-btn"
+                      aria-label={`${openBranch === b.branch ? 'Hide' : 'Show'} ${b.branch} projects`}
+                      aria-expanded={openBranch === b.branch}
+                      onClick={(e) => { e.stopPropagation(); setOpenBranch((cur) => (cur === b.branch ? '' : b.branch)); }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >{openBranch === b.branch ? '▴' : '▾'}</button>
+                  )}
                 </div>
                 <div className="branch-stats">
                   <div>
@@ -254,6 +272,18 @@ export default function DashboardPage({ bootstrap }) {
                     <span className="branch-stat-label">Projects</span>
                   </div>
                 </div>
+                {isTd && openBranch === b.branch && (
+                  <div className="kpi-drop-list" style={{ maxHeight: 220, overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+                    {branchProjectsQuery.isLoading ? <div className="kpi-drop-row">Loading projects…</div>
+                      : (branchProjectsQuery.data?.items ?? []).length === 0 ? <div className="kpi-drop-row">No projects</div>
+                        : branchProjectsQuery.data.items.map((p) => (
+                          <button key={p._id} type="button" className="kpi-drop-row approve-btn" style={{ width: '100%', textAlign: 'left' }}
+                            onClick={() => navigate(`/projects/${p._id}`)}>
+                            <span>{p.name}</span><b>{p.code}</b>
+                          </button>
+                        ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

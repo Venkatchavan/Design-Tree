@@ -114,6 +114,31 @@ function AllocationTable({ rows, onOpen, empty }) {
   );
 }
 
+function UpdatesTable({ rows, onOpen, empty }) {
+  if (!rows.length) return <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>{empty}</p>;
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table className="data fu-stack">
+        <thead><tr><th>Date</th><th>Allocation no.</th><th>Project</th><th>Stage</th><th>Update</th><th>Status</th><th>By</th><th>Note</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r._id ?? r.at} className="row-click" onClick={() => onOpen(r.a)}>
+              <td data-label="Date" style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, whiteSpace: 'nowrap' }}>{fmtAt(r.at)}</td>
+              <td data-label="Allocation no." style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, whiteSpace: 'nowrap' }}>{r.a?.number}</td>
+              <td data-label="Project">{pname(r.a)}</td>
+              <td data-label="Stage">{r.a?.stage}</td>
+              <td data-label="Update">{r.action}</td>
+              <td data-label="Status">{[r.fromStatus, r.toStatus].filter(Boolean).join(' → ') || '—'}</td>
+              <td data-label="By">{r.byName || '—'}</td>
+              <td data-label="Note" style={{ minWidth: 200 }}>{r.note || '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function TeamPicker({ item, meta, onDone }) {
   const [picked, setPicked] = useState(() => new Set(item.qsTeam.map((m) => String(m._id))));
   const save = useMutation({ mutationFn: () => qsAllocationApi.setTeam(item._id, [...picked]), onSuccess: onDone });
@@ -212,8 +237,11 @@ export default function QsAllocationPage() {
   const filtered = all.filter((a) => (!fStage || a.stage === fStage) && (!fStatus || a.status === fStatus)
     && (!needle || [a.number, pname(a), a.scope, a.allocatedByName, a.qsHeadName].some((v) => String(v ?? '').toLowerCase().includes(needle))));
 
+  const updates = all.flatMap((a) => (a.log ?? []).filter((l) => String(l.by?._id ?? l.by) !== String(a.allocatedBy?._id ?? a.allocatedBy)).map((l) => ({ ...l, a }))).sort((x, y) => String(y.at ?? '').localeCompare(String(x.at ?? '')));
+
   const tabs = [];
   if (meta.canAllocate) tabs.push(['allocate', 'Allocate to QS'], ['allocated', 'Allocated projects']);
+  if (meta.canAllocate) tabs.push(['updates', 'Updates from QS']);
   if (meta.isQsMember) tabs.push(['inbox', 'Allocated to QS'], ['completed', 'Completed']);
   if (!tabs.length) tabs.push(['allocated', 'Allocated projects']);
   const active = tab ?? (meta.isQsMember && !meta.canAllocate ? 'inbox' : tabs[0][0]);
@@ -237,6 +265,11 @@ export default function QsAllocationPage() {
       <ErrorLine error={listQ.error} />
       <Tabs tabs={tabs.map(([key, label]) => ({ key, label }))} active={active} onChange={setTab} />
       {active === 'allocate' && <AllocateForm meta={meta} onDone={(item) => { refresh(); setTab('allocated'); setOpenItem(item); }} />}
+      {active === 'updates' && (
+        <Panel title="Updates from QS" sub="QS log entries that were not added by the allocator">
+          <UpdatesTable rows={updates} onOpen={setOpenItem} empty={listQ.isLoading ? 'Loading…' : 'No updates here.'} />
+        </Panel>
+      )}
       {listView && (
         <Panel title={listView[0]} sub={`${listView[1]} · ${listView[2].length} of ${all.length}`}>
           <div className="fu-filters">

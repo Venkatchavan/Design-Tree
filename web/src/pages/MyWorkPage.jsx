@@ -114,6 +114,12 @@ function daysSince(v) {
   if (Number.isNaN(date.getTime())) return '—';
   return `${Math.max(0, Math.ceil((Date.now() - date.getTime()) / 86400000))}d`;
 }
+
+// 19 Dec 2026 (S13): an Internal Team item shows "Internal Team · <team>".
+function awaitingOnLabel(r) {
+  if (r?.assignedTo === 'Internal Team' && r.team) return `Internal Team · ${r.team}`;
+  return r?.assignedTo ?? r?.raisedBy?.role ?? 'External';
+}
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -990,6 +996,8 @@ function myAttendance(m, myEmpId) {
 export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   const bootstrap = useBootstrapProp(bootstrapProp);
   const role = bootstrap?.role?.key ?? '';
+  // 19 Dec 2026 (S13): only engineer drafters get the Internal Team option.
+  const isEngineerRole = role === 'engineer_drafter';
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState('overview');
@@ -998,6 +1006,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   const [awaitProject, setAwaitProject] = useState('');
   const [awaitItem, setAwaitItem] = useState('');
   const [awaitingOn, setAwaitingOn] = useState('Client');
+  const [awaitTeam, setAwaitTeam] = useState('');
   const [awaitErr, setAwaitErr] = useState('');
   const [taskStage, setTaskStage] = useState('');
   const [subStatus, setSubStatus] = useState('');
@@ -1382,7 +1391,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                   <div className="mw-row" key={rfi._id ?? rfi.id}>
                     <div className="mw-row-main">{projLabel(rfi.project)} · {rfi.description}</div>
                     <div className="mw-row-meta">
-                      <span className="mw-due">{rfi.assignedTo ?? rfi.raisedBy?.role ?? 'External'} · {daysSince(rfi.createdAt)}</span>
+                      <span className="mw-due">{awaitingOnLabel(rfi)} · {daysSince(rfi.createdAt)}</span>
                     </div>
                   </div>
                 ))}
@@ -1395,11 +1404,16 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                 setAwaitErr('Select a project and describe the blocked item.');
                 return;
               }
+              if (awaitingOn === 'Internal Team' && !awaitTeam) {
+                setAwaitErr('Select the internal team.');
+                return;
+              }
               createAwaitingItem.mutate({
                 project: awaitProject,
                 type: 'Awaiting response',
                 description: awaitItem.trim(),
                 assignedTo: awaitingOn,
+                ...(awaitingOn === 'Internal Team' ? { team: awaitTeam } : {}),
               });
             }}>
               <div className="form-row">
@@ -1417,8 +1431,18 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                 <label className="form-label">Waiting on</label>
                 <select className="filter-select" value={awaitingOn} onChange={(e) => setAwaitingOn(e.target.value)}>
                   <option>Client</option><option>Architect</option><option>PMC</option>
+                  {isEngineerRole && <option>Internal Team</option>}
                 </select>
               </div>
+              {isEngineerRole && awaitingOn === 'Internal Team' && (
+                <div className="form-row">
+                  <label className="form-label">Internal team</label>
+                  <select className="filter-select" value={awaitTeam} onChange={(e) => setAwaitTeam(e.target.value)} required>
+                    <option value="">Select team</option>
+                    {['S', 'M', 'E', 'P', 'F', 'Other'].map((t) => <option key={t}>{t}</option>)}
+                  </select>
+                </div>
+              )}
               {awaitErr && <div className="login-error" role="alert" style={{ display: 'block', gridColumn: '1 / -1' }}>{awaitErr}</div>}
               <button type="submit" className="btn-primary" disabled={createAwaitingItem.isPending}>{createAwaitingItem.isPending ? 'Saving…' : 'Log item'}</button>
             </form>
@@ -1658,7 +1682,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                 {awaitingRfis.map((rfi) => (
                   <article className="team-card" key={rfi._id ?? rfi.id}>
                     <div className="team-card-name">{projLabel(rfi.project)} · {rfi.description ?? rfi.item ?? '—'}</div>
-                    <div className="deliv-label">{rfi.assignedTo ?? rfi.raisedBy?.role ?? 'External'} · {daysSince(rfi.createdAt)}</div>
+                    <div className="deliv-label">{awaitingOnLabel(rfi)} · {daysSince(rfi.createdAt)}</div>
                   </article>
                 ))}
               </div>
