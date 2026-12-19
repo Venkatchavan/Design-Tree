@@ -25,7 +25,8 @@ export function serviceCode(s) {
 
 export const CONDUCTED_BY_BY_TYPE = {
   'Client / DRM': ['Client', 'DRM'],
-  'DesignTree / Arictech': ['DesignTree', 'Arictech'],
+  // 19 Dec 2026: S10 corrected meeting-type spelling.
+  'DesignTree / Architect': ['DesignTree', 'Architect'],
   PMC: ['PMC'],
   Other: ['Other'],
 };

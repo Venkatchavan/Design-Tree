@@ -14,7 +14,7 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { toast } from '../../lib/toast.js';
-import { API_BASE, projectsApi, bootstrapApi, meApi } from '../../lib/api.js';
+import { API_BASE, projectsApi, bootstrapApi, meApi, employeesApi } from '../../lib/api.js';
 import { UNAVAILABLE_REASONS, meetingsApi } from '../../lib/phase4bApi.js';
 import {
   attendanceSummary,
@@ -43,7 +43,8 @@ import Tabs from '../Tabs.jsx';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-const MEETING_TYPES = ['Client / DRM', 'DesignTree / Arictech', 'PMC', 'Other'];
+// 19 Dec 2026: S10 spelling fix — UI lists only the new type.
+const MEETING_TYPES = ['Client / DRM', 'DesignTree / Architect', 'PMC', 'Other'];
 const SERVICE_FILTERS = ['Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Fire', 'MEP Coordination', 'SMEPF'];
 const CHART_COLORS = ['#2a78d6', '#0EA394', '#D6A011', '#E2690F', '#E23B45', '#7C4DEB', '#0FA25E'];
 
@@ -195,8 +196,10 @@ function DashboardTab({ meetings, onOpen, onFilterType, onFilterService, onOpenA
 // ---------------- All meetings ----------------
 const EMPTY_FILTERS = { project: '', category: '', type: '', service: '', responsible: '', from: '', to: '', status: '', attendance: '', actions: '' };
 
-function AllMeetingsTab({ meetings, projects, preset, onOpen }) {
+function AllMeetingsTab({ meetings, projects, preset, onOpen, compact = false }) {
   const [f, setF] = useState(EMPTY_FILTERS);
+  // 19 Dec 2026: S29 compact log filters by one Meeting date dropdown.
+  const [meetingDate, setMeetingDate] = useState('');
   // Applies dashboard KPI / chart clicks as All-meetings filters.
   useEffect(() => {
     if (!preset) return;
@@ -212,7 +215,12 @@ function AllMeetingsTab({ meetings, projects, preset, onOpen }) {
   }, [preset]);
 
   const responsibles = useMemo(() => [...new Set(meetings.map((m) => m.responsible).filter(Boolean))], [meetings]);
-  const filtered = meetings.filter((m) => {
+  const meetingDates = useMemo(() => {
+    const seen = new Set(); const out = [];
+    for (const m of [...meetings].sort((a, b) => new Date(b.date) - new Date(a.date))) { const d = fmtDay(m.date); if (!seen.has(d)) { seen.add(d); out.push(d); } }
+    return out;
+  }, [meetings]);
+  const filteredAll = meetings.filter((m) => {
     if (f.project && idOf(m.project) !== f.project) return false;
     if (f.category && (f.category === 'Sudden' ? m.category !== 'Sudden' : m.category !== 'Scheduled')) return false;
     if (f.type && m.type !== f.type) return false;
@@ -240,11 +248,20 @@ function AllMeetingsTab({ meetings, projects, preset, onOpen }) {
     return true;
   });
 
+  // 19 Dec 2026: S29 compact keeps only the date filter; main tab keeps all filters.
+  const filtered = compact ? (meetingDate ? meetings.filter((m) => fmtDay(m.date) === meetingDate) : meetings) : filteredAll;
   const anyFilter = Object.values(f).some(Boolean);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
 
   return (
-    <Panel title={`All meetings — ${filtered.length} of ${meetings.length} meetings`}>
+    <Panel title={compact ? `Meetings log — ${filtered.length} meetings` : `All meetings — ${filtered.length} of ${meetings.length} meetings`}>
+      {compact ? (
+        <div className="form-row" style={{ maxWidth: 320 }}>
+          <label className="form-label">Meeting date</label>
+          <select className="filter-select" style={{ width: '100%' }} aria-label="Meeting date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)}><option value="">All dates</option>{meetingDates.map((d) => (<option key={d} value={d}>{d}</option>))}</select>
+        </div>
+      ) : (
+      <>
       <div className="field-grid">
         <div className="form-row"><label className="form-label">Project</label><select className="filter-select" style={{ width: '100%' }} value={f.project} onChange={(e) => set('project', e.target.value)}><option value="">All</option>{projects.map((p) => (<option key={p.id} value={p.id}>{p.label}</option>))}</select></div>
         <div className="form-row"><label className="form-label">Category</label><select className="filter-select" style={{ width: '100%' }} value={f.category} onChange={(e) => set('category', e.target.value)}><option value="">All</option><option>Scheduled</option><option value="Sudden">Sudden / Ad-Hoc</option></select></div>
@@ -258,6 +275,8 @@ function AllMeetingsTab({ meetings, projects, preset, onOpen }) {
         <div className="form-row"><label className="form-label">Action items</label><select className="filter-select" style={{ width: '100%' }} value={f.actions} onChange={(e) => set('actions', e.target.value)}><option value="">All</option><option>Has pending</option><option>Has overdue</option><option>All completed</option><option>No action items</option></select></div>
       </div>
       {anyFilter && <button type="button" className="approve-btn" onClick={() => setF(EMPTY_FILTERS)}>Clear filters</button>}
+      </>
+      )}
       <div style={{ marginTop: 10 }}>
         {filtered.length === 0 ? <EmptyState text={meetings.length === 0 ? 'No meetings yet. Schedule one with + Schedule Meeting.' : 'No meetings match these filters.'} /> : (
           <DataTable
@@ -594,7 +613,7 @@ function ProjectHistoryTab({ meetings, onOpen }) {
 // extraTabs: [{ key, label, render }] — extra sub-tabs added after the standard ones.
 // initialTab: the sub-tab shown first. Team Leads and ATDs (readOnly shell) can
 // still schedule meetings and manage the ones they scheduled.
-// logOnly: a single read-only view (meeting log, then action items) with no header and
+// logOnly: a single read-only meeting log (date dropdown + table; no action items, D11) with no header and
 // no Schedule / Sudden buttons — used inside a project's Meetings tab.
 export default function SpocMeetings({ projectId, readOnly = false, extraTabs = [], initialTab = 'dashboard', logOnly = false }) {
   const roleQ = useQuery({ queryKey: ['bootstrap'], queryFn: bootstrapApi });
@@ -642,10 +661,8 @@ export default function SpocMeetings({ projectId, readOnly = false, extraTabs = 
       <>
         {listQ.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{listQ.error.message}</div>}
         {listQ.isLoading ? <Panel title="Meetings"><EmptyState text="Loading…" /></Panel> : (
-          <>
-            <AllMeetingsTab meetings={meetings} projects={projects} preset={null} onOpen={setDetailId} />
-            <ActionItemsTab readOnly meetings={meetings} onOpen={setDetailId} notify={toast.success} />
-          </>
+          // 19 Dec 2026: S29/D11 project Coordinator → Meetings shows only the log, filtered by date.
+          <AllMeetingsTab compact meetings={meetings} projects={projects} preset={null} onOpen={setDetailId} />
         )}
         {detailId && <MeetingDetailModal meetingId={detailId} onClose={() => setDetailId(null)} />}
       </>
@@ -709,7 +726,7 @@ export default function SpocMeetings({ projectId, readOnly = false, extraTabs = 
           onCreated={(msg, id) => { setShowSudden(false); toast.success(msg); if (id) setDetailId(id); }}
         />
       )}
-      {detailId && (canManage || ownsDetail ? <MeetingDetailPanel meetingId={detailId} onClose={() => setDetailId(null)} notify={toast.success} /> : <MeetingDetailModal meetingId={detailId} onClose={() => setDetailId(null)} />)}
+      {detailId && (canManage || ownsDetail ? <MeetingDetailPanel meetingId={detailId} onClose={() => setDetailId(null)} notify={toast.success} canManage={canManage} /> : <MeetingDetailModal meetingId={detailId} onClose={() => setDetailId(null)} />)}
     </>
   );
 }
@@ -739,7 +756,7 @@ function Tracker({ meeting }) {
   );
 }
 
-export function MeetingDetailPanel({ meetingId, onClose, notify }) {
+export function MeetingDetailPanel({ meetingId, onClose, notify, canManage = false }) {
   const queryClient = useQueryClient();
   const detailQ = useQuery({ queryKey: ['meeting', meetingId], queryFn: () => meetingsApi.get(meetingId), enabled: !!meetingId });
   const meeting = detailQ.data?.item ?? null;
@@ -857,7 +874,7 @@ export function MeetingDetailPanel({ meetingId, onClose, notify }) {
               </Panel>
 
               <AvailabilitySection meeting={meeting} />
-              <AttendanceSection meeting={meeting} held={held} onSaved={() => invalidate('Attendance saved.')} notify={notify} />
+              <AttendanceSection meeting={meeting} held={held} canManage={canManage} onSaved={() => invalidate('Attendance saved.')} notify={notify} />
               <MomSection meeting={meeting} held={held} onSaved={() => invalidate('MOM saved.')} notify={notify} />
               <PanelActions meeting={meeting} held={held} onSaved={(m) => invalidate(m)} notify={notify} />
               {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
@@ -894,7 +911,7 @@ function AvailabilitySection({ meeting }) {
   );
 }
 
-function AttendanceSection({ meeting, held, onSaved, notify }) {
+function AttendanceSection({ meeting, held, canManage = false, onSaved, notify }) {
   const queryClient = useQueryClient();
   // Roster = invitees ∪ participants, so everyone (directors included) can be
   // marked; saved attendance fills in each person's existing mark.
@@ -906,6 +923,12 @@ function AttendanceSection({ meeting, held, onSaved, notify }) {
   const [extraName, setExtraName] = useState('');
   const [extraOrg, setExtraOrg] = useState('');
   const [err, setErr] = useState('');
+  // 19 Dec 2026: S41 SPOC records absent non-invitees (employee or typed name).
+  const [absRows, setAbsRows] = useState(null);
+  const [absEmp, setAbsEmp] = useState('');
+  const [absName, setAbsName] = useState('');
+  // 19 Dec 2026: S41 the API filters on status (an `active` param is ignored).
+  const empQ = useQuery({ queryKey: ['employees', { status: 'Active' }], queryFn: () => employeesApi.list({ status: 'Active' }), enabled: !!canManage && !!held });
 
   const savedById = new Map(existing.map((a) => [idOf(a.employee), a]));
   const effective = rows ?? invites.map((v) => {
@@ -913,11 +936,17 @@ function AttendanceSection({ meeting, held, onSaved, notify }) {
     return { employee: idOf(v.employee), present: a?.present, reason: a?.reason ?? '' };
   });
   const attended = effective.filter((r) => r.present).length;
+  const savedAbs = (meeting?.absentees ?? []).map((a) => {
+    const e = a?.employee && typeof a.employee === 'object' ? a.employee : null;
+    return { employee: e ? String(e._id ?? e.id ?? '') : (a?.employee ? String(a.employee) : ''), name: e ? empName(e) : (a?.name ?? ''), reason: a?.reason ?? '', isEmployee: !!(e || a?.employee) };
+  });
+  const absEffective = absRows ?? savedAbs;
 
   const save = useMutation({
     mutationFn: (body) => meetingsApi.attendance(meeting._id ?? meeting.id, body),
     onSuccess: () => {
       setRows(null);
+      setAbsRows(null);
       setErr('');
       queryClient.invalidateQueries({ queryKey: ['meetings'] });
       queryClient.invalidateQueries({ queryKey: ['meeting', meeting._id ?? meeting.id] });
@@ -942,6 +971,13 @@ function AttendanceSection({ meeting, held, onSaved, notify }) {
   function setRow(i, patch) {
     setRows(effective.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   }
+  function setAbs(i, patch) { setAbsRows(absEffective.map((r, j) => (j === i ? { ...r, ...patch } : r))); }
+  function addAbsRow(row) {
+    const key = row.employee ? `id:${row.employee}` : `name:${(row.name || '').toLowerCase()}`;
+    const exists = absEffective.some((r) => (r.employee ? `id:${r.employee}` : `name:${(r.name || '').toLowerCase()}`) === key);
+    if (exists) return;
+    setAbsRows([...absEffective, row]);
+  }
 
   if (!held) {
     return (
@@ -951,14 +987,22 @@ function AttendanceSection({ meeting, held, onSaved, notify }) {
     );
   }
 
+  const rosterIds = new Set(invites.map((v) => idOf(v.employee)));
+  const absentIds = new Set(absEffective.map((r) => r.employee).filter(Boolean));
+  const pickable = (empQ.data?.items ?? []).filter((e) => {
+    const id = String(e._id ?? e.id ?? '');
+    return id && !rosterIds.has(id) && !absentIds.has(id);
+  });
+
   return (
     <Panel title={`Attendance — ${attended}/${effective.length} attended`}>
       {effective.length === 0 ? <EmptyState text="No invitees to mark." /> : effective.map((r, i) => {
         const inv = invites.find((v) => idOf(v.employee) === String(r.employee));
+        const label = empName(inv?.employee);
         return (
           <div key={String(r.employee ?? i)} style={{ padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-              <b style={{ fontSize: 13 }}>{empName(inv?.employee) !== '—' ? empName(inv?.employee) : r.employee}</b>
+              <b style={{ fontSize: 13 }}>{label !== '—' ? label : r.employee}</b>
               <span style={{ display: 'flex', gap: 6 }}>
                 <button type="button" className={r.present ? 'btn-primary' : 'approve-btn'} onClick={() => setRow(i, { present: true })}>Attended</button>
                 <button type="button" className={r.present === false ? 'btn-primary' : 'approve-btn'} onClick={() => setRow(i, { present: false })}>Not attended</button>
@@ -998,8 +1042,47 @@ function AttendanceSection({ meeting, held, onSaved, notify }) {
       {(meeting.additionalParticipants ?? []).length > 0 && (
         <p style={{ fontSize: 12.5 }}>Additional participants: {meeting.additionalParticipants.map((p) => `${p.name ?? ''}${p.organisation ? ` (${p.organisation})` : ''}`).join(', ')}</p>
       )}
+
+      {canManage && (
+        <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+          <div className="form-label" style={{ marginBottom: 6 }}>Record absent employees</div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <div style={{ flex: 2, minWidth: 180 }}>
+              <EmployeeSelect employees={pickable} value={absEmp} onChange={(e) => setAbsEmp(e.target.value)} placeholder="Select employee" />
+            </div>
+            <button type="button" className="approve-btn" onClick={() => {
+              const e = pickable.find((x) => String(x._id ?? x.id ?? '') === absEmp);
+              if (!e) return;
+              addAbsRow({ employee: String(e._id ?? e.id), name: empName(e), reason: '', isEmployee: true });
+              setAbsEmp('');
+            }}>Add</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            <input className="form-input" style={{ flex: 2, minWidth: 160 }} value={absName} onChange={(e) => setAbsName(e.target.value)} placeholder="Or type a name" aria-label="Absent person name" />
+            <button type="button" className="approve-btn" onClick={() => { const n = absName.trim(); if (!n) return; addAbsRow({ employee: '', name: n, reason: '', isEmployee: false }); setAbsName(''); }}>Add</button>
+          </div>
+          {absEffective.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              {absEffective.map((r, i) => (
+                <div key={`${r.employee || r.name}-${i}`} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ minWidth: 140, fontSize: 13 }}><b>{r.name || '-'}</b>{!r.isEmployee && <span style={{ color: 'var(--ink-muted)', fontSize: 11.5 }}> (typed)</span>}</span>
+                  <input className="form-input" style={{ flex: 1 }} value={r.reason ?? ''} onChange={(e) => setAbs(i, { reason: e.target.value })} placeholder="Reason" aria-label={`Absence reason for ${r.name || 'person'}`} />
+                  <button type="button" className="approve-btn" onClick={() => setAbsRows(absEffective.filter((_, j) => j !== i))}>Remove</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {err && <div className="login-error" style={{ display: 'block' }}>{err}</div>}
-      <button type="button" className="btn-primary" style={{ marginTop: 8 }} disabled={save.isPending || effective.length === 0} onClick={() => save.mutate({ attendance: effective.filter(r => typeof r.present === 'boolean') })}>
+      <button type="button" className="btn-primary" style={{ marginTop: 8 }} disabled={save.isPending || (effective.length === 0 && (!canManage || absEffective.length === 0))} onClick={() => {
+        const body = {};
+        if (effective.length > 0) body.attendance = effective.filter(r => typeof r.present === 'boolean');
+        // 19 Dec 2026: S41 send SPOC-recorded absent non-invitees.
+        if (canManage) body.absentees = absEffective.map((r) => ({ ...(r.employee ? { employee: r.employee } : {}), ...(!r.employee && r.name ? { name: r.name } : {}), ...(r.reason?.trim() ? { reason: r.reason.trim() } : {}) }));
+        save.mutate(body);
+      }}>
         {save.isPending ? 'Saving…' : 'Save attendance'}
       </button>
     </Panel>

@@ -2,7 +2,8 @@ import { auditProjectSchema } from '../utils/projectAudit.js';
 import mongoose from 'mongoose';
 
 export const MEETING_CATEGORIES = ['Scheduled', 'Sudden'];
-export const MEETING_TYPES = ['Client / DRM', 'DesignTree / Arictech', 'PMC', 'Other'];
+// 19 Dec 2026: S10 spelling fix; old type kept so legacy meetings still validate.
+export const MEETING_TYPES = ['Client / DRM', 'DesignTree / Architect', 'DesignTree / Arictech', 'PMC', 'Other'];
 export const MEETING_MODES = ['Online', 'Offline'];
 // Stored statuses: Held == spec Completed. Rescheduled kept so the
 // "Moved from <date>" history survives (R11).
@@ -29,6 +30,8 @@ export const MEETING_SERVICES = [
 ];
 export const CONDUCTED_BY_BY_TYPE = {
   'Client / DRM': ['Client', 'DRM'],
+  // 19 Dec 2026: S10 new spelling; legacy key kept for old meetings.
+  'DesignTree / Architect': ['DesignTree', 'Architect'],
   'DesignTree / Arictech': ['DesignTree', 'Arictech'],
   PMC: ['PMC'],
   Other: ['Other'],
@@ -62,6 +65,19 @@ const attendanceSchema = new mongoose.Schema(
       required: true,
     },
     present: { type: Boolean },
+    reason: { type: String, trim: true },
+    _id: false,
+  },
+);
+
+// 19 Dec 2026: S41 SPOC-recorded absent non-invitees (employee or typed name).
+const absenteeSchema = new mongoose.Schema(
+  {
+    employee: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+    },
+    name: { type: String, trim: true },
     reason: { type: String, trim: true },
     _id: false,
   },
@@ -138,6 +154,7 @@ const meetingSchema = new mongoose.Schema(
     momNo: { type: String, trim: true, uppercase: true, index: true },
     invites: [inviteSchema],
     attendance: [attendanceSchema],
+    absentees: [absenteeSchema],
     refDocs: [{ type: String, trim: true }],
     mom: {
       discussion: { type: String, trim: true },

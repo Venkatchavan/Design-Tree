@@ -302,11 +302,27 @@ export const attendanceSchema = z
     additionalParticipants: z
       .array(z.object({ name: strOpt, organisation: strOpt }).strict())
       .optional(),
+    // 19 Dec 2026: S41 SPOC-recorded absent non-invitees (employee or typed name).
+    absentees: z
+      .array(
+        z
+          .object({
+            employee: objectId.optional(),
+            name: strOpt,
+            reason: strOpt,
+          })
+          .strict()
+          .superRefine((v, ctx) => {
+            if (!v.employee && !v.name?.trim()) ctx.addIssue({ code: 'custom', message: 'Add an employee or a name.' });
+          }),
+      )
+      .max(100)
+      .optional(),
   })
   .strict()
   .refine(
-    (v) => (v.attendance?.length ?? 0) > 0 || (v.additionalParticipants?.length ?? 0) > 0,
-    { message: 'Mark attendance or add a participant who attended.' },
+    (v) => (v.attendance?.length ?? 0) > 0 || (v.additionalParticipants?.length ?? 0) > 0 || (v.absentees?.length ?? 0) > 0,
+    { message: 'Mark attendance, add a participant who attended, or record an absentee.' },
   );
 export const actionSchema = z
   .object({

@@ -22,7 +22,8 @@ export function fmtDate(v) {
 export function empName(e) {
   if (!e) return '—';
   if (typeof e === 'string') return e;
-  return [e.firstName, e.lastName].filter(Boolean).join(' ') || e.empId || e.email || '—';
+  // 19 Dec 2026: S41 typed (non-employee) absentees arrive as { name }.
+  return [e.firstName, e.lastName].filter(Boolean).join(' ') || e.empId || e.email || e.name || '—';
 }
 export function idOf(v) {
   if (v == null) return '';
@@ -227,7 +228,7 @@ export function ScheduleMeetingModal({ sudden, onClose, onCreated, projectId }) 
             <label className="form-label">Meeting type</label>
             <select className="filter-select" style={{ width: '100%' }} value={type} onChange={(e) => setType(e.target.value)}>
               <option>Client / DRM</option>
-              <option>DesignTree / Arictech</option>
+              <option>DesignTree / Architect</option>{/* 19 Dec 2026: S10 spelling fix. */}
               <option>PMC</option>
               <option>Other</option>
             </select>

@@ -82,6 +82,12 @@ import {
 const POP_PROJ = 'name code branch';
 const POP_EMP = 'firstName lastName empId designation branch department';
 
+// 19 Dec 2026: S10 the Architect type also matches meetings saved with the old
+// 'Arictech' spelling until rename-meeting-type-architect.js --apply has run.
+function meetingTypeQuery(t) {
+  return t === 'DesignTree / Architect' ? { $in: [t, 'DesignTree / Arictech'] } : t;
+}
+
 async function myEmployeeId(userId) {
   const me = await User.findById(userId);
   return me?.employee?.toString?.() ?? null;
@@ -94,7 +100,7 @@ export async function listMeetings(req, res, next) {
     narrowByProject(filter, 'project', await projectScopeIds(req.user));
     if (req.query.status) filter.status = req.query.status;
     if (req.query.category) filter.category = req.query.category;
-    if (req.query.type) filter.type = req.query.type;
+    if (req.query.type) filter.type = meetingTypeQuery(req.query.type);
     if (req.query.service) filter.services = req.query.service;
     if (req.query.responsible) filter.responsible = new RegExp(req.query.responsible, 'i');
     if (req.query.from || req.query.to) {
@@ -107,6 +113,8 @@ export async function listMeetings(req, res, next) {
       .populate('project', POP_PROJ_FULL)
       .populate('invites.employee', POP_EMP)
       .populate('attendance.employee', POP_EMP)
+      // 19 Dec 2026: S41 include SPOC-recorded absent non-invitees.
+      .populate('absentees.employee', POP_EMP)
       .populate('participants.employee', POP_EMP)
       .populate('actions.owner', POP_EMP)
       .sort({ date: -1 });
@@ -350,6 +358,24 @@ export async function saveAttendance(req, res, next) {
       doc.additionalParticipants = parsed.data.additionalParticipants.filter(
         (p) => p?.name?.trim() || p?.organisation?.trim(),
       );
+    }
+    // 19 Dec 2026: S41 only the SPOC/superuser records absent non-invitees.
+    if (parsed.data.absentees !== undefined) {
+      if (req.user.role !== 'coordinator' && !isSuperRole(req.user.role)) {
+        return res.status(403).json({ message: 'Only the SPOC can record absent non-invitees.' });
+      }
+      const seen = new Set();
+      const clean = [];
+      for (const row of parsed.data.absentees ?? []) {
+        const emp = row.employee ? String(row.employee) : '';
+        const name = row.name?.trim() ?? '';
+        if (!emp && !name) continue;
+        const key = emp ? `id:${emp}` : `name:${name.toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        clean.push({ ...(emp ? { employee: emp } : {}), ...(name ? { name } : {}), ...(row.reason?.trim() ? { reason: row.reason.trim() } : {}) });
+      }
+      doc.absentees = clean;
     }
     normaliseActionStatuses(doc);
     doc.history.push({ by: req.user.id, action: `${req.method} ${req.path}` });
@@ -761,6 +787,8 @@ export async function getMeeting(req, res, next) {
       .populate('project', POP_PROJ_FULL)
       .populate('invites.employee', POP_EMP)
       .populate('attendance.employee', POP_EMP)
+      // 19 Dec 2026: S41 include SPOC-recorded absent non-invitees.
+      .populate('absentees.employee', POP_EMP)
       .populate('participants.employee', POP_EMP)
       .populate('actions.owner', POP_EMP);
     if (!doc) return res.status(404).json({ message: 'Not found.' });
@@ -778,7 +806,7 @@ export async function absenceLog(req, res, next) {
   try {
     const filter = { status: 'Held' };
     if (req.query.project) filter.project = req.query.project;
-    if (req.query.type) filter.type = req.query.type;
+    if (req.query.type) filter.type = meetingTypeQuery(req.query.type);
     if (req.query.from || req.query.to) {
       filter.date = {};
       if (req.query.from) filter.date.$gte = new Date(req.query.from);
@@ -791,6 +819,8 @@ export async function absenceLog(req, res, next) {
     if (mine && !myEmp) return res.status(200).json({ items: [], total: 0 });
     const meetings = await Meeting.find(filter)
       .populate('attendance.employee', 'firstName lastName empId designation department')
+      // 19 Dec 2026: S41 include SPOC-recorded absent non-invitees.
+      .populate('absentees.employee', 'firstName lastName empId designation department')
       .populate('project', 'name code')
       .sort({ date: -1 });
     const memberFilter = String(req.query.member ?? '').toLowerCase();
@@ -808,28 +838,38 @@ export async function absenceLog(req, res, next) {
         if (memberFilter && empId !== memberFilter) continue;
         rows.push({
           meeting: {
-            _id: m._id,
-            title: m.title,
-            momNo: m.momNo,
-            date: m.date,
-            startTime: m.startTime,
-            endTime: m.endTime,
-            category: m.category,
-            type: m.type,
-            mode: m.mode,
-            link: m.link,
-            location: m.location,
-            conductedBy: m.conductedBy,
-            responsible: m.responsible,
-            responsibleRole: m.responsibleRole,
-            services: m.services ?? [],
-            agenda: m.agenda,
+            _id: m._id, title: m.title, momNo: m.momNo, date: m.date, startTime: m.startTime, endTime: m.endTime,
+            category: m.category, type: m.type, mode: m.mode, link: m.link, location: m.location,
+            conductedBy: m.conductedBy, responsible: m.responsible, responsibleRole: m.responsibleRole, services: m.services ?? [], agenda: m.agenda,
           },
           project: m.project,
           date: m.date,
           employee: a.employee,
           service,
           reason: a.reason ?? '',
+        });
+      }
+      // 19 Dec 2026: S41 absentees recorded by SPOC who were not on the invite roster.
+      for (const a of m.absentees ?? []) {
+        const emp = a.employee && typeof a.employee === 'object' ? a.employee : null;
+        if (mine && String(emp?._id ?? a.employee ?? '') !== myEmp) continue;
+        const service = emp?.department || (/director/i.test(emp?.designation ?? '') ? 'Directors' : '');
+        if (serviceFilter && String(service).toLowerCase() !== serviceFilter) continue;
+        const empId = emp?._id ? String(emp._id) : '';
+        if (memberFilter && empId !== memberFilter) continue;
+        rows.push({
+          meeting: {
+            _id: m._id, title: m.title, momNo: m.momNo, date: m.date, startTime: m.startTime, endTime: m.endTime,
+            category: m.category, type: m.type, mode: m.mode, link: m.link, location: m.location,
+            conductedBy: m.conductedBy, responsible: m.responsible, responsibleRole: m.responsibleRole, services: m.services ?? [], agenda: m.agenda,
+          },
+          project: m.project,
+          date: m.date,
+          // 19 Dec 2026: S41 typed absentee → { name } (empName falls back to it).
+          employee: a.employee ?? { name: a.name ?? '—' },
+          service,
+          reason: a.reason ?? '',
+          recordedBySpoc: true,
         });
       }
     }
