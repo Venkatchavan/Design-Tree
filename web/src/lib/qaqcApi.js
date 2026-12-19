@@ -25,6 +25,8 @@ export const qaqcApi = {
   createVisit: (body) => request('/api/qaqc/my/visits', json('POST', body)),
   updateVisit: (id, body) => request(`/api/qaqc/my/visits/${id}`, json('PATCH', body)),
   uploadVisitFiles: (id, { photos = [], reports = [] }) => send(`/api/qaqc/my/visits/${id}/files`, {}, { photos, reports }),
+  // 19 Dec 2026: photos of the discrepancy ticked on the visit form.
+  uploadDiscrepancyPhotos: (id, files) => send(`/api/qaqc/my/visits/${id}/discrepancy-photos`, {}, { files }),
   removeVisitFile: (id, file) => request(`/api/qaqc/my/visits/${id}/files${toQuery({ file })}`, { method: 'DELETE' }),
   submitVisit: (id) => request(`/api/qaqc/my/visits/${id}/submit`, json('POST')),
   myFollowUps: (params = {}) => request(`/api/qaqc/my/follow-ups${toQuery(params)}`),

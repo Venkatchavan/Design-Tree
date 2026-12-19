@@ -63,6 +63,8 @@ const siteVisitSchema = new mongoose.Schema(
     followUpDone: { type: Boolean, default: false },
     followUpDoneAt: { type: Date },
     reports: [{ name: { type: String, trim: true }, file: { type: String, trim: true }, uploadedAt: { type: Date, default: Date.now }, _id: false }],
+    // 19 Dec 2026: Share with STR team leads when a discrepancy is found (deck slide 14).
+    sharedWith: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Employee' }],
     // Review and approval (QA/QC TL doc section 4).
     approvalStatus: { type: String, enum: QAQC_APPROVAL_STATUSES, index: true },
     submittedAt: { type: Date },

@@ -1,4 +1,5 @@
 import { istDayKey } from '../config/attendance.js';
+import { QAQC_APPROVER_EMAILS } from '../config/qaqc.js';
 import { Discrepancy } from '../models/Discrepancy.js';
 import { Employee } from '../models/Employee.js';
 import { notify, userIdsForEmployees } from '../models/Notification.js';
@@ -19,8 +20,12 @@ const OPEN_OBSERVATION = ['Open', 'In Progress', 'Under Review', 'Action Assigne
 
 // Logins of the QA/QC Team Leads (department QA/QC, "lead" designation).
 export async function qaqcLeadUserIds() {
-  const leads = await Employee.find({ status: { $ne: 'Exited' }, department: QAQC_DEPT, designation: /\blead\b/i }).select('_id').lean();
-  return userIdsForEmployees(leads.map((e) => e._id));
+  const [leads, approvers] = await Promise.all([
+    Employee.find({ status: { $ne: 'Exited' }, department: QAQC_DEPT, designation: /\blead\b/i }).select('_id').lean(),
+    // 19 Dec 2026: also the approvers named by email on the allow-list.
+    User.find({ email: { $in: QAQC_APPROVER_EMAILS }, isActive: { $ne: false } }).select('_id').lean(),
+  ]);
+  return [...new Set([...(await userIdsForEmployees(leads.map((e) => e._id))), ...approvers.map((u) => String(u._id))])];
 }
 
 // Logins with the QA/QC Specifications Head role (final approval of forwarded reports).

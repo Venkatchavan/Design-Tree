@@ -10,6 +10,7 @@ const day = (msg) => z.string().regex(DAY, msg);
 const text = (max = 4000) => z.string().trim().max(max);
 
 export const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'];
+export const DISCREPANCY_CATEGORIES = ['Drawing', 'Site execution', 'Material', 'Safety', 'Other'];
 
 // Log work (slide 6). Everything but the project, activity and date is optional so
 // a draft can be saved early; submission checks the report content separately.
@@ -24,6 +25,18 @@ export const visitSchema = z.object({
   observations: text().optional(),
   correctiveActions: text().optional(),
   nextFollowUpDate: day('Enter the follow-up date.').optional().or(z.literal('')),
+  additionalVisit: z.boolean().optional(),
+  discrepancyFound: z.boolean().optional(),
+  sharedWith: z.array(oid()).max(20).optional(),
+  // 19 Dec 2026: nested discrepancy object (deck slides 14, 15).
+  discrepancy: z.object({
+    category: z.enum(DISCREPANCY_CATEGORIES),
+    discipline: text(100).optional(),
+    severity: z.enum(SEVERITIES).optional(),
+    raised: day().optional(),
+    due: day().optional(),
+    issue: text(4000),
+  }).strict().optional(),
   // Raise the findings as a quality observation (or NCR) when the visit is saved.
   raiseObservation: z.object({ isNcr: z.boolean().optional(), severity: z.enum(SEVERITIES).optional(), discipline: text(100).optional() }).strict().optional(),
 }).strict();

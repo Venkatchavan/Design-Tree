@@ -60,7 +60,7 @@ async function accessOf(req) {
   const emp = me?.employee ?? null;
   const role = req.user.role;
   const sup = isSuperRole(role);
-  const lead = sup || leadFlags({ role, employee: emp }).qaqcLead;
+  const lead = sup || leadFlags({ role, employee: emp, email: me?.email }).qaqcLead;
   const head = sup || role === 'qaqc_head';
   const engineer = role === 'qaqc' || (!!emp && QAQC_DEPT.test(emp.department ?? ''));
   req.qaqcAccess = {
@@ -176,6 +176,17 @@ async function qaqcEngineers() {
   return people.map((e) => ({ _id: e._id, name: empName(e), empId: e.empId, designation: e.designation, branch: e.branch, activeProjects: load.get(sid(e)) ?? 0 }));
 }
 
+async function strTeamLeads() {
+  const people = await Employee.find({ status: { $ne: 'Exited' }, department: /struct/i, designation: /team lead/i })
+    .select('firstName middleName lastName').sort({ firstName: 1 }).lean();
+  return people.map((e) => ({ _id: e._id, name: empName(e) }));
+}
+// 19 Dec 2026: a visit is shared only with the STR team leads the picker offers.
+async function onlyStrTeamLeads(ids) {
+  const allowed = new Set((await strTeamLeads()).map((p) => sid(p._id)));
+  return [...new Set(ids.map(String))].filter((id) => allowed.has(id));
+}
+
 // GET /api/qaqc/meta
 export async function meta(req, res, next) {
   try {
@@ -189,6 +200,8 @@ export async function meta(req, res, next) {
       followUpTypes: FOLLOW_UP_TYPES,
       reportTypes: a.lead ? REPORT_TYPES : [],
       engineers: a.lead ? await qaqcEngineers() : [],
+      // 19 Dec 2026: STR team leads the visit can be shared with (deck slide 14).
+      strTeamLeads: a.canLog ? await strTeamLeads() : [],
     });
   } catch (err) { return next(err); }
 }
@@ -245,6 +258,9 @@ function applyFields(doc, b) {
     doc.nextFollowUpDate = b.nextFollowUpDate ? asDate(b.nextFollowUpDate) : undefined;
     if (b.nextFollowUpDate) { doc.followUpDone = false; doc.followUpDoneAt = undefined; }
   }
+  // 19 Dec 2026: additionalVisit and discrepancyFound checkboxes (deck slides 14, 15).
+  if (b.additionalVisit !== undefined) doc.additionalVisit = b.additionalVisit;
+  if (b.discrepancyFound !== undefined) doc.discrepancyFound = b.discrepancyFound;
 }
 
 // One observation per raise; the Team Leads are told.
@@ -276,6 +292,29 @@ async function raiseObservation(visit, b, a) {
   return doc;
 }
 
+// 19 Dec 2026: the discrepancy ticked on the visit form (deck slides 14, 15). Updates the row the
+// SiteVisit save hook already raised, so a visit never gets two.
+async function upsertDiscrepancyFromVisit(visit, d, a) {
+  const fields = {
+    kind: 'Drawing', qaqc: true, category: d.category, issue: d.issue,
+    severity: d.severity, discipline: d.discipline || visit.inspectionCategory || undefined,
+    raised: d.raised ? asDate(d.raised) : (visit.date ?? new Date()),
+    targetDate: d.due ? asDate(d.due) : undefined,
+    raisedByEmployee: a.empId || undefined,
+  };
+  let doc = await Discrepancy.findOne({ siteVisit: visit._id });
+  if (!doc) {
+    doc = new Discrepancy({
+      project: visit.project?._id ?? visit.project, siteVisit: visit._id, discId: await nextDiscId(false),
+      status: 'Open', createdBy: a.userId,
+      history: [{ by: a.userId, byName: a.name, action: 'Discrepancy raised', toStatus: 'Open', note: d.issue.slice(0, 500) }],
+    });
+  }
+  doc.set(fields);
+  await doc.save();
+  return doc;
+}
+
 // POST /api/qaqc/my/visits
 export async function createVisit(req, res, next) {
   try {
@@ -288,22 +327,28 @@ export async function createVisit(req, res, next) {
     if (ids && !ids.includes(b.project)) return fail(res, 403, 'This project is not allocated to you.');
     const project = await Project.findById(b.project).select('name code').lean();
     if (!project) return fail(res, 404, 'Project not found.');
+    let discrepancy = null;
     const visit = new SiteVisit({
       project: b.project, visitId: await nextVisitId(), employee: a.empId, createdBy: a.userId,
       approvalStatus: 'Draft', status: 'Logged', revision: 0,
     });
     applyFields(visit, b);
+    // 19 Dec 2026: sharedWith STR team leads when discrepancy is found (deck slide 14).
+    if (b.sharedWith?.length) visit.sharedWith = await onlyStrTeamLeads(b.sharedWith);
     await logVisit(visit, a, 'Logged', { toStatus: 'Draft' });
     await visit.save();
     await QaqcAllocation.updateOne(
       { project: b.project, status: 'Allocated' },
       { $set: { status: 'Under Inspection' }, $push: { history: { by: a.userId, byName: a.name, action: 'Status → Under Inspection', fromStatus: 'Allocated', toStatus: 'Under Inspection', note: `First visit ${visit.visitId} logged by ${a.name}` } } },
     );
-    if (b.raiseObservation && b.observations) {
+    // 19 Dec 2026: create/update linked Discrepancy when discrepancyFound is ticked with details (deck slides 14, 15).
+    if (b.discrepancyFound && b.discrepancy) {
+      discrepancy = await upsertDiscrepancyFromVisit(visit, b.discrepancy, a);
+    } else if (b.raiseObservation && b.observations) {
       await raiseObservation(visit, { ...b.raiseObservation, issue: b.observations }, a);
     }
     const fresh = await SiteVisit.findById(visit._id).populate(VISIT_POP).lean();
-    return res.status(201).json({ item: shapeVisit(fresh, a) });
+    return res.status(201).json({ item: shapeVisit(fresh, a), discrepancyId: discrepancy ? String(discrepancy._id) : undefined });
   } catch (err) { return next(err); }
 }
 
@@ -327,13 +372,17 @@ export async function updateVisit(req, res, next) {
     const b = parsed.data;
     if (b.project && b.project !== sid(visit.project)) return fail(res, 400, 'A visit cannot be moved to another project.');
     applyFields(visit, b);
+    // 19 Dec 2026: STR team leads the visit is shared with (deck slide 14).
+    if (b.sharedWith) visit.sharedWith = await onlyStrTeamLeads(b.sharedWith);
     if (visit.approvalStatus !== 'Draft') await logVisit(visit, a, 'Edited', { note: 'Corrected after review' });
     await visit.save();
+    let discrepancy = null;
+    if (visit.discrepancyFound && b.discrepancy) discrepancy = await upsertDiscrepancyFromVisit(visit, b.discrepancy, a);
     if (b.raiseObservation && (b.observations ?? visit.observations) && !(await Discrepancy.exists({ siteVisit: visit._id, qaqc: true }))) {
       await raiseObservation(visit, { ...b.raiseObservation, issue: b.observations ?? visit.observations }, a);
     }
     const fresh = await SiteVisit.findById(visit._id).populate(VISIT_POP).lean();
-    return res.json({ item: shapeVisit(fresh, a) });
+    return res.json({ item: shapeVisit(fresh, a), discrepancyId: discrepancy ? String(discrepancy._id) : undefined });
   } catch (err) { return next(err); }
 }
 
@@ -359,6 +408,22 @@ export async function addVisitFiles(req, res, next) {
     const fresh = await SiteVisit.findById(visit._id).populate(VISIT_POP).lean();
     return res.json({ item: shapeVisit(fresh, a) });
   } catch (err) { return next(err); }
+}
+
+// POST /api/qaqc/my/visits/:id/discrepancy-photos — photos of the discrepancy ticked on the visit (field "files").
+export async function addDiscrepancyPhotos(req, res, next) {
+  const drop = () => (req.files ?? []).forEach((f) => removeFile(fileOf(f)));
+  try {
+    const ctx = await loadOwnVisit(req, res);
+    if (!ctx) { drop(); return undefined; }
+    const { visit, a } = ctx;
+    const doc = await Discrepancy.findOne({ siteVisit: visit._id });
+    if (!visit.discrepancyFound || !doc) { drop(); return fail(res, 400, 'Tick "Discrepancy found" and save the details first.'); }
+    if (!req.files?.length) return fail(res, 400, 'No files uploaded.');
+    doc.evidence.push(...req.files.map((f) => ({ name: f.originalname, file: fileOf(f), note: doc.category, by: a.userId })));
+    await doc.save();
+    return res.json({ discrepancyId: String(doc._id), count: doc.evidence.length });
+  } catch (err) { drop(); return next(err); }
 }
 
 // DELETE /api/qaqc/my/visits/:id/files?file=qaqc/…
@@ -403,6 +468,14 @@ export async function submitVisit(req, res, next) {
       title: `Site visit completed - inspection report pending approval: ${projectLabel(project)}`,
       detail: `${visit.visitId} · ${visit.activityType || visit.visitType} by ${a.name}${resubmit ? ` (revision ${visit.revision})` : ''}`,
     });
+    // 19 Dec 2026: "Share with team" also tells the STR team leads picked on the form (deck slide 14).
+    if (visit.discrepancyFound && visit.sharedWith?.length) {
+      await tell({
+        employees: visit.sharedWith, project: visit.project, except: a.userId, view: 'my-team', type: 'qaqc-shared', mail: true,
+        title: `QA/QC site visit shared: ${projectLabel(project)}`,
+        detail: `${visit.visitId} · discrepancy found · shared by ${a.name}`,
+      });
+    }
     const fresh = await SiteVisit.findById(visit._id).populate(VISIT_POP).lean();
     return res.json({ item: shapeVisit(fresh, a) });
   } catch (err) { return next(err); }
@@ -417,7 +490,13 @@ export async function myVisits(req, res, next) {
     if (OID.test(String(req.query.project ?? ''))) filter.project = req.query.project;
     if (req.query.approval) filter.approvalStatus = String(req.query.approval);
     const items = await SiteVisit.find(filter).populate(VISIT_POP).sort({ date: -1, createdAt: -1 }).limit(400).lean();
-    return res.json({ items: items.map((v) => shapeVisit(v, a)), total: items.length });
+    // 19 Dec 2026: the linked discrepancy, so editing a visit prefills its discrepancy fields (deck slide 15).
+    const found = items.filter((v) => v.discrepancyFound).map((v) => v._id);
+    const discs = found.length
+      ? await Discrepancy.find({ siteVisit: { $in: found } }).select('siteVisit category discipline severity raised targetDate issue').lean()
+      : [];
+    const discOf = new Map(discs.map((d) => [sid(d.siteVisit), d]));
+    return res.json({ items: items.map((v) => ({ ...shapeVisit(v, a), discrepancy: discOf.get(sid(v._id)) })), total: items.length });
   } catch (err) { return next(err); }
 }
 

@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 // 15 Dec 2026: a Discrepancy also carries a QA/QC quality observation / NCR. The
 // first three statuses are the original ones; the next four are the QA/QC flow.
 export const DISCREPANCY_STATUSES = ['Open', 'In Progress', 'Closed', 'Under Review', 'Action Assigned', 'Rectification in Progress', 'Awaiting Re-inspection'];
+// 19 Dec 2026: discrepancy category for photos (deck slide 15).
+export const DISCREPANCY_CATEGORIES = ['Drawing', 'Site execution', 'Material', 'Safety', 'Other'];
 
 const historySchema = new mongoose.Schema(
   {
@@ -33,6 +35,11 @@ const discrepancySchema = new mongoose.Schema(
       type: String,
       enum: ['Construction', 'Drawing'],
       default: 'Construction',
+    },
+    // 19 Dec 2026: category for discrepancy photos (deck slide 15).
+    category: {
+      type: String,
+      enum: ['Drawing', 'Site execution', 'Material', 'Safety', 'Other'],
     },
     discipline: { type: String, trim: true },
     // Other discipline the coordination item is raised with.

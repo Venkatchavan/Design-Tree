@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middlewares/auth.js';
 import { requireInternal } from '../middlewares/requireRole.js';
 import {
-  addEvidence, addVisitFiles, cardList, createAllocation, createObservation, createVisit, dashboard, downloadFile,
+  addDiscrepancyPhotos, addEvidence, addVisitFiles, cardList, createAllocation, createObservation, createVisit, dashboard, downloadFile,
   headReviewVisit, listAllocations, listApprovals, listFollowUps, listForwarded, listObservations, listVisits, meta,
   myFollowUps, myObservations, myProjects, myVisits, observationAction, observationProgress, performance,
   removeVisitFile, report, requireHead, requireLead, requireLogger, reviewVisit, submitVisit, unallocated,
@@ -26,6 +26,7 @@ router.get('/my/visits', requireLogger, myVisits);
 router.post('/my/visits', requireLogger, createVisit);
 router.patch('/my/visits/:id', requireLogger, updateVisit);
 router.post('/my/visits/:id/files', requireLogger, uploadVisitFiles, addVisitFiles);
+router.post('/my/visits/:id/discrepancy-photos', requireLogger, uploadEvidenceFiles, addDiscrepancyPhotos);
 router.delete('/my/visits/:id/files', requireLogger, removeVisitFile);
 router.post('/my/visits/:id/submit', requireLogger, submitVisit);
 router.get('/my/follow-ups', requireLogger, myFollowUps);

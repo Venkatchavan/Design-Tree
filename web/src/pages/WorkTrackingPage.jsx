@@ -16,11 +16,9 @@ import {
   bimApi,
   boqApi,
   convApi,
-  discApi,
   gbsApi,
   peerApi,
   rfiApi,
-  visitsApi,
 } from '../lib/functionsApi.js';
 import {
   SUPER_ROLES,
@@ -36,7 +34,6 @@ import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import { MAN_HOUR_NOTE } from '../components/SignOutButton.jsx';
-import { docsApi, fileUrl } from '../lib/docsApi.js';
 import QaqcLogWork from '../components/qaqc/QaqcLogWork.jsx';
 
 const VARIANT_FOR_ROLE = {
@@ -750,35 +747,9 @@ function BoqItems({ projects, roleKey }) {
 
 /* ---------------- QA/QC ---------------- */
 
-function QaqcTools({ projects, employees, user }) {
+// 19 Dec 2026: the QA/QC engineer's Log conveyance tab (was part of the QA/QC tools tab).
+function QaqcConveyance({ projects, employees }) {
   const queryClient = useQueryClient();
-  const myId = meIdOf(user);
-  const [filterProject, setFilterProject] = useState('');
-
-  // Visit form
-  const [vProject, setVProject] = useState('');
-  const [vType, setVType] = useState('');
-  const [vDate, setVDate] = useState(todayISO());
-  const [vPhotoFiles, setVPhotoFiles] = useState([]);
-  const [vUploading, setVUploading] = useState(false);
-  const [vRemarksClient, setVRemarksClient] = useState('');
-  const [vRemarksDesigner, setVRemarksDesigner] = useState('');
-  const [vAdditional, setVAdditional] = useState(false);
-  const [vDiscFound, setVDiscFound] = useState(false);
-  const [vSeverity, setVSeverity] = useState('');
-  const [vErr, setVErr] = useState('');
-
-  // Discrepancy form
-  const [dProject, setDProject] = useState('');
-  const [dDiscipline, setDDiscipline] = useState('');
-  const [dSeverity, setDSeverity] = useState('');
-  const [dIssue, setDIssue] = useState('');
-  const [dRaised, setDRaised] = useState('');
-  const [dDue, setDDue] = useState('');
-  const [dErr, setDErr] = useState('');
-  const [dStatus, setDStatus] = useState({});
-
-  // Conveyance form
   const [cDate, setCDate] = useState(todayISO());
   const [cProject, setCProject] = useState('');
   const [cEmployee, setCEmployee] = useState('');
@@ -789,80 +760,8 @@ function QaqcTools({ projects, employees, user }) {
   const [cAmount, setCAmount] = useState('');
   const [cDocument, setCDocument] = useState('');
   const [cErr, setCErr] = useState('');
-
-  // RFI form
-  const [rProject, setRProject] = useState('');
-  const [rType, setRType] = useState('');
-  const [rDesc, setRDesc] = useState('');
-  const [rTeam, setRTeam] = useState('');
-  const [rAssigned, setRAssigned] = useState('');
-  const [rDue, setRDue] = useState('');
-  const [rErr, setRErr] = useState('');
-
-  const pq = filterProject ? { project: filterProject } : {};
-  const visitsQ = useQuery({ queryKey: ['site-visits', pq], queryFn: () => visitsApi.list(pq) });
-  const discQ = useQuery({ queryKey: ['discrepancies', pq], queryFn: () => discApi.list(pq) });
-  const convQ = useQuery({ queryKey: ['conveyance', pq], queryFn: () => convApi.list(pq) });
-  const rfiQ = useQuery({ queryKey: ['rfis', pq], queryFn: () => rfiApi.list(pq) });
-  const teamsQ = useQuery({ queryKey: ['teams'], queryFn: teamsApi.list });
-
-  const visits = visitsQ.data?.items ?? [];
-  const discs = discQ.data?.items ?? [];
+  const convQ = useQuery({ queryKey: ['conveyance', {}], queryFn: () => convApi.list({}) });
   const convs = convQ.data?.items ?? [];
-  const rfis = rfiQ.data?.items ?? [];
-  const myRfis = useMemo(
-    () => (myId == null ? rfis : rfis.filter((r) => {
-      const rb = r.raisedBy;
-      const rid = rb?._id ?? rb?.id ?? rb ?? null;
-      return rid != null && String(rid) === String(myId);
-    })),
-    [rfis, myId],
-  );
-
-  const weekly = useMemo(() => {
-    const m = new Map();
-    for (const v of visits) {
-      const d = v?.date ? new Date(v.date) : null;
-      if (!d || Number.isNaN(d)) continue;
-      const monday = new Date(d);
-      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-      const key = monday.toISOString().slice(0, 10);
-      if (!m.has(key)) m.set(key, { week: key, visits: 0, additional: 0, discrepancies: 0 });
-      const row = m.get(key);
-      row.visits += 1;
-      if (v.additionalVisit) row.additional += 1;
-      if (v.discrepancyFound) row.discrepancies += 1;
-    }
-    return [...m.values()].sort((a, b) => (a.week < b.week ? 1 : -1));
-  }, [visits]);
-
-  const visitSave = useMutation({
-    mutationFn: (body) => visitsApi.create(body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['site-visits'] });
-      setVProject(''); setVType(''); setVDate(todayISO()); setVPhotoFiles([]);
-      setVRemarksClient(''); setVRemarksDesigner('');
-      setVAdditional(false); setVDiscFound(false); setVSeverity('');
-      setVErr('');
-    },
-    onError: (e) => setVErr(e.message),
-  });
-
-  const discSave = useMutation({
-    mutationFn: (body) => discApi.create(body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['discrepancies'] });
-      setDProject(''); setDDiscipline(''); setDSeverity('');
-      setDIssue(''); setDRaised(''); setDDue(''); setDErr('');
-    },
-    onError: (e) => setDErr(e.message),
-  });
-
-  const discUpdate = useMutation({
-    mutationFn: ({ id, patch }) => discApi.update(id, patch),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['discrepancies'] }),
-    onError: (e) => setDErr(e.message),
-  });
 
   const convSave = useMutation({
     mutationFn: (body) => convApi.create(body),
@@ -874,71 +773,6 @@ function QaqcTools({ projects, employees, user }) {
     },
     onError: (e) => setCErr(e.message),
   });
-
-  const rfiSave = useMutation({
-    mutationFn: (body) => rfiApi.create(body),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['rfis'] });
-      setRProject(''); setRType(''); setRDesc(''); setRTeam('');
-      setRAssigned(''); setRDue(''); setRErr('');
-    },
-    onError: (e) => setRErr(e.message),
-  });
-
-  async function submitVisit(e) {
-    e.preventDefault();
-    setVErr('');
-    if (!vProject) {
-      setVErr('Project is required.');
-      return;
-    }
-    setVUploading(true);
-    try {
-      const created = await visitsApi.create({
-        project: vProject,
-        visitType: vType || undefined,
-        date: vDate || undefined,
-        remarksClient: vRemarksClient || undefined,
-        remarksDesigner: vRemarksDesigner || undefined,
-        additionalVisit: vAdditional || undefined,
-        discrepancyFound: vDiscFound || undefined,
-        severity: vSeverity || undefined,
-      });
-      const id = created?.item?._id ?? created?.item?.id;
-      if (vPhotoFiles.length > 0 && id) {
-        await docsApi.visitPhotos(id, vPhotoFiles);
-      }
-      queryClient.invalidateQueries({ queryKey: ['site-visits'] });
-      setVProject(''); setVType(''); setVDate(todayISO()); setVPhotoFiles([]);
-      setVRemarksClient(''); setVRemarksDesigner('');
-      setVAdditional(false); setVDiscFound(false); setVSeverity('');
-    } catch (err) {
-      setVErr(err.message);
-    } finally {
-      setVUploading(false);
-    }
-  }
-
-  function submitDisc(e) {
-    e.preventDefault();
-    setDErr('');
-    if (!dProject) {
-      setDErr('Project is required.');
-      return;
-    }
-    if (!dIssue) {
-      setDErr('Issue description is required.');
-      return;
-    }
-    discSave.mutate({
-      project: dProject,
-      discipline: dDiscipline || undefined,
-      severity: dSeverity || undefined,
-      issue: dIssue,
-      raised: dRaised || undefined,
-      due: dDue || undefined,
-    });
-  }
 
   function submitConv(e) {
     e.preventDefault();
@@ -955,6 +789,121 @@ function QaqcTools({ projects, employees, user }) {
       document: cDocument || undefined,
     });
   }
+
+  return (
+    <>
+      <div className="two-col">
+      <Panel title="Log conveyance">
+        <form onSubmit={submitConv}>
+          <div className="field-grid">
+            <div className="form-row">
+              <label className="form-label">Date</label>
+              <input className="form-input" type="date" value={cDate} onChange={(e) => setCDate(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Project</label>
+              <select className="filter-select" style={{ width: '100%' }} value={cProject} onChange={(e) => setCProject(e.target.value)}>
+                <option value="">—</option>
+                {(projects ?? []).map((p) => (
+                  <option key={p._id ?? p.id} value={p._id ?? p.id}>{p.name ?? p.code ?? '—'}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-row">
+              <label className="form-label">Employee</label>
+              <EmployeeSelect employees={(employees ?? [])} className="filter-select" style={{ width: '100%' }} value={cEmployee} onChange={(e) => setCEmployee(e.target.value)}>
+                <option value="">—</option>
+                {(employees ?? []).map((emp) => (
+                  <option key={emp._id ?? emp.id} value={emp._id ?? emp.id}>{empName(emp)}</option>
+                ))}
+              </EmployeeSelect>
+            </div>
+            <div className="form-row">
+              <label className="form-label">Purpose</label>
+              <input className="form-input" value={cPurpose} onChange={(e) => setCPurpose(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Area</label>
+              <input className="form-input" value={cArea} onChange={(e) => setCArea(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Vehicle</label>
+              <input className="form-input" value={cVehicle} onChange={(e) => setCVehicle(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Kilometers</label>
+              <input className="form-input" type="number" min="0" step="0.1" value={cKm} onChange={(e) => setCKm(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Amount</label>
+              <input className="form-input" type="number" min="0" step="0.01" value={cAmount} onChange={(e) => setCAmount(e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Document</label>
+              <input className="form-input" value={cDocument} onChange={(e) => setCDocument(e.target.value)} />
+            </div>
+          </div>
+          {cErr && <div className="login-error" role="alert" style={{ display: 'block' }}>{cErr}</div>}
+          <button type="submit" className="btn-primary" disabled={convSave.isPending}>
+            {convSave.isPending ? 'Saving…' : 'Log conveyance'}
+          </button>
+        </form>
+      </Panel>
+      <Panel title="Conveyance log">
+        {convQ.isLoading ? <EmptyState text="Loading…" /> : (
+          <>
+            <InlineError error={convQ.isError ? convQ.error : null} />
+            <DataTable
+              columns={[
+                { key: 'date', label: 'Date', render: (c) => (c.date ? String(c.date).slice(0, 10) : '—') },
+                { key: 'purpose', label: 'Purpose' },
+                { key: 'area', label: 'Area' },
+                { key: 'kilometers', label: 'Km' },
+                { key: 'amount', label: 'Amount' },
+              ]}
+              rows={convs}
+              emptyText="No conveyance entries yet."
+            />
+          </>
+        )}
+      </Panel>
+      </div>
+    </>
+  );
+}
+
+// 19 Dec 2026: the QA/QC engineer's RFI tab (was part of the QA/QC tools tab).
+function QaqcRfi({ projects, employees, user }) {
+  const queryClient = useQueryClient();
+  const myId = meIdOf(user);
+  const [rProject, setRProject] = useState('');
+  const [rType, setRType] = useState('');
+  const [rDesc, setRDesc] = useState('');
+  const [rTeam, setRTeam] = useState('');
+  const [rAssigned, setRAssigned] = useState('');
+  const [rDue, setRDue] = useState('');
+  const [rErr, setRErr] = useState('');
+  const rfiQ = useQuery({ queryKey: ['rfis', {}], queryFn: () => rfiApi.list({}) });
+  const teamsQ = useQuery({ queryKey: ['teams'], queryFn: teamsApi.list });
+  const rfis = rfiQ.data?.items ?? [];
+  const myRfis = useMemo(
+    () => (myId == null ? rfis : rfis.filter((r) => {
+      const rb = r.raisedBy;
+      const rid = rb?._id ?? rb?.id ?? rb ?? null;
+      return rid != null && String(rid) === String(myId);
+    })),
+    [rfis, myId],
+  );
+
+  const rfiSave = useMutation({
+    mutationFn: (body) => rfiApi.create(body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rfis'] });
+      setRProject(''); setRType(''); setRDesc(''); setRTeam('');
+      setRAssigned(''); setRDue(''); setRErr('');
+    },
+    onError: (e) => setRErr(e.message),
+  });
 
   function submitRfi(e) {
     e.preventDefault();
@@ -975,354 +924,77 @@ function QaqcTools({ projects, employees, user }) {
 
   return (
     <>
-      <Panel title="Site visits">
-        <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
-          <select className="filter-select" value={filterProject} onChange={(e) => setFilterProject(e.target.value)}>
-            <option value="">All projects</option>
-            {(projects ?? []).map((p) => (
-              <option key={p._id ?? p.id} value={p._id ?? p.id}>{p.name ?? p.code ?? '—'}</option>
-            ))}
-          </select>
-        </div>
-      </Panel>
       <div className="two-col">
-        <Panel title="Log site visit">
-          <form onSubmit={submitVisit}>
-            <div className="field-grid">
-              <div className="form-row">
-                <label className="form-label">Project</label>
-                <select className="filter-select" style={{ width: '100%' }} value={vProject} onChange={(e) => setVProject(e.target.value)}>
-                  <ProjectOptions projects={projects} />
-                </select>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Visit type</label>
-                <input className="form-input" value={vType} onChange={(e) => setVType(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Date</label>
-                <input className="form-input" type="date" value={vDate} onChange={(e) => setVDate(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Severity</label>
-                <input className="form-input" value={vSeverity} onChange={(e) => setVSeverity(e.target.value)} />
-              </div>
+      <Panel title="Raise RFI">
+        <form onSubmit={submitRfi}>
+          <div className="field-grid">
+            <div className="form-row">
+              <label className="form-label">Project</label>
+              <select className="filter-select" style={{ width: '100%' }} value={rProject} onChange={(e) => setRProject(e.target.value)}>
+                <option value="">—</option>
+                {(projects ?? []).map((p) => (
+                  <option key={p._id ?? p.id} value={p._id ?? p.id}>{p.name ?? p.code ?? '—'}</option>
+                ))}
+              </select>
             </div>
             <div className="form-row">
-              <label className="form-label">Site photos (upload)</label>
-              <input
-                type="file"
-                multiple
-                accept="image/*,.pdf"
-                onChange={(e) => setVPhotoFiles([...(e.target.files ?? [])])}
-              />
-              {vPhotoFiles.length > 0 && (
-                <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 4 }}>
-                  {vPhotoFiles.length} file(s) selected
-                </div>
-              )}
+              <label className="form-label">Type</label>
+              <input className="form-input" value={rType} onChange={(e) => setRType(e.target.value)} />
             </div>
             <div className="form-row">
-              <label className="form-label">Client remarks</label>
-              <textarea className="form-input" value={vRemarksClient} onChange={(e) => setVRemarksClient(e.target.value)} />
+              <label className="form-label">Team</label>
+              <select className="filter-select" style={{ width: '100%' }} value={rTeam} onChange={(e) => setRTeam(e.target.value)}>
+                <option value="">—</option>
+                {(teamsQ.data?.items ?? []).map((t) => (
+                  <option key={t._id ?? t.id} value={t._id ?? t.id}>{t.name ?? '—'}</option>
+                ))}
+              </select>
             </div>
             <div className="form-row">
-              <label className="form-label">Designer remarks</label>
-              <textarea className="form-input" value={vRemarksDesigner} onChange={(e) => setVRemarksDesigner(e.target.value)} />
+              <label className="form-label">Assigned to</label>
+              <EmployeeSelect employees={(employees ?? [])} className="filter-select" style={{ width: '100%' }} value={rAssigned} onChange={(e) => setRAssigned(e.target.value)}>
+                <option value="">—</option>
+                {(employees ?? []).map((emp) => (
+                  <option key={emp._id ?? emp.id} value={emp._id ?? emp.id}>{empName(emp)}</option>
+                ))}
+              </EmployeeSelect>
             </div>
-            <div style={{ display: 'flex', gap: 16, marginBottom: 8 }}>
-              <label className="form-label" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input type="checkbox" checked={vAdditional} onChange={(e) => setVAdditional(e.target.checked)} />
-                Additional visit
-              </label>
-              <label className="form-label" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input type="checkbox" checked={vDiscFound} onChange={(e) => setVDiscFound(e.target.checked)} />
-                Discrepancy found
-              </label>
+            <div className="form-row">
+              <label className="form-label">Due</label>
+              <input className="form-input" type="date" value={rDue} onChange={(e) => setRDue(e.target.value)} />
             </div>
-            {vErr && <div className="login-error" role="alert" style={{ display: 'block' }}>{vErr}</div>}
-            <button type="submit" className="btn-primary" disabled={vUploading}>
-              {vUploading ? 'Saving…' : 'Log visit'}
-            </button>
-          </form>
-        </Panel>
-        <Panel title="Visits">
-          {visitsQ.isLoading ? <EmptyState text="Loading…" /> : (
-            <>
-              <InlineError error={visitsQ.isError ? visitsQ.error : null} />
-              <DataTable
-                columns={[
-                  { key: 'date', label: 'Date', render: (v) => (v.date ? String(v.date).slice(0, 10) : '—') },
-                  { key: 'project', label: 'Project', render: (v) => v?.project?.name ?? v?.project ?? '—' },
-                  { key: 'visitType', label: 'Type' },
-                  { key: 'severity', label: 'Severity' },
-                  { key: 'additionalVisit', label: 'Addl.', render: (v) => (v.additionalVisit ? 'Yes' : '—') },
-                  { key: 'discrepancyFound', label: 'Disc.', render: (v) => (v.discrepancyFound ? 'Yes' : '—') },
-                  {
-                    key: 'photos', label: 'Photos', render: (v) => (v.photos ?? []).length === 0 ? '—' : (
-                      <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {(v.photos ?? []).map((p, i) => (
-                          String(p).includes('/') ? (
-                            <a key={i} href={fileUrl(p)} download>
-                              Photo {i + 1}
-                            </a>
-                          ) : (
-                            <a key={i} href={String(p)} target="_blank" rel="noreferrer">
-                              Link {i + 1}
-                            </a>
-                          )
-                        ))}
-                      </span>
-                    ),
-                  },
-                ]}
-                rows={visits}
-                emptyText="No site visits yet."
-              />
-            </>
-          )}
-        </Panel>
-      </div>
-      <Panel title="Weekly report (visits by week)">
-        {weekly.length === 0 ? (
-          <EmptyState text="No visits to report yet." />
-        ) : (
-          <DataTable
-            columns={[
-              { key: 'week', label: 'Week starting' },
-              { key: 'visits', label: 'Visits' },
-              { key: 'additional', label: 'Additional' },
-              { key: 'discrepancies', label: 'With discrepancy' },
-            ]}
-            rows={weekly}
-            emptyText="No visits to report yet."
-          />
+          </div>
+          <div className="form-row">
+            <label className="form-label">Description</label>
+            <textarea className="form-input" value={rDesc} onChange={(e) => setRDesc(e.target.value)} />
+          </div>
+          {rErr && <div className="login-error" role="alert" style={{ display: 'block' }}>{rErr}</div>}
+          <button type="submit" className="btn-primary" disabled={rfiSave.isPending}>
+            {rfiSave.isPending ? 'Saving…' : 'Raise RFI'}
+          </button>
+        </form>
+      </Panel>
+      <Panel title="RFIs I've raised">
+        {rfiQ.isLoading ? <EmptyState text="Loading…" /> : (
+          <>
+            <InlineError error={rfiQ.isError ? rfiQ.error : null} />
+            <DataTable
+              columns={[
+                { key: 'description', label: 'Description', render: (r) => r.description ?? '—' },
+                { key: 'type', label: 'Type' },
+                {
+                  key: 'status',
+                  label: 'Status',
+                  render: (r) => (r.status ? <StatusPill tone={statusTone(r.status)}>{r.status}</StatusPill> : '—'),
+                },
+                { key: 'due', label: 'Due', render: (r) => (r.due ? String(r.due).slice(0, 10) : '—') },
+              ]}
+              rows={myRfis}
+              emptyText="You haven't raised any RFIs yet."
+            />
+          </>
         )}
       </Panel>
-      <div className="two-col">
-        <Panel title="Raise discrepancy">
-          <form onSubmit={submitDisc}>
-            <div className="field-grid">
-              <div className="form-row">
-                <label className="form-label">Project</label>
-                <select className="filter-select" style={{ width: '100%' }} value={dProject} onChange={(e) => setDProject(e.target.value)}>
-                  <ProjectOptions projects={projects} />
-                </select>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Discipline</label>
-                <input className="form-input" value={dDiscipline} onChange={(e) => setDDiscipline(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Severity</label>
-                <input className="form-input" value={dSeverity} onChange={(e) => setDSeverity(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Raised (date)</label>
-                <input className="form-input" type="date" value={dRaised} onChange={(e) => setDRaised(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Due</label>
-                <input className="form-input" type="date" value={dDue} onChange={(e) => setDDue(e.target.value)} />
-              </div>
-            </div>
-            <div className="form-row">
-              <label className="form-label">Issue</label>
-              <textarea className="form-input" value={dIssue} onChange={(e) => setDIssue(e.target.value)} />
-            </div>
-            {dErr && <div className="login-error" role="alert" style={{ display: 'block' }}>{dErr}</div>}
-            <button type="submit" className="btn-primary" disabled={discSave.isPending}>
-              {discSave.isPending ? 'Saving…' : 'Raise discrepancy'}
-            </button>
-          </form>
-        </Panel>
-        <Panel title="Discrepancy log">
-          {discQ.isLoading ? <EmptyState text="Loading…" /> : (
-            <>
-              <InlineError error={discQ.isError ? discQ.error : null} />
-              <DataTable
-                columns={[
-                  { key: 'issue', label: 'Issue', render: (d) => d.issue ?? '—' },
-                  { key: 'discipline', label: 'Discipline' },
-                  { key: 'severity', label: 'Severity' },
-                  {
-                    key: 'status',
-                    label: 'Status',
-                    render: (d) => (
-                      <span style={{ display: 'flex', gap: 6 }}>
-                        <input
-                          className="form-input"
-                          style={{ maxWidth: 130 }}
-                          value={dStatus[d._id ?? d.id] ?? d.status ?? ''}
-                          onChange={(e) => setDStatus((p) => ({ ...p, [d._id ?? d.id]: e.target.value }))}
-                          aria-label="Discrepancy status"
-                        />
-                        <button
-                          type="button"
-                          className="approve-btn"
-                          disabled={discUpdate.isPending}
-                          onClick={() => discUpdate.mutate({ id: d._id ?? d.id, patch: { status: dStatus[d._id ?? d.id] ?? d.status } })}
-                        >
-                          Save
-                        </button>
-                      </span>
-                    ),
-                  },
-                ]}
-                rows={discs}
-                emptyText="No discrepancies logged yet."
-              />
-            </>
-          )}
-        </Panel>
-      </div>
-      <div className="two-col">
-        <Panel title="Log conveyance">
-          <form onSubmit={submitConv}>
-            <div className="field-grid">
-              <div className="form-row">
-                <label className="form-label">Date</label>
-                <input className="form-input" type="date" value={cDate} onChange={(e) => setCDate(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Project</label>
-                <select className="filter-select" style={{ width: '100%' }} value={cProject} onChange={(e) => setCProject(e.target.value)}>
-                  <option value="">—</option>
-                  {(projects ?? []).map((p) => (
-                    <option key={p._id ?? p.id} value={p._id ?? p.id}>{p.name ?? p.code ?? '—'}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Employee</label>
-                <EmployeeSelect employees={(employees ?? [])} className="filter-select" style={{ width: '100%' }} value={cEmployee} onChange={(e) => setCEmployee(e.target.value)}>
-                  <option value="">—</option>
-                  {(employees ?? []).map((emp) => (
-                    <option key={emp._id ?? emp.id} value={emp._id ?? emp.id}>{empName(emp)}</option>
-                  ))}
-                </EmployeeSelect>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Purpose</label>
-                <input className="form-input" value={cPurpose} onChange={(e) => setCPurpose(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Area</label>
-                <input className="form-input" value={cArea} onChange={(e) => setCArea(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Vehicle</label>
-                <input className="form-input" value={cVehicle} onChange={(e) => setCVehicle(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Kilometers</label>
-                <input className="form-input" type="number" min="0" step="0.1" value={cKm} onChange={(e) => setCKm(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Amount</label>
-                <input className="form-input" type="number" min="0" step="0.01" value={cAmount} onChange={(e) => setCAmount(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Document</label>
-                <input className="form-input" value={cDocument} onChange={(e) => setCDocument(e.target.value)} />
-              </div>
-            </div>
-            {cErr && <div className="login-error" role="alert" style={{ display: 'block' }}>{cErr}</div>}
-            <button type="submit" className="btn-primary" disabled={convSave.isPending}>
-              {convSave.isPending ? 'Saving…' : 'Log conveyance'}
-            </button>
-          </form>
-        </Panel>
-        <Panel title="Conveyance log">
-          {convQ.isLoading ? <EmptyState text="Loading…" /> : (
-            <>
-              <InlineError error={convQ.isError ? convQ.error : null} />
-              <DataTable
-                columns={[
-                  { key: 'date', label: 'Date', render: (c) => (c.date ? String(c.date).slice(0, 10) : '—') },
-                  { key: 'purpose', label: 'Purpose' },
-                  { key: 'area', label: 'Area' },
-                  { key: 'kilometers', label: 'Km' },
-                  { key: 'amount', label: 'Amount' },
-                ]}
-                rows={convs}
-                emptyText="No conveyance entries yet."
-              />
-            </>
-          )}
-        </Panel>
-      </div>
-      <div className="two-col">
-        <Panel title="Raise RFI">
-          <form onSubmit={submitRfi}>
-            <div className="field-grid">
-              <div className="form-row">
-                <label className="form-label">Project</label>
-                <select className="filter-select" style={{ width: '100%' }} value={rProject} onChange={(e) => setRProject(e.target.value)}>
-                  <option value="">—</option>
-                  {(projects ?? []).map((p) => (
-                    <option key={p._id ?? p.id} value={p._id ?? p.id}>{p.name ?? p.code ?? '—'}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Type</label>
-                <input className="form-input" value={rType} onChange={(e) => setRType(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Team</label>
-                <select className="filter-select" style={{ width: '100%' }} value={rTeam} onChange={(e) => setRTeam(e.target.value)}>
-                  <option value="">—</option>
-                  {(teamsQ.data?.items ?? []).map((t) => (
-                    <option key={t._id ?? t.id} value={t._id ?? t.id}>{t.name ?? '—'}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Assigned to</label>
-                <EmployeeSelect employees={(employees ?? [])} className="filter-select" style={{ width: '100%' }} value={rAssigned} onChange={(e) => setRAssigned(e.target.value)}>
-                  <option value="">—</option>
-                  {(employees ?? []).map((emp) => (
-                    <option key={emp._id ?? emp.id} value={emp._id ?? emp.id}>{empName(emp)}</option>
-                  ))}
-                </EmployeeSelect>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Due</label>
-                <input className="form-input" type="date" value={rDue} onChange={(e) => setRDue(e.target.value)} />
-              </div>
-            </div>
-            <div className="form-row">
-              <label className="form-label">Description</label>
-              <textarea className="form-input" value={rDesc} onChange={(e) => setRDesc(e.target.value)} />
-            </div>
-            {rErr && <div className="login-error" role="alert" style={{ display: 'block' }}>{rErr}</div>}
-            <button type="submit" className="btn-primary" disabled={rfiSave.isPending}>
-              {rfiSave.isPending ? 'Saving…' : 'Raise RFI'}
-            </button>
-          </form>
-        </Panel>
-        <Panel title="RFIs I've raised">
-          {rfiQ.isLoading ? <EmptyState text="Loading…" /> : (
-            <>
-              <InlineError error={rfiQ.isError ? rfiQ.error : null} />
-              <DataTable
-                columns={[
-                  { key: 'description', label: 'Description', render: (r) => r.description ?? '—' },
-                  { key: 'type', label: 'Type' },
-                  {
-                    key: 'status',
-                    label: 'Status',
-                    render: (r) => (r.status ? <StatusPill tone={statusTone(r.status)}>{r.status}</StatusPill> : '—'),
-                  },
-                  { key: 'due', label: 'Due', render: (r) => (r.due ? String(r.due).slice(0, 10) : '—') },
-                ]}
-                rows={myRfis}
-                emptyText="You haven't raised any RFIs yet."
-              />
-            </>
-          )}
-        </Panel>
       </div>
     </>
   );
@@ -2036,7 +1708,11 @@ export default function WorkTrackingPage({ bootstrap, user }) {
   const [superVariant, setSuperVariant] = useState('qs');
   const variant = isSuper ? superVariant : (VARIANT_FOR_ROLE[roleKey] ?? 'qs');
   // 15 Dec 2026: BIM has no Log work tab (its dashboard replaces it) and starts on Revisions.
-  const tab = variant === 'bim' && pickedTab === 'work' ? 'revisions' : pickedTab;
+  const qaqcTabs = ['work', 'revisions', 'conveyance', 'rfi'];
+  const tab = variant === 'bim' && pickedTab === 'work' ? 'revisions'
+    // 19 Dec 2026: QA/QC engineer tabs are Log work | Revisions | Log conveyance | RFI.
+    : variant === 'qaqc' && !qaqcTabs.includes(pickedTab) ? 'work'
+      : variant !== 'qaqc' && ['conveyance', 'rfi'].includes(pickedTab) ? 'function' : pickedTab;
 
   const projectsQ = useQuery({
     queryKey: ['projects', 'active-wt'],
@@ -2076,7 +1752,9 @@ export default function WorkTrackingPage({ bootstrap, user }) {
         tabs={[
           ...(variant === 'bim' ? [] : [{ key: 'work', label: 'Log work' }]),
           { key: 'revisions', label: 'Revisions' },
-          { key: 'function', label: title },
+          ...(variant === 'qaqc'
+            ? [{ key: 'conveyance', label: 'Log conveyance' }, { key: 'rfi', label: 'RFI' }]
+            : [{ key: 'function', label: title }]),
         ]}
         active={tab}
         onChange={setTab}
@@ -2086,7 +1764,8 @@ export default function WorkTrackingPage({ bootstrap, user }) {
       {tab === 'revisions' && <RevisionsTab projects={projects} />}
       {tab === 'function' && variant === 'qs' && <QsSettlement projects={projects} roleKey={roleKey} />}
       {tab === 'function' && variant === 'qs' && <BoqItems projects={projects} roleKey={roleKey} />}
-      {tab === 'function' && variant === 'qaqc' && <QaqcTools projects={projects} employees={employees} user={user} />}
+      {tab === 'conveyance' && variant === 'qaqc' && <QaqcConveyance projects={projects} employees={employees} />}
+      {tab === 'rfi' && variant === 'qaqc' && <QaqcRfi projects={projects} employees={employees} user={user} />}
       {tab === 'function' && variant === 'bim' && <BimOrders projects={projects} />}
       {tab === 'function' && variant === 'gbs' && <GbsCert projects={projects} />}
       {tab === 'function' && variant === 'peer' && <PeerReview projects={projects} employees={employees} roleKey={roleKey} user={user} />}

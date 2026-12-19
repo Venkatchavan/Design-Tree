@@ -15,13 +15,22 @@ import VisitDetail from './VisitDetail.jsx';
 const BLANK = {
   project: '', activityType: '', date: todayISO(), siteArea: '', inspectionCategory: '', hoursSpent: '', inspectionStatus: '',
   observations: '', correctiveActions: '', nextFollowUpDate: '', raise: false, isNcr: false, severity: '',
+  // 19 Dec 2026: Additional visit / Discrepancy found (deck slides 14, 15).
+  additionalVisit: false, discrepancyFound: false, sharedWith: [],
+  dCategory: '', dDiscipline: '', dSeverity: '', dRaised: '', dDue: '', dIssue: '',
 };
+
+const DISCREPANCY_TYPES = ['Drawing', 'Site execution', 'Material', 'Safety', 'Other'];
 
 function formFrom(v) {
   return {
     project: String(v.project?._id ?? v.project ?? ''), activityType: v.activityType || v.visitType || '', date: dayValue(v.date) || todayISO(),
     siteArea: v.siteArea ?? '', inspectionCategory: v.inspectionCategory ?? '', hoursSpent: v.hoursSpent ?? '', inspectionStatus: v.inspectionStatus ?? '',
     observations: v.observations ?? '', correctiveActions: v.correctiveActions ?? '', nextFollowUpDate: dayValue(v.nextFollowUpDate), raise: false, isNcr: false, severity: '',
+    additionalVisit: !!v.additionalVisit, discrepancyFound: !!v.discrepancyFound, sharedWith: (v.sharedWith ?? []).map(String),
+    // 19 Dec 2026: prefill from the discrepancy linked to the visit (my-visits sends it).
+    dCategory: v.discrepancy?.category ?? '', dDiscipline: v.discrepancy?.discipline ?? '', dSeverity: v.discrepancy?.severity ?? '',
+    dRaised: dayValue(v.discrepancy?.raised), dDue: dayValue(v.discrepancy?.targetDate), dIssue: v.discrepancy?.issue ?? '',
   };
 }
 
@@ -32,6 +41,7 @@ function VisitForm({ meta, editing, onDone, onCancel }) {
   const [photos, setPhotos] = useState([]);
   const [reports, setReports] = useState([]);
   const [existing, setExisting] = useState({ photos: editing?.photos ?? [], reports: editing?.reports ?? [] });
+  const [dPhotos, setDPhotos] = useState([]);
   const [err, setErr] = useState('');
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const projects = projectsQ.data?.items ?? [];
@@ -50,10 +60,20 @@ function VisitForm({ meta, editing, onDone, onCancel }) {
         hoursSpent: hours, inspectionStatus: form.inspectionStatus || undefined, observations: form.observations || undefined,
         correctiveActions: form.correctiveActions || undefined, nextFollowUpDate: form.nextFollowUpDate || undefined,
         ...(form.raise ? { raiseObservation: { isNcr: form.isNcr || undefined, severity: form.severity || undefined } } : {}),
+        // 19 Dec 2026: discrepancy details and the STR team leads it is shared with.
+        additionalVisit: form.additionalVisit, discrepancyFound: form.discrepancyFound,
+        ...(form.discrepancyFound ? {
+          sharedWith: form.sharedWith,
+          discrepancy: {
+            category: form.dCategory, discipline: form.dDiscipline || undefined, severity: form.dSeverity || undefined,
+            raised: form.dRaised || form.date || undefined, due: form.dDue || undefined, issue: form.dIssue,
+          },
+        } : {}),
       };
       const saved = editing ? await qaqcApi.updateVisit(editing._id, body) : await qaqcApi.createVisit({ project: form.project, ...body });
       const id = saved.item._id;
       if (photos.length || reports.length) await qaqcApi.uploadVisitFiles(id, { photos, reports });
+      if (form.discrepancyFound && dPhotos.length) await qaqcApi.uploadDiscrepancyPhotos(id, dPhotos);
       if (submit) await qaqcApi.submitVisit(id);
       return id;
     },
@@ -80,6 +100,8 @@ function VisitForm({ meta, editing, onDone, onCancel }) {
       if (!form.inspectionStatus) missing.push('Inspection status');
       if (!form.observations.trim() && !photos.length && !reports.length && !existing.photos.length && !existing.reports.length) missing.push('Observations / findings (or a photograph / report)');
     }
+    if (form.discrepancyFound && !form.dCategory) missing.push('Discrepancy type');
+    if (form.discrepancyFound && !form.dIssue.trim()) missing.push('Discrepancy issue');
     if (form.raise && !form.observations.trim()) missing.push('Observations / findings (to raise as an observation)');
     if (form.hoursSpent !== '' && (Number(form.hoursSpent) < 0 || Number(form.hoursSpent) > 24)) missing.push('Hours spent (0 to 24)');
     if (missing.length) { setErr(`Fill in: ${missing.join(', ')}.`); return; }
@@ -91,7 +113,7 @@ function VisitForm({ meta, editing, onDone, onCancel }) {
   return (
     <Panel
       title={editing ? `Edit ${editing.visitId || 'visit'}${editing.approvalStatus === 'Returned' || editing.approvalStatus === 'Info Requested' ? ' and resubmit' : ''}` : 'Log a site visit / inspection'}
-      sub="Site visits, quality inspections, audits and follow-ups. Submit the report to the QA/QC Team Lead for approval."
+      sub="Site visits, quality inspections, audits and follow-ups. The report goes to the QA/QC approvers for approval."
     >
       {editing?.reviewRemarks && (editing.approvalStatus === 'Returned' || editing.approvalStatus === 'Info Requested') && (
         <div className="login-error" role="status" style={{ display: 'block', marginBottom: 10 }}>Team Lead remarks: {editing.reviewRemarks}</div>
@@ -170,21 +192,73 @@ function VisitForm({ meta, editing, onDone, onCancel }) {
             </div>
           </div>
         )}
-        {!editing && (
-          <div className="qaqc-checks">
-            <label><input type="checkbox" checked={form.raise} onChange={(e) => set('raise', e.target.checked)} /> Raise these findings as a quality observation</label>
-            {form.raise && <label><input type="checkbox" checked={form.isNcr} onChange={(e) => set('isNcr', e.target.checked)} /> This is a non-conformance (NCR)</label>}
-            {form.raise && (
-              <select className="filter-select" aria-label="Severity" value={form.severity} onChange={(e) => set('severity', e.target.value)}>
-                <option value="">Severity</option>
-                {meta.severities.map((s) => <option key={s}>{s}</option>)}
-              </select>
-            )}
+        <div className="qaqc-checks">
+          {!editing && <label><input type="checkbox" checked={form.raise} onChange={(e) => set('raise', e.target.checked)} /> Raise these findings as a quality observation</label>}
+          {!editing && form.raise && <label><input type="checkbox" checked={form.isNcr} onChange={(e) => set('isNcr', e.target.checked)} /> This is a non-conformance (NCR)</label>}
+          {!editing && form.raise && (
+            <select className="filter-select" aria-label="Severity" value={form.severity} onChange={(e) => set('severity', e.target.value)}>
+              <option value="">Severity</option>
+              {meta.severities.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          )}
+          <label><input type="checkbox" checked={form.additionalVisit} onChange={(e) => set('additionalVisit', e.target.checked)} /> Additional visit</label>
+          <label><input type="checkbox" checked={form.discrepancyFound} onChange={(e) => set('discrepancyFound', e.target.checked)} /> Discrepancy found</label>
+        </div>
+        {form.discrepancyFound && (
+          <div className="qaqc-box">
+            <div className="field-grid">
+              <div className="form-row">
+                <label className="form-label" htmlFor="qa-dtype">Discrepancy type *</label>
+                <select id="qa-dtype" className="filter-select" style={{ width: '100%' }} value={form.dCategory} onChange={(e) => set('dCategory', e.target.value)}>
+                  <option value="">Select type</option>
+                  {DISCREPANCY_TYPES.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="form-row">
+                <label className="form-label" htmlFor="qa-ddisc">Discipline</label>
+                <input id="qa-ddisc" className="form-input" maxLength={100} value={form.dDiscipline} onChange={(e) => set('dDiscipline', e.target.value)} />
+              </div>
+              <div className="form-row">
+                <label className="form-label" htmlFor="qa-dsev">Severity</label>
+                <select id="qa-dsev" className="filter-select" style={{ width: '100%' }} value={form.dSeverity} onChange={(e) => set('dSeverity', e.target.value)}>
+                  <option value="">Select severity</option>
+                  {meta.severities.map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="form-row">
+                <label className="form-label" htmlFor="qa-draised">Raised</label>
+                <input id="qa-draised" type="date" className="form-input" value={form.dRaised || form.date} onChange={(e) => set('dRaised', e.target.value)} />
+              </div>
+              <div className="form-row">
+                <label className="form-label" htmlFor="qa-ddue">Due</label>
+                <input id="qa-ddue" type="date" className="form-input" value={form.dDue} onChange={(e) => set('dDue', e.target.value)} />
+              </div>
+              <div className="form-row">
+                <label className="form-label" htmlFor="qa-dphotos">Discrepancy photos</label>
+                <input id="qa-dphotos" type="file" accept="image/*" multiple onChange={(e) => setDPhotos([...e.target.files])} />
+              </div>
+              <div className="form-row" style={{ gridColumn: '1 / -1' }}>
+                <label className="form-label" htmlFor="qa-dissue">Issue *</label>
+                <textarea id="qa-dissue" className="form-input" rows={3} maxLength={4000} value={form.dIssue} onChange={(e) => set('dIssue', e.target.value)} />
+              </div>
+              <div className="form-row" style={{ gridColumn: '1 / -1' }}>
+                <label className="form-label" htmlFor="qa-dshare">Share with STR team leads</label>
+                <select id="qa-dshare" className="filter-select" style={{ width: '100%' }} value="" onChange={(e) => e.target.value && set('sharedWith', [...new Set([...form.sharedWith, e.target.value])])}>
+                  <option value="">{(meta.strTeamLeads ?? []).length ? 'Add a team lead' : 'No Structural team leads found'}</option>
+                  {(meta.strTeamLeads ?? []).filter((p) => !form.sharedWith.includes(String(p._id))).map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+                </select>
+                <div className="qaqc-files">
+                  {form.sharedWith.map((id) => (
+                    <span key={id}>{(meta.strTeamLeads ?? []).find((p) => String(p._id) === id)?.name || 'Team lead'} <button type="button" className="approve-btn" aria-label="Remove" onClick={() => set('sharedWith', form.sharedWith.filter((x) => x !== id))}>×</button></span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         )}
         <ErrorLine error={err ? { message: err } : null} />
         <div className="qaqc-actions">
-          <button type="submit" className="btn-primary" disabled={pending}>{run.isPending ? 'Saving…' : editing && editing.approvalStatus !== 'Draft' ? 'Resubmit for approval' : 'Submit for approval'}</button>
+          <button type="submit" className="btn-primary" disabled={pending}>{run.isPending ? 'Saving…' : editing && editing.approvalStatus !== 'Draft' ? 'Share with team (resubmit)' : 'Share with team'}</button>
           <button type="button" className="approve-btn" disabled={pending} onClick={() => go(false)}>Save as draft</button>
           {editing && <button type="button" className="approve-btn" disabled={pending} onClick={onCancel}>Cancel</button>}
         </div>
