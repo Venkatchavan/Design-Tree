@@ -345,6 +345,26 @@ export async function createRevision(req, res, next) {
     return res.status(400).json({ message: 'Invalid data.' });
   }
   try {
+    // 19 Dec 2026: S38 — the project SPOC logs architect revisions (always raisedBy Architect).
+    let spocServiceCodes = [];
+    if (req.user.role === 'coordinator') {
+      const { SpocAllocation: SpocAlloc } = await import('../models/SpocAllocation.js');
+      const { User: UserM } = await import('../models/User.js');
+      const { Project: ProjectM } = await import('../models/Project.js');
+      const mine = await UserM.findById(req.user.id).select('employee').lean();
+      const spocProject = await ProjectM.findById(parsed.data.project).select('activation.spoc services').lean();
+      const isSpoc = !!mine?.employee && (
+        !!(await SpocAlloc.exists({ project: parsed.data.project, coordinator: mine.employee, status: 'Approved' }))
+        || String(spocProject?.activation?.spoc ?? '') === String(mine.employee)
+      );
+      if (!isSpoc) return res.status(403).json({ message: 'Only the project SPOC can log an architect revision.' });
+      parsed.data.raisedBy = 'Architect';
+      if (!parsed.data.service) {
+        const { expandServiceCodes: expandCodes } = await import('../config/services.js');
+        const all = expandCodes(spocProject?.services ?? []);
+        spocServiceCodes = all;
+      }
+    }
     // Recipients: assigned designer, project SPOC, the logging TL (copy) and
     // any directors / ATD / DMH ticked on the form. Mail is logged only (queued).
     const { Employee } = await import('../models/Employee.js');
@@ -368,6 +388,7 @@ export async function createRevision(req, res, next) {
     const { revisionRecipients } = await import('../utils/revisionRecipients.js');
     const { sendMail, mailLogLine } = await import('../services/mailer.js');
     let serviceCodes = expandServiceCodes([parsed.data.service].filter(Boolean));
+    if (!serviceCodes.length && spocServiceCodes.length) serviceCodes = spocServiceCodes;
     if (!serviceCodes.length) serviceCodes = await deriveUserServiceOptions(req.user, parsed.data.project);
     if (!serviceCodes.length && parsed.data.assignedTo) {
       const assignee = await Employee.findById(parsed.data.assignedTo).select('department').lean();

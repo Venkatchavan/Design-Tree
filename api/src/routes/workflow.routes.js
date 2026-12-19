@@ -72,7 +72,7 @@ router.get('/revisions', requireInternal(), revisions.list);
 router.get('/revisions/:id', requireInternal(), revisions.get);
 router.post(
   '/revisions',
-  requireRole(...TL_CHAIN, 'qaqc', 'peer_reviewer', 'engineer_drafter'),
+  requireRole(...TL_CHAIN, 'qaqc', 'peer_reviewer', 'engineer_drafter', 'coordinator'),
   createRevision,
 );
 router.put('/revisions/:id', requireRole(...TL_CHAIN), revisions.update);

@@ -1,4 +1,4 @@
-import EmployeeSelect, { EmployeeFilter } from '../components/EmployeeSelect.jsx';
+import EmployeeSelect from '../components/EmployeeSelect.jsx';
 import DirectorTeamsPage from './DirectorTeamsPage.jsx';
 import ExtraHoursApprovals from '../components/ExtraHoursApprovals.jsx';
 import TeamLoginHours from '../components/TeamLoginHours.jsx';
@@ -712,6 +712,8 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                 </>
               ),
             },
+            // 19 Dec 2026: S8 — date of submission for TL/ATD
+            ...(isLeadView ? [{ key: 'submitted', label: 'Date of submission', render: (e) => fmtDate(e.createdAt) }] : []),
             {
               key: 'status',
               label: 'Status',
@@ -942,7 +944,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                     { key: 'employee', label: 'Employee', render: (r) => r.raisedBy?.name ?? r.raisedBy?.email ?? '—' },
                     { key: 'project', label: 'Project', render: (r) => projLabel(r.project) },
                     { key: 'item', label: 'Item', render: (r) => r.description ?? '—' },
-                    { key: 'waitingOn', label: 'Waiting on', render: (r) => r.assignedTo ?? rfiSourceOf(r) },
+                    { key: 'waitingOn', label: 'Waiting on', render: (r) => (r.assignedTo === 'Internal Team' && r.team ? 'Internal Team · ' + r.team : (r.assignedTo ?? rfiSourceOf(r))) },
                     { key: 'since', label: 'Since', render: (r) => fmtDate(r.createdAt) },
                     { key: 'days', label: 'Days waiting', render: (r) => daysSince(r.createdAt) },
                     { key: 'status', label: 'Status', render: (r) => <StatusPill tone={toneFor(rfiDisplayStatus(r))}>{rfiDisplayStatus(r)}</StatusPill> },
@@ -1003,7 +1005,8 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                       { key: 'service', label: 'Service', render: (r) => r.service || '—' },
                       // 13 Nov 2026: who was notified automatically (service PTL / ATD / TD / AD, EDs, Founding Directors).
                       { key: 'notified', label: 'Auto-notified', render: (r) => <RevisionNotified revision={r} /> },
-                      {
+                      // 19 Dec 2026: S4 — no Actions column for TL/ATD on the Revision log
+                      ...(isLeadView ? [] : [{
                         key: 'actions',
                         label: 'Actions',
                         render: (r) => {
@@ -1020,7 +1023,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                           }
                           return <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>{st === 'Revise' ? 'With team member for revision' : 'Awaiting team member'}</span>;
                         },
-                      },
+                      }]),
                     ]}
                     rows={teamRevisions}
                     emptyText="No revisions yet."
@@ -1053,7 +1056,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
 
           {(tab === 'revision-entry'||(tab==='revision'&&revisionTab==='entry')) && (
             <>
-              <RevisionEntryPanel teamProjects={teamProjects} members={members} canCreate={canRevCreate} />
+              <RevisionEntryPanel teamProjects={teamProjects} members={members} canCreate={canRevCreate} hideService={isLeadView} defaultService={/* 19 Dec 2026: a multi-service department (e.g. MEP) sends nothing, so the API derives it from the lead's own project teams */ (() => { const codes = expandServiceCodes([selfEmployee?.department].filter(Boolean)); return codes.length === 1 ? codes[0] : undefined; })()} />
               <Panel title="Email notifications sent" sub="One line per recipient, generated when a revision is submitted">
                 <DataTable
                   columns={[
@@ -1756,9 +1759,19 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
   const [editTask,setEditTask]=useState(null);
   const [historyTask,setHistoryTask]=useState(null);
   const roster = useQuery({ queryKey: ['task-assignees', project], queryFn: () => tasksApi.assignees(project), enabled: !!project, retry: false, refetchInterval: 10000 });
-  const eligible = (roster.data?.items ?? []).filter(member => includeLeads || !member.isLead);
+  const eligible = (roster.data?.items ?? []).filter(member => (includeLeads || !member.isLead) && member.source === 'team');
   const members = [...new Map(eligible.map(member => [memberId(member) + (includeLeads ? ':' + member.service : ''), member])).values()];
   const allIds = [...new Set(members.map(memberId).filter(Boolean))];
+  // 19 Dec 2026: S1 — only project team members (source === 'team'), no reporting chain
+  const teamMembersByService = (() => {
+    const groups = new Map();
+    for (const m of members) {
+      const svc = m.service || 'Project team';
+      if (!groups.has(svc)) groups.set(svc, { key: svc, members: [] });
+      groups.get(svc).members.push(m);
+    }
+    return [...groups.values()];
+  })();
   // 25 Nov 2026: deliverables follow the service of the people being assigned
   // (Structural items only for Structural members), per the process manual.
   const taskServices = expandServiceCodes(members.filter(m => selMembers.includes(memberId(m))).map(m => m.service));
@@ -1825,28 +1838,30 @@ function AssignWorkPanel({teamProjects,myTasks,includeLeads=false}) {
               </button>
             </div>
             {project && roster.isLoading ? <EmptyState text="Loading the allocated project team…" /> : roster.isError ? <div role="alert">{roster.error.message} <button type="button" onClick={() => roster.refetch()}>Retry team list</button></div> : members.length === 0 ? (
-              <EmptyState text={project ? 'No confirmed team members are allocated to this project. Ask the SPOC or authorized team administrator to save the project allocation.' : 'Select a project to load its allocated team members.'} />
+              <EmptyState text={project ? 'No members selected for this project yet — add them under Project & team.' : 'Select a project to load its allocated team members.'} />
             ) : (
-              <EmployeeFilter employees={members} selectedIds={selMembers} label="Task members">{shown => [...new Set(shown.map(m => m.service))].map(service => ({key:service || 'Project team',members:shown.filter(m => m.service === service)})).map((g) => (
-                <div key={g.key} style={{ marginBottom: 8 }}>
-                  <div className="section-label">{g.key}</div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {g.members.map((m) => {
-                      const id = memberId(m);
-                      return (
-                        <label key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
-                          <input
-                            type="checkbox"
-                            checked={selMembers.includes(id)}
-                            onChange={() => toggleMember(id)}
-                          />
-                          {memberName(m)}
-                        </label>
-                      );
-                    })}
+              <div>
+                {teamMembersByService.map((g) => (
+                  <div key={g.key} style={{ marginBottom: 8 }}>
+                    <div className="section-label">{g.key}</div>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {g.members.map((m) => {
+                        const id = memberId(m);
+                        return (
+                          <label key={id} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+                            <input
+                              type="checkbox"
+                              checked={selMembers.includes(id)}
+                              onChange={() => toggleMember(id)}
+                            />
+                            {memberName(m)}
+                          </label>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}</EmployeeFilter>
+                ))}
+              </div>
             )}
             {selMembers.length === 0 && <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>No team members selected</p>}
           </div>
@@ -2259,7 +2274,7 @@ const REVISION_RAISED_BY = ['Internal', 'Client', 'Architect', 'PMC'];
 const REVISION_SERVICES = ['STR', 'ELE', 'HVAC', 'PHE', 'FIRE', 'BIM', 'GBS'];
 
 
-function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate }) {
+function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate, hideService = false, defaultService }) {
   const queryClient = useQueryClient();
   const [project, setProject] = useState('');
   const [stage, setStage] = useState('');
@@ -2287,7 +2302,8 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
   const [emailLog, setEmailLog] = useState(null);
   const [notifyEmployees, setNotifyEmployees] = useState([]);
   const empQ = useQuery({ queryKey: ['employees-revision-notify'], queryFn: () => employeesApi.list({}) });
-  const notifyOptions = (empQ.data?.items ?? []).filter((e) => /director|design management/i.test(String(e.designation ?? '')));
+  // 19 Dec 2026: S2 — any active employee can be added to notify (picker, not a checkbox wall)
+  const notifyOptions = (empQ.data?.items ?? []).filter((e) => e.status !== 'Exited' && !notifyEmployees.includes(String(e._id ?? e.id)));
   function toggleNotify(id) {
     setNotifyEmployees((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
@@ -2334,7 +2350,7 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
           create.mutate({
             project,
             raisedBy,
-            service: service || undefined,
+            service: (hideService ? defaultService : service) || undefined,
             stage: stage || undefined,
             drawing: drawing || undefined,
             revNo: revNo || undefined,
@@ -2379,20 +2395,21 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
               }}
             >
               <option value="">{stage ? 'Select deliverable' : 'Select a stage first'}</option>
-              {stageDeliverables(stage, expandServiceCodes(service ? [service] : members.map((m) => m.service))).map((d) => <option key={d} value={d}>{d}</option>)}
+              {stageDeliverables(stage, expandServiceCodes(hideService && defaultService ? [defaultService] : service ? [service] : members.map((m) => m.service))).map((d) => <option key={d} value={d}>{d}</option>)}
               <option value={OTHER_DELIVERABLE}>Other (type it)</option>
             </select>
             {otherDrawing && (
               <input className="form-input" style={{ marginTop: 6 }} value={drawing} onChange={(e) => setDrawing(e.target.value)} placeholder="Type the drawing / deliverable being revised" aria-label="Other drawing or deliverable" />
             )}
           </div>
-          <div className="form-row">
+          {/* 19 Dec 2026: S3 — Service field hidden for TL/ATD; the TL's department service is sent. */}
+          {!hideService && <div className="form-row">
             <label className="form-label" htmlFor="rev-service">Service</label>
             <select id="rev-service" className="filter-select" style={{ width: '100%' }} value={service} onChange={(e) => setService(e.target.value)}>
               <option value="">My team's service</option>
               {REVISION_SERVICES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-          </div>
+          </div>}
           <div className="form-row">
             <label className="form-label">Revision no.</label>
             <input className="form-input" value={revNo} onChange={(e) => setRevNo(e.target.value)} />
@@ -2419,14 +2436,24 @@ function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate
 
         <div className="form-row">
           <label className="form-label">Also notify</label>
-          <EmployeeFilter employees={notifyOptions} selectedIds={notifyEmployees} label="Revision notifications">{shown => <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {shown.map((e) => (
-              <label key={String(e._id ?? e.id)} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
-                <input type="checkbox" checked={notifyEmployees.includes(String(e._id ?? e.id))} onChange={() => toggleNotify(String(e._id ?? e.id))} />
-                {empLabel(e)}
-              </label>
-            ))}
-          </div>}</EmployeeFilter>
+          <select className="filter-select" style={{ width: '100%' }} aria-label="Add person to notify" value="" onChange={(e) => { if (e.target.value) toggleNotify(e.target.value); }}>
+            <option value="">Add a person to notify…</option>
+            {notifyOptions.map((e) => <option key={String(e._id ?? e.id)} value={String(e._id ?? e.id)}>{empLabel(e)}</option>)}
+          </select>
+          {notifyEmployees.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+              {notifyEmployees.map((nid) => {
+                const e = (empQ.data?.items ?? []).find((x) => String(x._id ?? x.id) === nid);
+                return (
+                  <span key={nid} className="chip" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+                    {e ? empLabel(e) : nid}
+                    <button type="button" aria-label="Remove" onClick={() => toggleNotify(nid)} style={{ border: 0, background: 'none', cursor: 'pointer' }}>×</button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 6 }}>Directors, Admin, the service's directors and the project's service team are notified automatically.</p>
         </div>
         {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
         <button type="submit" className="btn-primary" disabled={create.isPending}>

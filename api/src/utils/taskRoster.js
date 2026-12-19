@@ -53,12 +53,13 @@ export async function taskRoster(user, project) {
     own = (await reportingTeam(user)).map(employee => ({ employee, service: departmentService(employee) || label, isLead: false }));
   }
   const allocated = teams.flatMap(team => [
-    ...(team.members ?? []).map(m => ({ employee: m.employee, service: team.service, isLead: false })),
-    ...(team.lead ? [{ employee: team.lead, service: team.service, isLead: true }] : []),
+    ...(team.members ?? []).map(m => ({ employee: m.employee, service: team.service, isLead: false, source: 'team' })),
+    ...(team.lead ? [{ employee: team.lead, service: team.service, isLead: true, source: 'team' }] : []),
   ]);
   // People already allocated on the project keep their service group; no duplicates.
   const listed = new Set(allocated.map(m => String(m.employee?._id ?? '')));
-  const rows = [...allocated, ...own.filter(m => !listed.has(String(m.employee._id)))]
+  const ownWithSource = own.map(m => ({ ...m, source: 'reporting' }));
+  const rows = [...allocated, ...ownWithSource.filter(m => !listed.has(String(m.employee._id)))]
     .filter(m => m.employee?._id && m.employee.status !== 'Exited');
   const items = [...new Map(rows.map(m => [String(m.employee._id) + ':' + m.service + ':' + m.isLead, m])).values()];
   return { items, total: items.length };
