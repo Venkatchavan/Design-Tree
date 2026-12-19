@@ -514,6 +514,7 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
   // Rows ticked in the allocation list; Edit / Remove next to Record allocation act on them.
   const [selected, setSelected] = useState([]);
   const [dirService, setDirService] = useState('');
+  const [branch, setBranch] = useState(''); // 19 Dec 2026: slide asks for a Branch filter on the allocation form.
   const [project, setProject] = useState(defaultProject);
   const [service, setService] = useState('');
   const [editing,setEditing]=useState(null);
@@ -531,6 +532,12 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
   const teamLeads = optsQ.data?.teamLeads ?? [];
   // Every active employee (server list), so a TL's whole team is always present.
   const pool = optsQ.data?.employees?.length ? optsQ.data.employees : employees;
+  // 19 Dec 2026: one Branch select replaces the repeating branch/service filters on the pickers.
+  const branches = [...new Set([...teamLeads, ...directors, ...pool].map((e) => e.branch).filter(Boolean))].sort();
+  const inBranch = (e) => !branch || e.branch === branch;
+  const branchTeamLeads = teamLeads.filter(inBranch);
+  const branchDirectors = directors.filter(inBranch);
+  const branchPool = pool.filter(inBranch);
   const withTeam = projects.filter((p) => teamEntries(p).length > 0);
 
   function resetForm() {
@@ -683,7 +690,7 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
       {!readOnly && <>
       <div className="section-label" style={{ marginTop: 12 }}>Record allocation</div>
       <form onSubmit={submit}>
-        <div className="field-grid">
+        <div className="field-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
           <div className="form-row">
             <label className="form-label">Project</label>
             <select className="filter-select" style={{ width: '100%' }} disabled={!!editing} value={project} onChange={(e) => setProject(e.target.value)}>
@@ -699,28 +706,37 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
               {TEAM_SERVICES.map((s) => <option key={s.key} value={s.key}>{s.key}</option>)}
             </select>
           </div>
+          <div className="form-row">
+            <label className="form-label">Branch</label>
+            <select className="filter-select" aria-label="Branch" style={{ width: '100%' }} value={branch} onChange={(e) => setBranch(e.target.value)}>
+              <option value="">All branches</option>
+              {branches.map((b) => <option key={b}>{b}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="field-grid">
           {!editing && (
             <div className="form-row">
               <label className="form-label">Team lead</label>
-              <EmployeeSelect employees={teamLeads} aria-label="Team lead" className="filter-select" style={{ width: '100%' }} value={teamLead} onChange={(e) => pickTeamLead(e.target.value)} disabled={optsQ.isLoading}>
+              <EmployeeSelect employees={branchTeamLeads} hideFilters aria-label="Team lead" className="filter-select" style={{ width: '100%' }} value={teamLead} onChange={(e) => pickTeamLead(e.target.value)} disabled={optsQ.isLoading}>
                 <option value="">{optsQ.isLoading ? 'Loading team leads…' : 'Select team lead'}</option>
-                {teamLeads.map((t) => <option key={idOfEmp(t)} value={idOfEmp(t)}>{empName(t)}{t.designation ? ` · ${t.designation}` : ''} · {t.team?.length ?? 1} people</option>)}
+                {branchTeamLeads.map((t) => <option key={idOfEmp(t)} value={idOfEmp(t)}>{empName(t)}{t.designation ? ` · ${t.designation}` : ''} · {t.team?.length ?? 1} people</option>)}
               </EmployeeSelect>
             </div>
           )}
           <div className="form-row">
             <label className="form-label">Nominated by (Director)</label>
-            <EmployeeSelect employees={directors} aria-label="Director" getValue={dirName} className="filter-select" style={{ width: '100%' }} value={nominatedBy} onChange={(e) => setNominatedBy(e.target.value)} disabled={optsQ.isLoading}>
+            <EmployeeSelect employees={branchDirectors} hideFilters aria-label="Director" getValue={dirName} className="filter-select" style={{ width: '100%' }} value={nominatedBy} onChange={(e) => setNominatedBy(e.target.value)} disabled={optsQ.isLoading}>
               <option value="">{optsQ.isLoading ? 'Loading directors…' : 'Select director'}</option>
-              {directors.map((d) => <option key={idOfEmp(d)} value={dirName(d)}>{dirName(d)}{d.designation ? `, ${d.designation}` : ''}</option>)}
+              {branchDirectors.map((d) => <option key={idOfEmp(d)} value={dirName(d)}>{dirName(d)}{d.designation ? `, ${d.designation}` : ''}</option>)}
             </EmployeeSelect>
           </div>
           {editing ? (
             <div className="form-row">
               <label className="form-label">Team member</label>
-              <EmployeeSelect employees={pool} className="filter-select" style={{ width: '100%' }} value={member} onChange={(e) => setMember(e.target.value)}>
+              <EmployeeSelect employees={branchPool} hideFilters className="filter-select" style={{ width: '100%' }} value={member} onChange={(e) => setMember(e.target.value)}>
                 <option value="">Select member</option>
-                {pool.map((x) => <option key={idOfEmp(x)} value={idOfEmp(x)}>{empName(x) || x.empId}{x.designation ? ` · ${x.designation}` : ''}</option>)}
+                {branchPool.map((x) => <option key={idOfEmp(x)} value={idOfEmp(x)}>{empName(x) || x.empId}{x.designation ? ` · ${x.designation}` : ''}</option>)}
               </EmployeeSelect>
             </div>
           ) : (
@@ -741,9 +757,10 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
         <button type="button" className="approve-btn" disabled={!project || refreshAllocation.isPending} onClick={() => refreshAllocation.mutate()}>Refresh saved team allocations</button>
       </form>
       </>}
-      <div style={{ marginTop: 16 }}>
+      {/* 19 Dec 2026: Directory service filter / Project card only in the read-only (SPOC) directory. */}
+      {readOnly && <div style={{ marginTop: 16 }}>
         <DirectoryControls projects={withTeam} rowsOf={teamEntries} service={dirService} setService={setDirService} />
-      </div>
+      </div>}
       {withTeam.length === 0 ? (
         <EmptyState text="No team allocations recorded yet." />
       ) : (

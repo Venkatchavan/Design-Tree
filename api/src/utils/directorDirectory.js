@@ -8,6 +8,7 @@ import { directorTeams, employeeOwnership } from './directorTeams.js';
 import { WorkEntry } from '../models/WorkEntry.js';
 import { SpocEntry } from '../models/SpocEntry.js';
 import { addHours } from './workHours.js';
+import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
 const id = value => String(value?._id ?? value ?? '');
 
 // Total saved hours each listed employee has put on each listed project:
@@ -43,14 +44,20 @@ export async function directorDirectory(user, company, branch = '') {
     // 02 Nov 2026: Technical Directors see Teams for their own departments
     // only — their saved department plus any departments they head.
     if (user?.role==='technical_director') {
-      const me=await User.findById(user.id).select('employee').lean();
+      const me=await User.findById(user.id).select('employee email').lean();
       const self=employees.find(e=>id(e)===id(me?.employee));
-      departments=new Set(expandServices([self?.department,...(self?.headOfDepartments??[])].filter(Boolean)).map(d=>d.toLowerCase()));
-      const inDept=values=>expandServices(values.filter(Boolean)).some(d=>departments.has(d.toLowerCase()));
-      people=employees.filter(e=>e.status!=='Exited'&&inDept([e.department]));
-      teams=teams.filter(t=>inDept([t.service]));
-      const teamProjects=new Set(teams.flatMap(t=>(t.projects??[]).map(id)));
-      projects=projects.filter(p=>teamProjects.has(id(p)));
+      // 19 Dec 2026: only the Design Management Head (Santosh, keyed on his login email) is
+      // exempt — his Design Management teams carry no projects, so he saw 0 / 0. Every other
+      // TD stays department-scoped (a TD with no matching team still sees nothing, never all).
+      const finalApprover=STAGE_FINAL_APPROVER_EMAILS.includes(String(me?.email??'').trim().toLowerCase());
+      if (!finalApprover) {
+        departments=new Set(expandServices([self?.department,...(self?.headOfDepartments??[])].filter(Boolean)).map(d=>d.toLowerCase()));
+        const inDept=values=>expandServices(values.filter(Boolean)).some(d=>departments.has(d.toLowerCase()));
+        people=employees.filter(e=>e.status!=='Exited'&&inDept([e.department]));
+        teams=teams.filter(t=>inDept([t.service]));
+        const teamProjects=new Set(teams.flatMap(t=>(t.projects??[]).map(id)));
+        projects=projects.filter(p=>teamProjects.has(id(p)));
+      }
     }
   } else {
     const users=await User.find({}).select('name email employee').lean();
