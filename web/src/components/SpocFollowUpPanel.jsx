@@ -233,7 +233,7 @@ function AlertList({ rows, today, tone }) {
  * `service` (a label such as 'Structural') limits the list to one service and
  * locks the service on new follow-ups (service tabs on the project page).
  */
-export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow-ups', service }) {
+export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow-ups', service, readOnly = false }) {
   const queryClient = useQueryClient();
   const q = useQuery({
     queryKey: ['spoc-follow-ups', projectId ?? 'all', service ?? ''],
@@ -241,7 +241,7 @@ export default function SpocFollowUpPanel({ projectId, title = 'Pending & Follow
     refetchInterval: 60000,
     refetchOnWindowFocus: true,
   });
-  const canEdit = !!q.data?.canEdit;
+  const canEdit = !readOnly && !!q.data?.canEdit; // 19 Dec 2026: readOnly hides add/edit on the project page
   const optionsQ = useQuery({ queryKey: ['spoc-follow-up-options'], queryFn: spocApi.followUpOptions, enabled: canEdit, staleTime: 300000 });
   const [view, setView] = useState('list');
   const [search, setSearch] = useState('');

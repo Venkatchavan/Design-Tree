@@ -18,6 +18,7 @@ import Panel from '../components/Panel.jsx';
 import ClientRfiPanel from '../components/ClientRfiPanel.jsx';
 import DbrWorkflowPanel from '../components/DbrWorkflowPanel.jsx';
 import ProjectDirectoryPanel from '../components/ProjectDirectoryPanel.jsx';
+import { TeamAllocationPanel } from './MyCoordinationPage.jsx';
 import PeerReviewComments from '../components/PeerReviewComments.jsx';
 import QsServicePanel from '../components/QsServicePanel.jsx';
 import RevisionNotified from '../components/RevisionNotified.jsx';
@@ -32,6 +33,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import LocationModal from '../components/LocationModal.jsx';
 import SpocFollowUpPanel from '../components/SpocFollowUpPanel.jsx';
+import SpocArchitectRevisionEntry from '../components/SpocArchitectRevisionEntry.jsx';
 
 const COORD_TABS = [
   { key: 'overview', label: 'Overview' },
@@ -85,7 +87,7 @@ function DbrDocumentPanel({ projectId }) {
 // Peer review comments, the drawing log and variations are not service tabs for most logins:
 // the SPOC gets Coordinator + the service tabs + Variations; everyone else gets the service tabs.
 const SERVICE_ONLY_TABS = SERVICE_TABS.filter((s) => !['peer', 'drawings', 'variations'].includes(s.key)).map((s) => ({ key: s.key, label: s.label }));
-const SPOC_TOP_TABS = [{ key: 'coordinator', label: 'Coordinator' }, ...SERVICE_ONLY_TABS, { key: 'variations', label: 'Variations' }];
+const SPOC_TOP_TABS = [{ key: 'coordinator', label: 'Coordinator' }, ...SERVICE_ONLY_TABS]; // 19 Dec 2026: Variations tab removed
 
 // Stage status & timing panel: stage order, labels and the stages shown as "Not started"
 // placeholders once a single service is picked.
@@ -277,6 +279,11 @@ const ALLOCATION_SERVICES = [
   { value: 'PHE', label: 'Plumbing (P)' },
   { value: 'FIRE', label: 'Fire (F)' },
   { value: 'Peer Review', label: 'Peer Review' },
+  { value: 'MEP', label: 'MEP' },
+  { value: 'STR BIM', label: 'STR BIM' },
+  { value: 'MEP BIM', label: 'MEP BIM' },
+  { value: 'STR Peer Review', label: 'STR Peer Review' },
+  { value: 'MEP Peer Review', label: 'MEP Peer Review' },
   { value: SMEPF, label: 'SMEPF' },
 ];
 const SERVICE_PATTERNS = {
@@ -286,6 +293,12 @@ const SERVICE_PATTERNS = {
   PHE: /\bphe\b|plumb/i,
   FIRE: /\bfire\b|f&ls/i,
   'Peer Review': /peer/i,
+  // 19 Dec 2026: MEP = the HVAC / ELE / PHE patterns combined (word-bounded, so "Telecom" or "Elevation" never match).
+  MEP: /\bmep\b|\bhvac\b|mechanic|\bele\b|electric|\bphe\b|plumb/i,
+  'STR BIM': /bim/i,
+  'MEP BIM': /bim/i,
+  'STR Peer Review': /peer/i,
+  'MEP Peer Review': /peer/i,
 };
 const allocationServiceLabel = (value) => ALLOCATION_SERVICES.find((s) => s.value === value)?.label ?? value;
 
@@ -714,22 +727,27 @@ export default function ProjectDetailPage({ bootstrap }) {
       <Panel title="Client contact details"><div className="field-grid">{[['pmc','PMC'],['peerReview','Peer Review']].map(([key,label])=><div key={key}><b>{label}</b><div>{contacts[key]?.name||(!contacts[key]?.company?'—':'')}</div>{contacts[key]?.company&&<div>{contacts[key].company}</div>}{contacts[key]?.designation&&<div>{contacts[key].designation}</div>}<div>{contacts[key]?.email}</div><div>{contacts[key]?.phone}</div></div>)}</div></Panel>
       {detailsOpen&&<ProjectEdit project={project} onClose={()=>setDetailsOpen(false)}/>}
       {role === 'coordinator' && <ProjectHold key={project._id + ':' + project.status} project={project} />}
-      <Panel title="Scope and services">
-        <DataTable
-          columns={[
-            { key: 'service', label: 'Service', render: (s) => s.service ?? '—' },
-            { key: 'stage', label: 'Stage', render: (s) => s.stage ?? '—' },
-            { key: 'start', label: 'Start date', render: () => '—' },
-            { key: 'status', label: 'Status', render: (s) => (s.currentStatus ? <StatusPill status={s.currentStatus}>{s.currentStatus}</StatusPill> : '—') },
-            { key: 'completed', label: 'Completed', render: () => '—' },
-          ]}
-          rows={stages}
-          emptyText="No services or stages recorded for this project yet."
-        />
-      </Panel>
+      {/* 19 Dec 2026: SPOC does not see Scope and services */}
+      {!isSpoc && (
+        <Panel title="Scope and services">
+          <DataTable
+            columns={[
+              { key: 'service', label: 'Service', render: (s) => s.service ?? '—' },
+              { key: 'stage', label: 'Stage', render: (s) => s.stage ?? '—' },
+              { key: 'start', label: 'Start date', render: () => '—' },
+              { key: 'status', label: 'Status', render: (s) => (s.currentStatus ? <StatusPill status={s.currentStatus}>{s.currentStatus}</StatusPill> : '—') },
+              { key: 'completed', label: 'Completed', render: () => '—' },
+            ]}
+            rows={stages}
+            emptyText="No services or stages recorded for this project yet."
+          />
+        </Panel>
+      )}
 
       <BimSection project={project} />
 
+      {isAdmin ? (
+        <>
       <Panel
         title="Stage status & timing"
         sub="Planned against actual completion, with variance, progress and status — by stage"
@@ -754,9 +772,6 @@ export default function ProjectDetailPage({ bootstrap }) {
           emptyText="No stage status recorded for this project yet."
         />
       </Panel>
-
-      {isAdmin ? (
-        <>
         <Panel title="Revision Logs">
           {revisionsQ.isLoading || drawingsQ.isLoading || stagesQ.isLoading ? (
             <EmptyState text="Loading revision summary…" />
@@ -853,7 +868,7 @@ export default function ProjectDetailPage({ bootstrap }) {
                   {teamLeadOptions.isError && <div role="alert">{teamLeadOptions.error.message} <button type="button" onClick={() => teamLeadOptions.refetch()}>Retry Team Lead list</button></div>}
                   {!teamLeadOptions.isLoading && !teamLeadOptions.isError && !teamLeadCandidates.length && <p>No Team Leads are available.</p>}
                   <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                    {/^peer review$/i.test(String(allocService ?? '').trim())
+                    {/peer review/i.test(String(allocService ?? '').trim())
                       ? 'A Peer Review project is listed under DT Peer Review for the Peer Review team, not in the Team Lead\'s own project list.'
                       : 'A single-service project goes straight to that service\'s Team Lead. No coordinator is needed.'}
                   </p>
@@ -917,6 +932,11 @@ export default function ProjectDetailPage({ bootstrap }) {
         )}
         <PortalAccessPanel projectId={id} initialIds={project.portalUsers ?? []} isAdmin={isAdmin} />
       </Panel>
+      {/* 19 Dec 2026: Santosh (Design Management Head) allocates teams and sees the directory from the project page */}
+      {bootstrap?.capabilities?.designMgmtHead && <>
+        <TeamAllocationPanel key={id} projects={[project]} employees={employeeList} defaultProject={id} />
+        <ProjectDirectoryPanel projectId={id} canDownload={false} />
+      </>}
 
 
 
@@ -956,7 +976,7 @@ export default function ProjectDetailPage({ bootstrap }) {
             <Tabs tabs={DOCUMENT_TABS} active={documentsTab} onChange={setDocumentsTab} />
             {documentsTab === 'directory' && <>
               <div>{isSpoc && <SpocContacts key={id} project={project} />}</div>
-              <ProjectDirectoryPanel projectId={id} canAddMembers={isSpoc} />
+              <ProjectDirectoryPanel projectId={id} canAddMembers={isSpoc} canDownload />
             </>}
             {/* 13 Nov 2026: DBR workflow — TL enters / reviews and forwards, the SPOC
                 shares and records the response, directors see the status. The Soil Report
@@ -1009,7 +1029,7 @@ export default function ProjectDetailPage({ bootstrap }) {
             </>
           )}
 
-          {coord === 'pending' && <SpocFollowUpPanel projectId={id} />}
+          {coord === 'pending' && <SpocFollowUpPanel projectId={id} readOnly title="Pending & follow-up log" />}
           {coord === 'pending' && (
             <Panel title="Pending and follow-up" sub="Open revisions and meeting action items">
               <DataTable
@@ -1099,6 +1119,8 @@ export default function ProjectDetailPage({ bootstrap }) {
 
           {coord === 'peer' && <PeerReviewComments projectId={id} />}
 
+          {/* 19 Dec 2026: S38 — the SPOC logs architect revisions above the log (this branch is SPOC-only). */}
+          {coord === 'revisions' && isSpoc && <SpocArchitectRevisionEntry projectId={id} project={project} />}
           {coord === 'revisions' && revisionLogPanel}
 
           {coord === 'reports' && (

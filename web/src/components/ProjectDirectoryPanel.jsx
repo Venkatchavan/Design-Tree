@@ -22,7 +22,7 @@ const safeName = (value) => String(value ?? '').replace(/[^\w.-]+/g, '_');
 // Automatic Project Directory (09 Dec 2026): common contacts, per-service teams
 // and external contacts, built by the server. canAddMembers (the project's SPOC)
 // adds / removes working members, which are saved on the project directory only.
-export default function ProjectDirectoryPanel({ projectId, canAddMembers = false }) {
+export default function ProjectDirectoryPanel({ projectId, canAddMembers = false, canDownload = false }) {
   const qc = useQueryClient();
   const [service, setService] = useState('');
   const [adding, setAdding] = useState(false);
@@ -111,7 +111,7 @@ export default function ProjectDirectoryPanel({ projectId, canAddMembers = false
         {services.map((s) => <option key={s.service} value={s.service}>{serviceNames([s.service]).join(' + ') || s.service}</option>)}
       </select>
       {canAddMembers && <button type="button" className="approve-btn" onClick={() => { setAdding((v) => !v); setErr(''); }}>{adding ? 'Hide form' : '+ Add working member'}</button>}
-      <button type="button" className="approve-btn" onClick={downloadExcel}>Download Excel</button>
+      {canDownload && <button type="button" className="approve-btn" onClick={downloadExcel}>Download Excel</button>}
     </div>
   );
 
@@ -148,7 +148,7 @@ export default function ProjectDirectoryPanel({ projectId, canAddMembers = false
       {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
 
       <div className="section-label" style={{ marginTop: 12 }}>Common contacts</div>
-      <DataTable columns={[{ key: 'role', label: 'Role' }, ...PERSON_COLUMNS]} rows={data.common.map((r) => ({ ...r, key: r.role }))} emptyText="No common contacts." />
+      <DataTable columns={PERSON_COLUMNS} rows={data.common.map((r, i) => ({ ...r, key: `${r.role}-${i}` }))} emptyText="No common contacts." />
 
       {shownServices.length === 0 && <EmptyState text="No service team has been mapped to this project yet." />}
       {shownServices.map((s) => (
@@ -156,7 +156,6 @@ export default function ProjectDirectoryPanel({ projectId, canAddMembers = false
           <div className="section-label">{s.service}</div>
           <DataTable
             columns={[
-              { key: 'role', label: 'Role' },
               ...PERSON_COLUMNS,
               ...(canAddMembers ? [{ key: 'remove', label: '', render: (r) => r.source === 'spoc' ? <button type="button" className="approve-btn" disabled={save.isPending} onClick={() => removeMember(r)}>Delete</button> : null }] : []),
             ]}

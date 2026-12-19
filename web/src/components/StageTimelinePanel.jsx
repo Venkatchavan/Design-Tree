@@ -54,10 +54,13 @@ function Approval({
   </div>;
 }
 export default function StageTimelinePanel({
-  projectId
+  projectId,
+  showSummaries = true,
+  serviceFilter = false
 }) {
   const qc = useQueryClient();
   const [dialog, setDialog] = useState(null);
+  const [svc, setSvc] = useState('');
   const list = useQuery({
     queryKey: ['stage-approvals', projectId],
     queryFn: () => billingApi.timeline(projectId),
@@ -87,7 +90,8 @@ export default function StageTimelinePanel({
       } else setDialog(null);
     }
   });
-  const rows = list.data?.items ?? [],
+  const allRows = list.data?.items ?? [],
+    rows = serviceFilter && svc ? allRows.filter(r => r.service === svc) : allRows,
     summaries = list.data?.summaries ?? [];
   function openPlan(row) {
     save.reset();
@@ -170,12 +174,14 @@ export default function StageTimelinePanel({
     return '—';
   }
   const duration = dialog?.mode === 'plan' ? calendarDays(dialog.plannedCompletion, dialog.startDate) : null;
-  return <Panel title="Stage completion approvals" sub="The TL / PTL sets each stage's start and target completion dates (visible to the whole project team) and marks the stage Started / In progress / Completed → the assigned SPOC approves, which completes the stage and emails Billing. Dates and variance use calendar days.">
+  // 19 Dec 2026: the project-detail approvals table drops the summary chips and gets a Service dropdown.
+  const svcActions = serviceFilter ? <select className="filter-select" aria-label="Service" value={svc} onChange={e => setSvc(e.target.value)}><option value="">Services: all</option>{[...new Set(allRows.map(r => r.service))].map(s => <option key={s} value={s}>{s}</option>)}</select> : undefined;
+  return <Panel title="Stage completion approvals" actions={svcActions} sub="The TL / PTL sets each stage's start and target completion dates (visible to the whole project team) and marks the stage Started / In progress / Completed → the assigned SPOC approves, which completes the stage and emails Billing. Dates and variance use calendar days.">
     {list.isLoading && <p role="status">Loading stage timeline…</p>}
     {list.isError && <p role="alert">{list.error.message}</p>}
     {save.isError && !dialog && <p role="alert">{save.error.message}</p>}
     {/* Per-service summary strip (one per service), styled so it never reads as a table row. */}
-    {summaries.length > 0 && <div className="stage-summaries">{summaries.map(s => <div key={s.service} className="stage-summary" role="group" aria-label={`${s.service} stage summary`}>
+    {showSummaries && summaries.length > 0 && <div className="stage-summaries">{summaries.map(s => <div key={s.service} className="stage-summary" role="group" aria-label={`${s.service} stage summary`}>
       <span className="stage-summary-service">{s.service}</span>
       {[['Stages completed', `${s.completed} / ${s.total}`], ['On time / early', s.onTime], ['Delayed', s.delayed], ['Net variance', `${s.netVariance} d`], ['Original baseline', `${s.baselineNetVariance} d`], ['Current stage', `${s.currentStage ? stageShort(s.currentStage) : 'All completed'}${s.currentStatus && s.currentStatus !== '—' ? ` · ${s.currentStatus}` : ''}`]].map(([label, value]) => <span key={label} className="stage-summary-stat"><span>{label}</span><b>{value}</b></span>)}
     </div>)}</div>}

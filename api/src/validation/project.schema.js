@@ -202,7 +202,7 @@ export const activateProjectSchema = z
     noSpoc: z.boolean().optional(),
     services: z.array(z.string().trim()).optional(),
     // Single-service project: the service and its Team Lead (no coordinator).
-    service: z.enum(['STR', 'HVAC', 'ELE', 'PHE', 'FIRE', 'Peer Review']).optional(),
+    service: z.enum(['STR', 'HVAC', 'ELE', 'PHE', 'FIRE', 'Peer Review', 'MEP', 'STR BIM', 'MEP BIM', 'STR Peer Review', 'MEP Peer Review']).optional(),
     teamLead: objectId.optional(),
   })
   .strict()

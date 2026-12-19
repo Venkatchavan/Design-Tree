@@ -50,6 +50,9 @@ export async function buildDirectory(projectId) {
   const common = [
     await loginPerson('Managing Director', leaders.find(u => u.role === 'founding_director')),
     await loginPerson('Jt. Managing Director', leaders.find(u => u.role === 'working_director')),
+    // 19 Dec 2026: the two Directors are listed after the Jt. Managing Director (static rows, no lookup).
+    person('Director', null, { name: 'B.E. Pruthviraj', designation: 'Director', email: 'pruthviraj@designtreeconsultants.com' }),
+    person('Director', null, { name: 'B. Manjunath', designation: 'Director', email: 'manjunath@designtreeconsultants.com' }),
     await loginPerson('Design Management Head', designMgmt.find(u => STAGE_FINAL_APPROVER_EMAILS.includes(u.email)) ?? designMgmt[0]),
     person('Project SPOC', lookup(spocId)),
   ];

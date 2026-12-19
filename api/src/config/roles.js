@@ -273,7 +273,6 @@ export const NAV_BY_ROLE = {
     { view: 'employee-support' },
     { view: 'my-coordination' },
     { view: 'meetings', label: 'Meetings' },
-    { view: 'peer-review-comments' },
   ],
   engineer_drafter: [
     { view: 'transmittal-log' },
@@ -338,7 +337,6 @@ export const NAV_BY_ROLE = {
     { view: 'update-work-progress' },
     { view: 'leave-travel' },
     { view: 'meetings' },
-    { view: 'tl-mapping' },
     { view: 'employee-support' },
   ],
   finance: [
@@ -431,8 +429,6 @@ export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerRe
   if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });
   // 04 Dec 2026: Structural AD / TD / ATD / PTL / TL / Sr. TL and the QS department (per login).
   if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation' });
-  // Santosh (Technical Director - Design Management, by login email) maps Team Leads per service.
-  if (designMgmtHead && !items.some((i) => i.view === 'tl-mapping')) items.push({ view: 'tl-mapping' });
   // Admin allotters holding the Peer Review role keep the Peer Review dashboard.
   if (peerDashboard) items = items.map((i) => (i.view === 'my-work' && i.label === 'Dashboard' ? { view: 'peer-dashboard', label: 'Dashboard' } : i));
   // The DT Peer Review team logs its daily work from the left nav (27 Nov 2026).
