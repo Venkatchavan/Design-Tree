@@ -12,6 +12,8 @@ import {
   setPendingLogout,
 } from '../lib/session.js';
 import Modal from './Modal.jsx';
+// 19 Dec 2026: late / extra-hours reasons must be real words, not "." or "!!".
+import { isMeaningfulReason, reasonMessage } from '../lib/reasonText.js';
 
 export const MAN_HOUR_NOTE = 'Man-hour entry is mandatory before you sign out.';
 
@@ -108,16 +110,16 @@ export default function SignOutButton({ user, roleKey, className = 'nav-item' })
   }
 
   async function saveAttendAndLogout() {
-    if (needLate && !lateReason.trim()) {
-      setAttendErr('A reason is required for signing in after 9:45.');
+    if (needLate && !isMeaningfulReason(lateReason)) {
+      setAttendErr(reasonMessage(lateReason, 'A reason is required for signing in after 9:45.'));
       return;
     }
     if (needEarly && !earlyReason.trim()) {
       setAttendErr('A reason is required for signing out before 8 hours.');
       return;
     }
-    if (needExtra && !extraReason.trim()) {
-      setAttendErr('A reason is required for working beyond 8 hours.');
+    if (needExtra && !isMeaningfulReason(extraReason)) {
+      setAttendErr(reasonMessage(extraReason, 'A reason is required for working beyond 8 hours.'));
       return;
     }
     setAttendErr('');

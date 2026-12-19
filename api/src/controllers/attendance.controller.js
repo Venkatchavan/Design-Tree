@@ -15,6 +15,8 @@ import { Employee } from '../models/Employee.js';
 import { User } from '../models/User.js';
 import { approverScope, approverUserIdsFor } from '../utils/approverScope.js';
 import { notify, userIdsForEmployees } from '../models/Notification.js';
+// 19 Dec 2026: late / extra-hours reasons must be real words, not "." or "!!".
+import { REASON_MESSAGE, isMeaningfulReason, reasonMessage } from '../utils/reasonText.js';
 
 const reasonSchema = z
   .object({
@@ -219,8 +221,8 @@ export async function saveReason(req, res, next) {
     if (!doc?.loginAt) return res.status(400).json({ message: 'No sign-in recorded today.' });
     let requested = false;
     if (parsed.data.lateReason !== undefined && needsLateReason(doc)) {
-      if (!parsed.data.lateReason.trim()) {
-        return res.status(400).json({ message: 'A reason is required for signing in after 9:45.' });
+      if (!isMeaningfulReason(parsed.data.lateReason)) {
+        return res.status(400).json({ message: reasonMessage(parsed.data.lateReason, 'A reason is required for signing in after 9:45.') });
       }
       doc.lateReason = parsed.data.lateReason.trim();
     } else if (parsed.data.lateReason !== undefined) {
@@ -233,8 +235,8 @@ export async function saveReason(req, res, next) {
       doc.earlyLogoutReason = parsed.data.earlyLogoutReason.trim();
     }
     if (parsed.data.extraHoursReason !== undefined && needsExtraHoursReason(doc)) {
-      if (!parsed.data.extraHoursReason.trim()) {
-        return res.status(400).json({ message: `A reason is required for working beyond ${EXTRA_HOURS_THRESHOLD} hours.` });
+      if (!isMeaningfulReason(parsed.data.extraHoursReason)) {
+        return res.status(400).json({ message: reasonMessage(parsed.data.extraHoursReason, `A reason is required for working beyond ${EXTRA_HOURS_THRESHOLD} hours.`) });
       }
       recordExtraHours(doc, parsed.data.extraHoursReason, req.user.id);
       requested = true;

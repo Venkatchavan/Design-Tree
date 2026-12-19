@@ -15,6 +15,8 @@ import {
 } from '../config/attendance.js';
 import { AttendanceDay } from '../models/AttendanceDay.js';
 import { notifyExtraHoursRequest, recordExtraHours, recordLogin, refreshExtraHours } from './attendance.controller.js';
+// 19 Dec 2026: late / extra-hours reasons must be real words, not "." or "!!".
+import { REASON_MESSAGE, isMeaningfulReason, reasonMessage } from '../utils/reasonText.js';
 
 const INVALID_MSG =
   "That email and password don't match our records. Try again.";
@@ -123,9 +125,9 @@ export async function logout(req, res, next) {
           let requested = false;
           if (!doc.extraHoursReason?.trim()) {
             const reason = body.extraHoursReason?.trim?.() ?? '';
-            if (!reason) {
+            if (!isMeaningfulReason(reason)) {
               return res.status(400).json({
-                message: 'A reason is required for working on a Sunday or holiday.',
+                message: reasonMessage(reason, 'A reason is required for working on a Sunday or holiday.'),
                 code: 'EXTRA_HOURS_REASON_REQUIRED',
                 durationHours: Math.round(((now.getTime() - new Date(doc.loginAt).getTime()) / 3600000) * 10) / 10,
               });
@@ -148,9 +150,9 @@ export async function logout(req, res, next) {
             isLateLogin(new Date(doc.loginAt))
           ) {
             const reason = body.lateReason?.trim?.() ?? '';
-            if (!reason) {
+            if (!isMeaningfulReason(reason)) {
               return res.status(400).json({
-                message: 'A reason is required for signing in after 9:45.',
+                message: reasonMessage(reason, 'A reason is required for signing in after 9:45.'),
                 code: 'LATE_REASON_REQUIRED',
               });
             }
@@ -179,10 +181,10 @@ export async function logout(req, res, next) {
           // Beyond 8 hours: ask why, then queue it for the reporting TL / PTL.
           if (durationHrs > EXTRA_HOURS_THRESHOLD && !doc.extraHoursReason?.trim()) {
             const reason = body.extraHoursReason?.trim?.() ?? '';
-            if (!reason) {
+            if (!isMeaningfulReason(reason)) {
               await doc.save().catch(() => {});
               return res.status(400).json({
-                message: `A reason is required for working beyond ${EXTRA_HOURS_THRESHOLD} hours.`,
+                message: reasonMessage(reason, `A reason is required for working beyond ${EXTRA_HOURS_THRESHOLD} hours.`),
                 code: 'EXTRA_HOURS_REASON_REQUIRED',
                 durationHours: Math.round(durationHrs * 10) / 10,
               });

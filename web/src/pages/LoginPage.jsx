@@ -8,6 +8,8 @@ import Modal from '../components/Modal.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
 import LoginScene from './LoginScene.jsx';
 import LoginEye from './LoginEye.jsx';
+// 19 Dec 2026: late reasons must be real words, not "." or "!!".
+import { isMeaningfulReason, reasonMessage } from '../lib/reasonText.js';
 
 export default function LoginPage({ notice = '' }) {
   const queryClient = useQueryClient();
@@ -41,8 +43,8 @@ export default function LoginPage({ notice = '' }) {
   });
 
   async function saveLateReason() {
-    if (!lateReason.trim()) {
-      setLateErr('A reason is required for signing in after 9:45.');
+    if (!isMeaningfulReason(lateReason)) {
+      setLateErr(reasonMessage(lateReason, 'A reason is required for signing in after 9:45.'));
       return;
     }
     setLateErr('');

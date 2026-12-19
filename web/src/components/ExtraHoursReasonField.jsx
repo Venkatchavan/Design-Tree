@@ -2,6 +2,9 @@
 // never hidden. Required once the day passes the threshold, or for any work
 // on a Sunday. The reason goes to the reporting TL / PTL / head, who approves
 // or declines it with a reason of their own (Extra-hours approvals).
+// 19 Dec 2026: extra-hours reasons must be real words, not "." or "!!".
+import { REASON_MESSAGE, isMeaningfulReason } from '../lib/reasonText.js';
+
 export const EXTRA_HOURS_AT = 8;
 
 export function isSundayKey(dateKey) {
@@ -47,6 +50,11 @@ export default function ExtraHoursReasonField({ value, onChange, dayTotal = 0, l
       <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 4 }}>
         {why} Your team lead approves or declines it with a reason.
       </div>
+      {String(value ?? '').trim() && !isMeaningfulReason(value) ? (
+        <div role="alert" style={{ fontSize: 12, color: 'var(--destructive, #b42318)', marginTop: 4 }}>
+          {REASON_MESSAGE}
+        </div>
+      ) : null}
     </div>
   );
 }

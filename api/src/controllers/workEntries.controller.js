@@ -16,6 +16,8 @@ import {
 import { User } from '../models/User.js';
 import { directorTeams } from '../utils/directorTeams.js';
 import { reportingEmployeeIds } from '../utils/reportingEmployees.js';
+// 19 Dec 2026: extra-hours reasons must be real words, not "." or "!!".
+import { REASON_MESSAGE, isMeaningfulReason, reasonMessage } from '../utils/reasonText.js';
 
 // Roles that use the simple hours + notes update form (no project picker): the
 // controller falls back to the login email's employee and the Internal /
@@ -166,15 +168,15 @@ export async function createWorkEntry(req, res, next) {
         (parsed.data.otherHours ?? []).reduce((s, o) => s + (o.hours ?? 0), 0);
       if (
         existingTotal + newTotal > EXTRA_HOURS_THRESHOLD &&
-        !parsed.data.extraHoursReason?.trim()
+        !isMeaningfulReason(parsed.data.extraHoursReason)
       ) {
         return res.status(400).json({
-          message: `A reason is required for extra hours (over ${EXTRA_HOURS_THRESHOLD}h in a day).`,
+          message: reasonMessage(parsed.data.extraHoursReason, `A reason is required for extra hours (over ${EXTRA_HOURS_THRESHOLD}h in a day).`),
         });
       }
       // Any work on a Sunday / holiday is extra hours and needs a reason.
-      if (!workingDay && !parsed.data.extraHoursReason?.trim()) {
-        return res.status(400).json({ message: 'A reason is required for working on a Sunday or holiday.' });
+      if (!workingDay && !isMeaningfulReason(parsed.data.extraHoursReason)) {
+        return res.status(400).json({ message: reasonMessage(parsed.data.extraHoursReason, 'A reason is required for working on a Sunday or holiday.') });
       }
       const dayTotal = existingTotal + newTotal;
       if (parsed.data.extraHoursReason?.trim() && (!workingDay || dayTotal > EXTRA_HOURS_THRESHOLD)) {
