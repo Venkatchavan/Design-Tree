@@ -1048,7 +1048,8 @@ function AttendanceSection({ meeting, held, canManage = false, onSaved, notify }
           <div className="form-label" style={{ marginBottom: 6 }}>Record absent employees</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: 2, minWidth: 180 }}>
-              <EmployeeSelect employees={pickable} value={absEmp} onChange={(e) => setAbsEmp(e.target.value)} placeholder="Select employee" />
+              {/* 19 Dec 2026: the picker needs its options, or the SPOC absentee list is always empty. */}
+              <EmployeeSelect employees={pickable} className="filter-select" style={{ width: '100%' }} aria-label="Absent employee" value={absEmp} onChange={(e) => setAbsEmp(e.target.value)}><option value="">Select employee</option>{pickable.map((e) => { const v = String(e._id ?? e.id ?? ''); return <option key={v} value={v}>{empName(e)}</option>; })}</EmployeeSelect>
             </div>
             <button type="button" className="approve-btn" onClick={() => {
               const e = pickable.find((x) => String(x._id ?? x.id ?? '') === absEmp);
