@@ -24,6 +24,8 @@ import { isTraveller } from '../utils/travelScope.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { requireRole } from '../middlewares/requireRole.js';
 import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
+import { expandServiceCodes } from '../config/services.js';
+import { User } from '../models/User.js';
 
 const router = Router();
 
@@ -35,6 +37,12 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   const dtPr = await dtPrAccess(req.user);
   const qsAccess = await qsAllocationAccess(req.user);
   const leads = await serviceLeads(req.user);
+  // 19 Dec 2026: team leads only see and edit their own service's project tabs.
+  const loginUser = await User.findById(req.user.id).select('employee').populate('employee', 'department headOfDepartments').lean();
+  const emp = loginUser?.employee;
+  const ownServices = emp
+    ? [...new Set(expandServiceCodes([emp.department, ...(emp.headOfDepartments ?? [])]).filter(Boolean).map((c) => (c === 'QA/QC' ? 'QAQC' : c)))]
+    : [];
   const role = req.user.role;
   const travelManager = TRAVEL_MANAGER_ROLES.includes(role);
   const traveller = !travelManager && ['client', 'architect', 'superuser'].indexOf(role) < 0
@@ -58,7 +66,8 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   // 15 Dec 2026: QA/QC TL, QS Head and BIM TL logins land on their service dashboard.
   const home = role === 'peer_reviewer' && dtPr.allot ? 'peer-dashboard'
-    : leads.qaqcLead ? 'qaqc-tl'
+    // 19 Dec 2026: BNC (qaqc_head) is an approver via the email list but keeps his own home page.
+    : leads.qaqcLead && role !== 'qaqc_head' ? 'qaqc-tl'
     : leads.qsHead ? 'qs-head-dashboard'
     : leads.bimLead ? 'bim-tl'
     : homeView(role);
@@ -71,6 +80,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     capabilities: {
       designTeam: designAccess.designTeam,
       designMgmtHead,
+      ownServices,
       stageTimeline: canAccess(role, 'stage-timeline'),
       // KPI dropdown rows link to project pages only for logins that can open them.
       projectDetail: canAccess(role, 'project-detail'),

@@ -30,8 +30,10 @@ const COUNT_FIELDS = {
   ],
 };
 
-export default function ServiceTeamPanel({ projectId, service, dashboard, principalTeamLeads, role, gbsSteps = [], readOnly = false }) {
-  const canWrite = WRITER_ROLES.has(role) && !readOnly;
+export default function ServiceTeamPanel({ projectId, service, dashboard, principalTeamLeads, role, gbsSteps = [], readOnly = false, ownServices = [] }) {
+  // 19 Dec 2026: a team lead outside BIM / GBS cannot edit that service's details.
+  const tlNotOwn = ['team_lead', 'assoc_technical_director'].includes(role) && !ownServices.includes(service);
+  const canWrite = WRITER_ROLES.has(role) && !readOnly && !tlNotOwn;
   const qc = useQueryClient();
   const [draft, setDraft] = useState(null);
   const d = dashboard ?? {};

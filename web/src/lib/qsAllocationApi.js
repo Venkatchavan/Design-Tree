@@ -4,6 +4,7 @@ import { request } from './api.js';
 export const qsAllocationApi = {
   meta: () => request('/api/qs-allocations/meta'),
   projects: () => request('/api/qs-allocations/projects'),
+  byProject: (projectId) => request(`/api/qs-allocations/project/${projectId}`),
   list: () => request('/api/qs-allocations'),
   create: (body) => request('/api/qs-allocations', { method: 'POST', body: JSON.stringify(body) }),
   setStatus: (id, body) => request(`/api/qs-allocations/${id}/status`, { method: 'POST', body: JSON.stringify(body) }),

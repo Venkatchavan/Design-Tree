@@ -44,10 +44,12 @@ function weekLabel(r) {
   return fmtDashDate(r.weekStart);
 }
 
-export default function QaqcServicePanel({ projectId, codes, dashboard, principalTeamLeads, visits, discrepancies, weeklyRows, role, readOnly = false }) {
+export default function QaqcServicePanel({ projectId, codes, dashboard, principalTeamLeads, visits, discrepancies, weeklyRows, role, readOnly = false, ownServices = [] }) {
   const d = dashboard ?? {};
-  const canEdit = DASHBOARD_WRITERS.has(role) && !readOnly;
-  const canAlerts = ALERT_WRITERS.has(role) && !readOnly;
+  // 19 Dec 2026: a team lead outside QA/QC cannot edit the QAQC team or alerts.
+  const tlNotQaqc = ['team_lead', 'assoc_technical_director'].includes(role) && !ownServices.includes('QAQC');
+  const canEdit = DASHBOARD_WRITERS.has(role) && !readOnly && !tlNotQaqc;
+  const canAlerts = ALERT_WRITERS.has(role) && !readOnly && !tlNotQaqc;
   const qc = useQueryClient();
   const [tab, setTab] = useState('overview');
   const [draft, setDraft] = useState(null);
@@ -169,9 +171,10 @@ export default function QaqcServicePanel({ projectId, codes, dashboard, principa
 
       {tab === 'overview' && (
         <>
-          <div className="kpi-grid cols-3">
-            <KpiCard label="No. of visits" value={visits.length} accent="blueprint" />
-            <KpiCard label="Additional visits" value={additionalCount} accent="teal" />
+          {/* 19 Dec 2026: the SPOC sees only the drawing-issues count. */}
+          <div className={`kpi-grid ${role === 'coordinator' ? 'cols-1' : 'cols-3'}`} style={role === 'coordinator' ? { gridTemplateColumns: '1fr' } : undefined}>
+            {role !== 'coordinator' && <KpiCard label="No. of visits" value={visits.length} accent="blueprint" />}
+            {role !== 'coordinator' && <KpiCard label="Additional visits" value={additionalCount} accent="teal" />}
             <KpiCard label="Drawing issues found" value={issueCount} accent="rust" />
           </div>
           <Panel title="Recent site visits">

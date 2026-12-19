@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Panel from './Panel.jsx';
-import Tabs from './Tabs.jsx';
 import DataTable from './DataTable.jsx';
-import KpiCard from './KpiCard.jsx';
 import Field from './Field.jsx';
 import StatusPill from './StatusPill.jsx';
 import { serviceDashboardApi, workItemApi } from '../lib/functionsApi.js';
 import { dateInput, fmtDashDate } from '../lib/dates.js';
 import { principalLeadRows } from '../lib/projectRoster.js';
+import { qsAllocationApi } from '../lib/qsAllocationApi.js';
 
 // Mirrors the server write lists; superusers pass server-side.
 const DASHBOARD_WRITERS = new Set([
@@ -34,11 +33,6 @@ const ITEM_WRITERS = new Set([
 
 const WORK_ITEM_TYPES = ['BOQ', 'BBS'];
 const WORK_ITEM_STATUSES = ['Approved', 'Revision required', 'Pending review', 'Awaiting info'];
-const QS_TABS = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'worklog', label: 'Work log' },
-  { key: 'review', label: 'Team lead review' },
-];
 const EMPTY_ITEM = { wuNo: '', type: 'BOQ', activity: '', subActivity: '', progressPct: '', status: 'Pending review', waitingOn: '', date: '', notes: '' };
 const EMPTY_REV = { name: '', date: '', reason: '', preparedBy: '', approvedBy: '', document: '' };
 
@@ -50,12 +44,13 @@ const num = (v) => (v === '' || v == null ? undefined : Number(v));
 
 // areaOnly: Admin's view — just the BOQ / work-order area figures and the area revision
 // history (with the editor), without the QS team and work-item tabs.
-export default function QsServicePanel({ projectId, codes = [], dashboard, principalTeamLeads, workItems, role, readOnly = false, areaOnly = false }) {
+export default function QsServicePanel({ projectId, codes = [], dashboard, principalTeamLeads, workItems, role, readOnly = false, areaOnly = false, ownServices = [] }) {
   const d = dashboard ?? {};
-  const canEdit = DASHBOARD_WRITERS.has(role) && !readOnly;
-  const canItems = ITEM_WRITERS.has(role) && !readOnly;
+  // 19 Dec 2026: a team lead who is not in QS cannot edit QS details or work items.
+  const tlNotQs = ['team_lead', 'assoc_technical_director'].includes(role) && !ownServices.includes('QS');
+  const canEdit = DASHBOARD_WRITERS.has(role) && !readOnly && !tlNotQs;
+  const canItems = ITEM_WRITERS.has(role) && !readOnly && !tlNotQs;
   const qc = useQueryClient();
-  const [tab, setTab] = useState('overview');
   const [draft, setDraft] = useState(null);
   const [revDraft, setRevDraft] = useState(EMPTY_REV);
   const [itemForm, setItemForm] = useState(null);
@@ -77,18 +72,15 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
       invalidateItems();
     },
   });
-  const updateItem = useMutation({
-    mutationFn: ({ id, body }) => workItemApi.update(id, body),
-    onSuccess: invalidateItems,
-  });
 
   const items = workItems ?? [];
   const byWu = [...items].sort((a, b) => String(a.wuNo).localeCompare(String(b.wuNo)));
-  const recent = [...items].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))).slice(0, 4);
-  const queue = byWu.filter((i) => i.status !== 'Approved');
-  const approvedCount = items.filter((i) => i.status === 'Approved').length;
-  const attentionCount = items.filter((i) => ['Revision required', 'Awaiting info'].includes(i.status)).length;
-  const pendingCount = items.filter((i) => i.status === 'Pending review').length;
+  // 19 Dec 2026: read-only feed of what the QS team logged on their dashboard for this project.
+  const { data: qsFeed } = useQuery({
+    queryKey: ['qs-allocations-project', projectId],
+    queryFn: () => qsAllocationApi.byProject(projectId),
+    enabled: !areaOnly && !!projectId,
+  });
 
   const ptl = principalLeadRows(principalTeamLeads)
     .filter((t) => codes.includes(String(t.service ?? '')))
@@ -188,7 +180,7 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
   }
 
   const error =
-    saveDash.error?.message ?? createItem.error?.message ?? updateItem.error?.message;
+    saveDash.error?.message ?? createItem.error?.message;
 
   return (
     <>
@@ -304,6 +296,7 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
       </Panel>
       )}
 
+      {areaOnly && (
       <Panel title="BOQ built-up area" sub="Entered by QS once quantities are finalized">
         <div className="field-grid">
           <Field label="BOQ built-up area" value={d.boqBuiltUpArea != null ? fmtSq(d.boqBuiltUpArea) : null} />
@@ -318,7 +311,9 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
           <p style={{ fontSize: 13.5, marginTop: 12 }}>Flagged to admin for billing review</p>
         )}
       </Panel>
+      )}
 
+      {areaOnly && (
       <Panel title="Area statement history">
         <div className="field-grid">
           <Field label="Initial area" value={fmtSq(d.initialArea)} />
@@ -348,34 +343,9 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
           </p>
         )}
       </Panel>
-
-      {!areaOnly && <Tabs tabs={QS_TABS} active={tab} onChange={setTab} />}
-
-      {!areaOnly && tab === 'overview' && (
-        <>
-          <div className="kpi-grid cols-4">
-            <KpiCard label="Total work items" value={items.length} accent="blueprint" />
-            <KpiCard label="Approved" value={approvedCount} accent="forest" />
-            <KpiCard label="Needs attention" value={attentionCount} accent="rust" />
-            <KpiCard label="Pending review" value={pendingCount} accent="amber" />
-          </div>
-          <Panel title="Recent work updates">
-            <DataTable
-              columns={[
-                { key: 'wuNo', label: 'WI no.', render: (r) => r.wuNo },
-                { key: 'activity', label: 'Activity', render: (r) => r.activity || '—' },
-                { key: 'progress', label: '%', render: (r) => (r.progressPct != null ? `${r.progressPct}%` : '—') },
-                { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status}>{statusLabel(r)}</StatusPill> },
-                { key: 'date', label: 'Date', render: (r) => fmtDashDate(r.date, '2-digit') },
-              ]}
-              rows={recent}
-              emptyText="No work items recorded for this project yet."
-            />
-          </Panel>
-        </>
       )}
 
-      {!areaOnly && tab === 'worklog' && (
+      {!areaOnly && (
         <Panel title="Work log" sub="All logged BOQ and BBS work items for this project">
           {canItems && !itemForm && (
             <button type="button" className="approve-btn" style={{ marginBottom: 12 }} onClick={() => setItemForm(true)}>
@@ -452,33 +422,25 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
         </Panel>
       )}
 
-      {!areaOnly && tab === 'review' && (
-        <Panel title="Team lead review queue" sub={`${ptl || 'Principal team lead'} to review`}>
+      {!areaOnly && (
+        <Panel title="Updates from QS dashboard" sub="Read-only: allocations and the latest QS team update for this project">
           <DataTable
             columns={[
-              { key: 'wuNo', label: 'WI no.', render: (r) => r.wuNo },
-              { key: 'activity', label: 'Activity', render: (r) => r.activity || '—' },
-              { key: 'notes', label: 'Notes', render: (r) => r.notes || '—' },
+              { key: 'number', label: 'No.', render: (r) => r.number || '—' },
+              { key: 'stage', label: 'Stage', render: (r) => r.stage || '—' },
+              { key: 'status', label: 'Status', render: (r) => (r.status ? <StatusPill status={r.status}>{r.status}</StatusPill> : '—') },
+              { key: 'team', label: 'QS team', render: (r) => [r.qsHeadName, ...(r.qsTeam ?? [])].filter(Boolean).join(', ') || '—' },
+              { key: 'target', label: 'Target', render: (r) => fmtDashDate(r.targetSubmissionDate, '2-digit') },
               {
-                key: 'status',
-                label: 'Status',
-                render: (r) =>
-                  canItems ? (
-                    <select
-                      className="filter-select"
-                      value={r.status}
-                      disabled={updateItem.isPending}
-                      onChange={(e) => updateItem.mutate({ id: r._id, body: { status: e.target.value } })}
-                    >
-                      {WORK_ITEM_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  ) : (
-                    statusLabel(r)
-                  ),
+                key: 'last',
+                label: 'Last update',
+                render: (r) => (r.lastUpdate
+                  ? `${fmtDashDate(r.lastUpdate.at, '2-digit')}${r.lastUpdate.byName ? ` · ${r.lastUpdate.byName}` : ''}${r.lastUpdate.note ? ` — ${r.lastUpdate.note}` : ''}`
+                  : '—'),
               },
             ]}
-            rows={queue}
-            emptyText="Nothing waiting for team lead review."
+            rows={qsFeed?.items ?? []}
+            emptyText="No QS dashboard updates for this project yet."
           />
         </Panel>
       )}

@@ -167,6 +167,41 @@ export async function list(req, res, next) {
   } catch (err) { return next(err); }
 }
 
+// GET /api/qs-allocations/project/:projectId — project QS updates for the QS tab.
+export async function byProject(req, res, next) {
+  try {
+    const projectId = String(req.params.projectId ?? '');
+    if (!OID.test(projectId)) return res.status(404).json({ message: 'Project not found.' });
+    const ids = await projectScopeIds(req.user);
+    if (Array.isArray(ids) && !ids.includes(projectId)) return res.status(404).json({ message: 'Project not found.' });
+    const project = await Project.findById(projectId).select('_id').lean();
+    if (!project) return res.status(404).json({ message: 'Project not found.' });
+    const rows = await QsAllocation.find({ project: projectId })
+      .sort({ updatedAt: -1 })
+      .populate('qsHead', 'firstName middleName lastName empId')
+      .populate('qsTeam', 'firstName middleName lastName empId')
+      .lean();
+    const items = rows.map((r) => {
+      const log = r.log ?? [];
+      const last = log[log.length - 1];
+      return {
+        number: r.number,
+        stage: r.stage,
+        status: r.status,
+        qsHeadName: (r.qsHead?.firstName ? empName(r.qsHead) : '') || r.qsHeadName || '',
+        qsTeam: (r.qsTeam ?? []).map(empName),
+        targetSubmissionDate: r.targetSubmissionDate ?? null,
+        requiredBy: r.requiredBy ?? null,
+        updatedAt: r.updatedAt ?? null,
+        lastUpdate: last
+          ? { at: last.at ?? null, byName: last.byName ?? '', action: last.action ?? '', toStatus: last.toStatus ?? '', note: last.note ?? '' }
+          : null,
+      };
+    });
+    return res.json({ items });
+  } catch (err) { return next(err); }
+}
+
 // POST /api/qs-allocations
 export async function create(req, res, next) {
   try {

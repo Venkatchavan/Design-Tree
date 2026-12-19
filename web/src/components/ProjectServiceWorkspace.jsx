@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Panel from './Panel.jsx';
 import DataTable from './DataTable.jsx';
 import Tabs from './Tabs.jsx';
@@ -11,6 +12,7 @@ import PeerReviewComments from './PeerReviewComments.jsx';
 import SpocFollowUpPanel from './SpocFollowUpPanel.jsx';
 import ClientRfiPanel from './ClientRfiPanel.jsx';
 import DbrWorkflowPanel from './DbrWorkflowPanel.jsx';
+import { bootstrapApi } from '../lib/api.js';
 
 export const SERVICE_TABS = [
   { key: 'structural', label: 'Structural', codes: ['STR', 'Structural', 'Structure'], kind: 'design', dash: 'STR' },
@@ -131,8 +133,11 @@ function ServiceOverview({
   drawingAcks = new Set(),
   workItems = [],
   meetings = [],
+  ownServices = [],
+  tlReadOnly = false,
 }) {
-  const leadershipReadOnly = ['founding_director','working_director','executive_director'].includes(role);
+  // 19 Dec 2026: a team lead on another service's tab is read-only.
+  const leadershipReadOnly = ['founding_director','working_director','executive_director'].includes(role) || tlReadOnly;
   const codes = service.codes;
   const svcDrawings = drawings.filter((d) => codes.includes(String(d.service ?? '')));
   const kind = service.kind;
@@ -205,6 +210,7 @@ function ServiceOverview({
           dashboard={serviceDashboards.find((d) => d.service === 'BIM')}
           principalTeamLeads={project.principalTeamLeads}
           role={role}
+          ownServices={ownServices}
           readOnly={leadershipReadOnly}
         />
         <ServiceMeetingsPanel service={service} meetings={meetings} />
@@ -227,6 +233,7 @@ function ServiceOverview({
             principalTeamLeads={project.principalTeamLeads}
             workItems={workItems}
             role={role}
+            ownServices={ownServices}
             readOnly
           />
           {subTabs && <VariationsPanel projectId={project._id} variations={variations} serviceDashboards={serviceDashboards} />}
@@ -242,6 +249,7 @@ function ServiceOverview({
           principalTeamLeads={project.principalTeamLeads}
           workItems={workItems}
           role={role}
+          ownServices={ownServices}
           readOnly={leadershipReadOnly}
         />
         {subTabs && <VariationsPanel projectId={project._id} variations={variations} serviceDashboards={serviceDashboards} />}
@@ -262,6 +270,7 @@ function ServiceOverview({
           discrepancies={discrepancies}
           weeklyRows={weeklyRows}
           role={role}
+          ownServices={ownServices}
           readOnly={role === 'technical_director' || leadershipReadOnly}
         />
         {role !== 'technical_director' && (
@@ -295,6 +304,7 @@ function ServiceOverview({
           principalTeamLeads={project.principalTeamLeads}
           role={role}
           gbsSteps={gbsItem?.steps ?? []}
+          ownServices={ownServices}
           readOnly={leadershipReadOnly}
         />
         <ServiceMeetingsPanel service={service} meetings={meetings} />
@@ -307,13 +317,21 @@ function ServiceOverview({
 
 // With subTabs (every login except the SPOC) each service page opens on its Overview and
 // adds Peer review, Pending & follow-up, RFI log and, for design services, DBR & Soil report.
+const TL_SCOPED = ['team_lead', 'assoc_technical_director'];
+
 export default function ProjectServiceWorkspace(props) {
   const { service, project, role = '', teamBundle, subTabs = false } = props;
   const [sub, setSub] = useState('overview');
-  if (!subTabs || service.kind === 'peer') return <ServiceOverview {...props} />;
+  // 19 Dec 2026: a TL gets the full workspace only on their own service's tab.
+  const { data: boot } = useQuery({ queryKey: ['bootstrap'], queryFn: bootstrapApi, staleTime: 60_000 });
+  const own = boot?.capabilities?.ownServices ?? [];
+  const isOwn = !TL_SCOPED.includes(role) || own.length === 0
+    || [service.dash, ...(service.codes ?? [])].some((c) => c && own.includes(c));
+  const scoped = { ownServices: own, tlReadOnly: !isOwn };
+  if (!subTabs || service.kind === 'peer') return <ServiceOverview {...props} {...scoped} />;
   const projectId = project._id;
   const isDesign = service.kind === 'design';
-  const tabs = [
+  const tabs = !isOwn ? [{ key: 'overview', label: 'Overview' }] : [
     { key: 'overview', label: 'Overview' },
     { key: 'peer', label: 'Peer review' },
     { key: 'pending', label: 'Pending & follow-up' },
@@ -328,12 +346,12 @@ export default function ProjectServiceWorkspace(props) {
       .filter((e) => e && typeof e === 'object')
       .map((e) => [idOf(e), e]),
   ).values()];
-  const dbrMode = ['team_lead', 'assoc_technical_director'].includes(role) ? 'tl' : 'view';
+  const dbrMode = TL_SCOPED.includes(role) && isOwn ? 'tl' : 'view';
   const clientEmail = project.contacts?.client?.email ?? '';
   return (
     <>
       <Tabs tabs={tabs} active={sub} onChange={setSub} />
-      {sub === 'overview' && <ServiceOverview {...props} />}
+      {sub === 'overview' && <ServiceOverview {...props} {...scoped} />}
       {sub === 'peer' && <PeerReviewComments projectId={projectId} service={service.label} />}
       {sub === 'pending' && <SpocFollowUpPanel projectId={projectId} service={service.label} title={`Pending & follow-up — ${service.label}`} />}
       {sub === 'rfi' && <ClientRfiPanel projectId={projectId} mode="log" serviceCodes={[service.label, service.dash, ...codes]} />}
