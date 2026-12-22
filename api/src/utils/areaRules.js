@@ -41,7 +41,8 @@ export const periodLabel = (p) => {
 export const live = (e) => !e.archived && !e.superseded;
 export const counts = (e) => e.classification === 'Built-up' && e.includeInTotal !== false;
 export const total = (e) => (+e.area || 0) * (e.stage === 'Construction' ? 1 : (+e.floors || 1));
-export const stagesFor = (service) => (service === 'QS' ? STAGES : service === 'QA/QC' ? ['Construction'] : ['CD', 'TD', 'GFC']);
+// Admin alone enters Concept Design, for the design services, so QS has no CD submission.
+export const stagesFor = (service) => (service === 'QS' ? ['TD', 'GFC', 'Construction'] : service === 'QA/QC' ? ['Construction'] : ['CD', 'TD', 'GFC']);
 export const subKey = (project, stage, service, period) => [project, stage, service, period].join('||');
 export const areaLabel = (e) => (e.service === 'QA/QC' ? 'QA-verified area' : e.service === 'QS' ? (e.stage === 'Construction' ? 'Actual measured area' : 'Take-off area') : 'Design area per floor');
 export function levelOrder(l) {

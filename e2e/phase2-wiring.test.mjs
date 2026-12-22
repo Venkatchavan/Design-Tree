@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startLocalFixture } from './local-fixture.mjs';
 import { areaRoleOf } from '../api/src/utils/areaAccess.js';
+import { createAreaRules } from '../api/src/utils/areaRules.js';
 
 // 22 Dec 2026: who gets the QS Head Dashboard, My QS Works and Project Area & SFT menus.
 let f; const nav = {};
@@ -29,6 +30,13 @@ test('menus: only the roles in the client documents get the new pages', () => {
     assert.ok(!nav[k].includes('my-qs-works'), k);
     assert.ok(!nav[k].includes('qs-head-dashboard'), k);
   }
+});
+
+test('every submission that is due can be entered by someone', () => {
+  const services = ['Structural', 'Electrical', 'QS', 'QA/QC'];
+  const rules = createAreaRules({ configs: { p: { services, stageReached: 'Construction' } } }, '2026-12-22');
+  const who = [['admin', services], ['ptl', ['Structural']], ['ptl', ['Electrical']], ['qs', ['QS']], ['qaqc', ['QA/QC']]].map(([role, s]) => ({ allowed: true, readOnly: false, role, services: s, projectIds: null }));
+  for (const x of rules.expected(['p'], services)) assert.ok(who.some((a) => rules.canCreate(a, 'p', x.service, x.stage)), x.key);
 });
 
 test('area roles follow section 2 of the area document', () => {
