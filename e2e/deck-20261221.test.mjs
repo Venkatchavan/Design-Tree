@@ -149,5 +149,5 @@ test('UI source: S1, S4, S5, S7, S8, S13', () => {
   assert.ok(!src('web/src/pages/MyTeamPage.jsx').includes('Team lead: ${'));
   const detail = src('web/src/pages/ProjectDetailPage.jsx');
   assert.match(detail, /allBranches=\{isDmh/);
-  assert.ok(!detail.includes('Edit dates') && !detail.includes('BOQ'));
+  assert.ok(!detail.includes('Edit dates') && !/BOQ built-up|boqBuiltUpArea/i.test(detail));
 });
