@@ -148,7 +148,7 @@ function DirectorDesignView() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
           <select className="filter-select" value={fProject} onChange={(e) => setFProject(e.target.value)}>
             <option value="">All projects</option>
-            {projectRows.map((p) => <option key={p._id} value={String(p._id)}>{p.name} ({p.code})</option>)}
+            {projectRows.map((p) => <option key={p._id} value={String(p._id)}>{p.name} ({p.jobNumber || p.code})</option>)}
           </select>
           <select className="filter-select" value={fService} onChange={(e) => setFService(e.target.value)}>
             <option value="">All services</option>
@@ -322,7 +322,7 @@ export default function DesignMgmtPage({ bootstrap, user, viewKey }) {
           >
             {projectRows.map((p) => (
               <option key={p._id} value={p._id}>
-                {p.name} ({p.code})
+                {p.name} ({p.jobNumber || p.code})
               </option>
             ))}
           </select>

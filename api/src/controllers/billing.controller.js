@@ -17,7 +17,7 @@ import {
   stageStatusUpdateSchema,
 } from '../validation/phase3.schema.js';
 
-const POP_PROJ = 'name code branch clientName';
+const POP_PROJ = 'name code jobNumber branch clientName';
 
 export const claims = makeCrud(Claim, {
   create: claimSchema,
@@ -115,13 +115,14 @@ export async function quotedFees(req, res, next) {
   try {
     const projects = await Project.find(
       {},
-      { name: 1, code: 1, scope: 1, quotedFee: 1, quotedHospitality: 1 },
+      { name: 1, code: 1, jobNumber: 1, scope: 1, quotedFee: 1, quotedHospitality: 1 },
     ).sort({ name: 1 });
     return res.status(200).json({
       items: projects.map((p) => ({
         id: p._id.toString(),
         name: p.name,
         code: p.code,
+        jobNumber: p.jobNumber,
         scope: (p.scope ?? []).map((s) => ({
           service: s.service,
           scope: s.scope,
@@ -252,7 +253,7 @@ export async function financeOverview(_req, res, next) {
 export async function revenueByProject(_req, res, next) {
   try {
     const [projects, claims, payments] = await Promise.all([
-      Project.find({}, { name: 1, code: 1, scope: 1, quotedFee: 1 }),
+      Project.find({}, { name: 1, code: 1, jobNumber: 1, scope: 1, quotedFee: 1 }),
       Claim.find({}),
       Payment.find({}),
     ]);
@@ -289,6 +290,7 @@ export async function revenueByProject(_req, res, next) {
         id: pid,
         name: p.name,
         code: p.code,
+        jobNumber: p.jobNumber,
         contract,
         invoiced,
         received,
@@ -345,7 +347,7 @@ export async function projectCosts(_req, res, next) {
     const [entries, employees, projects] = await Promise.all([
       WorkEntry.find({}, { employee: 1, project: 1, hours: 1 }),
       Employee.find({}, { hourlyRate: 1 }),
-      Project.find({}, { name: 1, code: 1, quotedFee: 1, scope: 1 }),
+      Project.find({}, { name: 1, code: 1, jobNumber: 1, quotedFee: 1, scope: 1 }),
     ]);
     const rates = new Map(employees.map((e) => [e._id.toString(), e.hourlyRate ?? 0]));
     const byProject = new Map();
@@ -367,6 +369,7 @@ export async function projectCosts(_req, res, next) {
           id: pid,
           name: p.name,
           code: p.code,
+          jobNumber: p.jobNumber,
           manHours: Math.round(agg.hours * 10) / 10,
           labourCost: Math.round(agg.cost),
           budget,

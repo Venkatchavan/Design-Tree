@@ -935,6 +935,8 @@ export default function MyCoordinationPage({ bootstrap, user }) {
   const [tab, setTab] = useState('daily');
   const roleKey = bootstrap?.role?.key;
   const isSuper = SUPER_ROLES.includes(roleKey);
+  // 21 Dec 2026: Admin has this workspace too, across every SPOC's projects.
+  const isAdmin = roleKey === 'admin_billing';
   const userName = user?.name ?? user?.email ?? '';
   const roleLabel = bootstrap?.role?.label ?? roleKey ?? '';
 
@@ -953,13 +955,13 @@ export default function MyCoordinationPage({ bootstrap, user }) {
   return (
     <>
       <div className="page-head">
-        <div className="page-title">My Coordination</div>
+        <div className="page-title">{isAdmin ? 'Coordination' : 'My Coordination'}</div>
         <div className="page-sub">
           {allocQ.isLoading ? 'Loading…' : `${myAllocs.length} allocated project(s)`}
         </div>
         {userName && (
           <div className="page-sub" style={{ marginTop: 4 }}>
-            {userName}{roleLabel ? ` · ${roleLabel}` : ''} · single point of contact to client, architect, and internal teams
+            {userName}{roleLabel ? ` · ${roleLabel}` : ''} · {isAdmin ? "every SPOC's allocated projects" : 'single point of contact to client, architect, and internal teams'}
           </div>
         )}
         <div className="page-sub" style={{ marginTop: 2 }}>
@@ -991,8 +993,8 @@ export default function MyCoordinationPage({ bootstrap, user }) {
       {tab === 'handover' && <SpocServiceHandover canSend={roleKey === 'coordinator'} />}
       {tab === 'follow-ups' && <SpocFollowUpPanel />}
       {tab === 'daily' && <Suspense fallback={<p>Loading daily work…</p>}><SpocDailyWork myAllocs={myAllocs} activeProjects={activeProjects} canWrite={['coordinator', 'design_mgmt_head'].includes(roleKey)} /></Suspense>}
-      {tab === 'services' && <SpocServicesPanel myAllocs={myAllocs} canEdit={isSuper || ['coordinator', 'design_mgmt_head', 'technical_director'].includes(roleKey)} />}
-      {tab === 'other' && <OtherProjectsTab myAllocs={myAllocs} activeProjects={activeProjects} activeLoading={activeQ.isLoading} />}
+      {tab === 'services' && <SpocServicesPanel myAllocs={myAllocs} canEdit={isSuper || ['coordinator', 'design_mgmt_head', 'technical_director', 'admin_billing'].includes(roleKey)} showSpoc={isAdmin} />}
+      {tab === 'other' && <OtherProjectsTab myAllocs={isAdmin ? [] : myAllocs} activeProjects={activeProjects} activeLoading={activeQ.isLoading} />}
     </>
   );
 }

@@ -28,7 +28,7 @@ const crud = makeCrud(CoordinationItem, {
   create,
   update: z.object({ status: z.enum(['Open', 'Resolved']) }).strict(),
   scopedByProject: true,
-  populate: [{ path: 'project', select: 'name code' }],
+  populate: [{ path: 'project', select: 'name code jobNumber' }],
   filters: (req) => ({
     ...(req.query.project ? { project: req.query.project } : {}),
     ...(req.query.service

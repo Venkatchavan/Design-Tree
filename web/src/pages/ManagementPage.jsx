@@ -991,7 +991,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
             ) : (
               <DataTable
                 columns={[
-                  { key: 'name', label: 'Project', render: (r) => <><b>{r.name}</b><br /><span className="proj-code">{r.code}</span></> },
+                  { key: 'name', label: 'Project', render: (r) => <><b>{r.name}</b><br /><span className="proj-code">{r.jobNumber || r.code}</span></> },
                   { key: 'contract', label: 'Contract value', render: (r) => money(r.contract) },
                   { key: 'invoiced', label: 'Invoiced', render: (r) => money(r.invoiced) },
                   { key: 'received', label: 'Received', render: (r) => money(r.received) },

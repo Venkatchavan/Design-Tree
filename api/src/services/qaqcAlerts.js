@@ -69,7 +69,7 @@ export async function sweep(now = new Date()) {
   let sent = 0;
 
   // Visit follow-up dates (engineer and Team Lead).
-  const visits = await SiteVisit.find({ nextFollowUpDate: { $ne: null, $lt: horizon }, followUpDone: { $ne: true }, employee: { $ne: null }, $expr: { $ne: ['$overdueNotifiedFor', '$nextFollowUpDate'] } }).populate('project', 'name code').lean();
+  const visits = await SiteVisit.find({ nextFollowUpDate: { $ne: null, $lt: horizon }, followUpDone: { $ne: true }, employee: { $ne: null }, $expr: { $ne: ['$overdueNotifiedFor', '$nextFollowUpDate'] } }).populate('project', 'name code jobNumber').lean();
   for (const v of visits) {
     const due = dayOf(v.nextFollowUpDate);
     const overdue = due < today;
@@ -82,7 +82,7 @@ export async function sweep(now = new Date()) {
   }
 
   // Rectification target dates and re-inspection dates of open observations.
-  const observations = await Discrepancy.find({ qaqc: true, status: { $in: [...OPEN_OBSERVATION, 'Awaiting Re-inspection'] }, $or: [{ targetDate: { $ne: null, $lt: horizon } }, { reinspectionDate: { $ne: null, $lt: horizon } }] }).populate('project', 'name code').lean();
+  const observations = await Discrepancy.find({ qaqc: true, status: { $in: [...OPEN_OBSERVATION, 'Awaiting Re-inspection'] }, $or: [{ targetDate: { $ne: null, $lt: horizon } }, { reinspectionDate: { $ne: null, $lt: horizon } }] }).populate('project', 'name code jobNumber').lean();
   for (const o of observations) {
     const people = [o.assignee, o.raisedByEmployee].filter(Boolean);
     const due = dayOf(o.targetDate);
@@ -103,7 +103,7 @@ export async function sweep(now = new Date()) {
   }
 
   // Target inspection dates of allocated projects.
-  const allocations = await QaqcAllocation.find({ status: { $in: ['Allocated', 'Under Inspection'] }, targetInspectionDate: { $ne: null, $lt: horizon }, $expr: { $ne: ['$overdueNotifiedFor', '$targetInspectionDate'] } }).populate('project', 'name code').lean();
+  const allocations = await QaqcAllocation.find({ status: { $in: ['Allocated', 'Under Inspection'] }, targetInspectionDate: { $ne: null, $lt: horizon }, $expr: { $ne: ['$overdueNotifiedFor', '$targetInspectionDate'] } }).populate('project', 'name code jobNumber').lean();
   for (const a of allocations) {
     const due = dayOf(a.targetInspectionDate);
     const overdue = due < today;
@@ -115,7 +115,7 @@ export async function sweep(now = new Date()) {
   }
 
   // Reports still waiting for the Team Lead a day after submission: one reminder per submission.
-  const waiting = await SiteVisit.find({ approvalStatus: 'Submitted', submittedAt: { $lte: new Date(now.getTime() - DAY_MS) } }).populate('project', 'name code').lean();
+  const waiting = await SiteVisit.find({ approvalStatus: 'Submitted', submittedAt: { $lte: new Date(now.getTime() - DAY_MS) } }).populate('project', 'name code jobNumber').lean();
   for (const v of waiting) {
     const revision = v.revision ?? 0;
     const claimed = await SiteVisit.updateOne({ _id: v._id, approvalStatus: 'Submitted', revision: v.revision, approvalNotifiedFor: { $ne: revision } }, { $set: { approvalNotifiedFor: revision } });

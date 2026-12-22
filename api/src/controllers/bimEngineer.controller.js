@@ -129,8 +129,8 @@ async function world(c, f = {}) {
   const allowed = new Set(allocations.map((a) => id(a._id)));
   const projectIds = [...new Set(allocations.map((a) => id(a.project)))];
   const [allTasks, rawIssues, projectDocs] = await Promise.all([
-    BimTask.find({ allocation: { $in: [...allowed] } }).select('-history -updates -submissions.reviewComments').populate('project', 'name code').lean(),
-    BimIssue.find({ $or: [{ raisedByEmployee: c.emp._id }, { assignee: c.emp._id }] }).select('-history').populate('project', 'name code').lean(),
+    BimTask.find({ allocation: { $in: [...allowed] } }).select('-history -updates -submissions.reviewComments').populate('project', 'name code jobNumber').lean(),
+    BimIssue.find({ $or: [{ raisedByEmployee: c.emp._id }, { assignee: c.emp._id }] }).select('-history').populate('project', 'name code jobNumber').lean(),
     Project.find({ _id: { $in: projectIds } }).select('name code branch location jobNumber currentStage status scope').lean(),
   ]);
   const tasks = allTasks.filter((t) => id(t.assignee) === id(c.emp._id));
@@ -334,20 +334,20 @@ export const listTasks = handle(async (req, res, c) => {
 
 async function loadTask(req, res, c) {
   if (!OID.test(req.params.id)) { bad(res, 'Task not found.', 404); return null; }
-  const task = await BimTask.findOne({ _id: req.params.id, assignee: c.emp._id }).populate('project', 'name code');
+  const task = await BimTask.findOne({ _id: req.params.id, assignee: c.emp._id }).populate('project', 'name code jobNumber');
   if (!task) { bad(res, 'Task not found.', 404); return null; }
   return task;
 }
 
 async function taskResponse(task, c, res, status = 200) {
-  const fresh = await BimTask.findById(task._id).populate('project', 'name code').lean();
+  const fresh = await BimTask.findById(task._id).populate('project', 'name code jobNumber').lean();
   return res.status(status).json({ item: shapeTask(fresh, { today: istDayKey() }) });
 }
 
 // GET /api/bim-engineer/tasks/:id — with daily updates, submissions, review comments and history.
 export const getTask = handle(async (req, res, c) => {
   if (!OID.test(req.params.id)) return bad(res, 'Task not found.', 404);
-  const task = await BimTask.findOne({ _id: req.params.id, assignee: c.emp._id }).populate('project', 'name code').lean();
+  const task = await BimTask.findOne({ _id: req.params.id, assignee: c.emp._id }).populate('project', 'name code jobNumber').lean();
   if (!task) return bad(res, 'Task not found.', 404);
   return res.json({ item: shapeTask(task, { today: istDayKey() }) });
 });
@@ -455,13 +455,13 @@ export const listIssues = handle(async (req, res, c) => {
 
 async function loadIssue(req, res, c) {
   if (!OID.test(req.params.id)) { bad(res, 'Issue not found.', 404); return null; }
-  const issue = await BimIssue.findOne({ _id: req.params.id, $or: [{ raisedByEmployee: c.emp._id }, { assignee: c.emp._id }] }).populate('project', 'name code');
+  const issue = await BimIssue.findOne({ _id: req.params.id, $or: [{ raisedByEmployee: c.emp._id }, { assignee: c.emp._id }] }).populate('project', 'name code jobNumber');
   if (!issue) { bad(res, 'Issue not found.', 404); return null; }
   return issue;
 }
 
 async function issueResponse(issue, res, status = 200) {
-  const fresh = await BimIssue.findById(issue._id).populate('project', 'name code').lean();
+  const fresh = await BimIssue.findById(issue._id).populate('project', 'name code jobNumber').lean();
   return res.status(status).json({ item: shapeIssue(fresh, { today: istDayKey(), names: new Map() }) });
 }
 
@@ -476,7 +476,7 @@ export const createIssue = handle(async (req, res, c) => {
     const task = await BimTask.findOne({ _id: b.task, assignee: c.emp._id }).select('_id').lean();
     if (!task) return bad(res, 'Task not found.', 404);
   }
-  const project = await Project.findById(b.project).select('name code').lean();
+  const project = await Project.findById(b.project).select('name code jobNumber').lean();
   const issue = await BimIssue.create({
     number: await nextNumber('bim-issue', 'BIMI'), project: b.project, allocation: alloc._id, task: b.task || undefined,
     type: b.type, title: b.title, element: b.element, discipline: b.discipline, description: b.description, priority: b.priority,
@@ -495,7 +495,7 @@ export const createIssue = handle(async (req, res, c) => {
 // GET /api/bim-engineer/issues/:id
 export const getIssue = handle(async (req, res, c) => {
   if (!OID.test(req.params.id)) return bad(res, 'Issue not found.', 404);
-  const issue = await BimIssue.findOne({ _id: req.params.id, $or: [{ raisedByEmployee: c.emp._id }, { assignee: c.emp._id }] }).populate('project', 'name code').lean();
+  const issue = await BimIssue.findOne({ _id: req.params.id, $or: [{ raisedByEmployee: c.emp._id }, { assignee: c.emp._id }] }).populate('project', 'name code jobNumber').lean();
   if (!issue) return bad(res, 'Issue not found.', 404);
   return res.json({ item: shapeIssue(issue, { today: istDayKey(), names: new Map() }) });
 });
@@ -563,7 +563,7 @@ export const listFiles = handle(async (req, res, c) => {
   if (BIM_FILE_CATEGORIES.includes(req.query.category)) filter.category = req.query.category;
   const needle = String(req.query.q ?? '').trim();
   if (needle) filter.name = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const rows = await BimFile.find(filter).populate('project', 'name code').sort({ version: -1 }).lean();
+  const rows = await BimFile.find(filter).populate('project', 'name code jobNumber').sort({ version: -1 }).lean();
   const projects = new Map(rows.map((f) => [id(f.project), f.project?.name || f.project?.code || '']));
   return res.json({
     items: groupFiles(rows).map((f) => ({ ...f, projectName: projects.get(f.projectId) || '' })),
@@ -684,7 +684,7 @@ export const performance = handle(async (req, res, c) => {
   const lateOpen = tasks.filter((t) => !submittedAt(t) && isOverdueTask(t, w.today)).length;
   const submissions = tasks.flatMap((t) => t.submissions ?? []);
   const raised = w.issues.filter((i) => id(i.raisedByEmployee) === id(c.emp._id));
-  const updates = await BimTask.find({ assignee: c.emp._id }).select('project updates.date updates.progressPct').populate('project', 'name code').lean();
+  const updates = await BimTask.find({ assignee: c.emp._id }).select('project updates.date updates.progressPct').populate('project', 'name code jobNumber').lean();
   const days = new Map();
   const weeks = new Map();
   const dayKey = (d) => dayOf(d);
@@ -734,7 +734,7 @@ export const performance = handle(async (req, res, c) => {
 export const dailyLog = handle(async (req, res, c) => {
   const filter = { assignee: c.emp._id };
   if (OID.test(req.query.project ?? '')) filter.project = req.query.project;
-  const tasks = await BimTask.find(filter).select('number activity project updates').populate('project', 'name code').lean();
+  const tasks = await BimTask.find(filter).select('number activity project updates').populate('project', 'name code jobNumber').lean();
   const from = String(req.query.from ?? '');
   const to = String(req.query.to ?? '');
   const rows = [];

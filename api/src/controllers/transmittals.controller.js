@@ -36,7 +36,7 @@ const POP = [
   {
     path: 'drawing',
     select: 'drawingNo title service stage rev project',
-    populate: { path: 'project', select: 'name code branch' },
+    populate: { path: 'project', select: 'name code jobNumber branch' },
   },
 ];
 
@@ -213,7 +213,7 @@ export async function setTransmittalStatus(req, res, next) {
     }
     const doc = await Transmittal.findById(req.params.id).populate({
       path: 'drawing',
-      populate: { path: 'project', select: 'name code' },
+      populate: { path: 'project', select: 'name code jobNumber' },
     });
     if (!doc) return res.status(404).json({ message: 'Not found.' });
     if (doc.drawing) {
@@ -268,7 +268,7 @@ export async function tlDrawingLists(req, res, next) {
     if (project) filter.project = project;
     if (gfcOnly === 'true') filter.stage = 'GFC';
     const drawings = await Drawing.find(filter)
-      .populate('project', 'name code branch')
+      .populate('project', 'name code jobNumber branch')
       .sort({ createdAt: -1 })
       .limit(500);
     const ids = drawings.map((d) => d._id);
@@ -313,7 +313,7 @@ export async function createFromDrawings(req, res, next) {
     }
     const drawings = await Drawing.find({
       _id: { $in: parsed.data.drawingIds },
-    }).populate('project', 'name code');
+    }).populate('project', 'name code jobNumber');
     const gfc = drawings.filter((d) => d.stage === 'GFC');
     const skipped = drawings
       .filter((d) => d.stage !== 'GFC')
@@ -406,7 +406,7 @@ export async function exportWorkbook(_req, res, next) {
     const [entries, drawings] = await Promise.all([
       Transmittal.find({}).populate(POP).sort({ createdAt: 1 }).limit(2000),
       Drawing.find({})
-        .populate('project', 'name code')
+        .populate('project', 'name code jobNumber')
         .sort({ createdAt: 1 })
         .limit(2000),
     ]);
@@ -758,7 +758,7 @@ export async function exportPdf(req,res,next) {
   try {
     const filter={};
     if(req.query.status)filter.status=req.query.status;
-    const rows=await Transmittal.find(filter).populate({path:'drawing',populate:{path:'project',select:'name code'}}).sort({date:-1});
+    const rows=await Transmittal.find(filter).populate({path:'drawing',populate:{path:'project',select:'name code jobNumber'}}).sort({date:-1});
     const visible=rows.filter(r=>(!req.query.project||String(r.drawing?.project?._id)===req.query.project)&&(!req.query.search||[r.trNo,r.drawing?.drawingNo,r.drawing?.title].join(' ').toLowerCase().includes(String(req.query.search).toLowerCase())));
     return sendTransmittalPdf(res,visible.map(r=>({...r.toObject(),project:r.drawing?.project,service:r.drawing?.service,docType:r.drawing?.stage,rev:r.drawing?.rev,reason:r.remarks})),req.query);
   }catch(err){return next(err);}

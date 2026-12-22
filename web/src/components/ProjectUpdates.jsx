@@ -420,8 +420,8 @@ export function ProjectEdit({ project, onClose }) {
             </div>
           ); })}
         </div>
-        {branches.isError && <p role="alert">Branch options unavailable. Saved branch is retained. <button type="button" onClick={() => branches.refetch()}>Retry branches</button></p>}
-        <h3>Services</h3>
+        {branches.isError && <p role="alert">Branch options unavailable. Saved branch is retained. <button type="button" className="approve-btn" onClick={() => branches.refetch()}>Retry branches</button></p>}
+        <div className="section-label">Services</div>
         <div className="field-grid">
           {[
             'STR',
@@ -436,7 +436,7 @@ export function ProjectEdit({ project, onClose }) {
             'GBS',
             'Peer Review',
           ].map((v) => (
-            <label key={v}>
+            <label key={v} className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={services.includes(v)}
@@ -450,7 +450,7 @@ export function ProjectEdit({ project, onClose }) {
             </label>
           ))}
         </div>
-        <h3>Scope and fees</h3>
+        <div className="section-label" style={{ marginTop: 16 }}>Scope and fees</div>
         {scope.map((row, i) => (
           <div className="field-grid" key={i}>
             {[
@@ -483,39 +483,42 @@ export function ProjectEdit({ project, onClose }) {
         ))}
         <button
           type="button"
+          className="approve-btn"
           onClick={() =>
             setScope((old) => [...old, { service: '', scope: '', fee: '' }])
           }
         >
           Add scope row
         </button>
-        <h3>Project contacts</h3>
+        <div className="section-label" style={{ marginTop: 20 }}>Project contacts</div>
         {['client', 'architect', 'billing'].map((key) => (
           <section key={key}>
-            <h4>
+            <div className="form-label" style={{ fontWeight: 600 }}>
               {key === 'billing'
                 ? 'Billing'
                 : key === 'client'
                   ? 'Client'
                   : 'Architect'}
-            </h4>
+            </div>
             <div className="field-grid">
               {['name', 'company', 'designation', 'email', 'phone'].map(
                 (field) => (
-                  <input
-                    key={field}
-                    className="form-input"
-                    aria-label={key + ' ' + field}
-                    placeholder={field}
-                    value={contacts[key][field] ?? ''}
-                    type={field === 'email' ? 'email' : 'text'}
-                    onChange={(e) =>
-                      setContacts((old) => ({
-                        ...old,
-                        [key]: { ...old[key], [field]: e.target.value },
-                      }))
-                    }
-                  />
+                  <div className="form-row" key={field}>
+                    <label className="form-label" htmlFor={`edit-${key}-${field}`}>{field[0].toUpperCase() + field.slice(1)}</label>
+                    <input
+                      id={`edit-${key}-${field}`}
+                      className="form-input"
+                      aria-label={key + ' ' + field}
+                      value={contacts[key][field] ?? ''}
+                      type={field === 'email' ? 'email' : 'text'}
+                      onChange={(e) =>
+                        setContacts((old) => ({
+                          ...old,
+                          [key]: { ...old[key], [field]: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
                 ),
               )}
             </div>

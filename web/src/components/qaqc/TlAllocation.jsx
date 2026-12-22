@@ -50,7 +50,7 @@ function AllocateDialog({ project, meta, onClose }) {
   });
   return (
     <Modal title={`Allocate ${project.name}`} onClose={onClose} wide>
-      <Details items={[['Project code', project.code], ['Branch', project.branch], ['Services', (project.services ?? []).join(', ')]]} />
+      <Details items={[['Job number', project.jobNumber || project.code], ['Branch', project.branch], ['Services', (project.services ?? []).join(', ')]]} />
       <div className="form-label" style={{ marginTop: 12 }}>QA/QC engineers (choose one or more) *</div>
       <EngineerPicker engineers={meta.engineers} value={picked} onChange={setPicked} />
       <div className="field-grid">
@@ -85,7 +85,7 @@ function AllocationDialog({ item, meta, onClose }) {
     <Modal title={`${a.number || 'Allocation'} · ${a.projectName}`} onClose={onClose} wide>
       <div className="qaqc-chips"><Pill value={a.status} /></div>
       <Details items={[
-        ['Project name', a.projectName], ['Project code', a.projectCode], ['Branch', a.branch], ['Project location', a.location], ['Client name', a.client],
+        ['Project name', a.projectName], ['Job number', a.projectCode], ['Branch', a.branch], ['Project location', a.location], ['Client name', a.client],
         ['Allocation date', fmt(a.allocationDate)], ['Target inspection date', fmt(a.targetInspectionDate)], ['Remarks', a.remarks],
       ]}
       />
@@ -139,7 +139,7 @@ export default function TlAllocation({ meta }) {
             onRowClick={setOpen}
             columns={[
               { key: 'projectName', label: 'Project name' },
-              { key: 'projectCode', label: 'Project code' },
+              { key: 'projectCode', label: 'Job number' },
               { key: 'branch', label: 'Branch' },
               { key: 'location', label: 'Project location' },
               { key: 'client', label: 'Client name' },

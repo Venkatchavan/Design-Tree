@@ -19,7 +19,6 @@ import KpiCard from '../components/KpiCard.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
-import { principalLeadNames } from '../lib/projectRoster.js';
 import { filterProjects } from '../lib/projectSearch.js';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -156,7 +155,7 @@ export default function DashboardPage({ bootstrap }) {
                   }}
                 >
                   <span>{project.name ?? 'Unnamed project'}</span>
-                  <b>{project.code ?? ''}</b>
+                  <b>{project.jobNumber || project.code || ''}</b>
                 </div>
               )) : <div className="kpi-drop-row">No projects</div>}
             </KpiCard>
@@ -227,7 +226,7 @@ export default function DashboardPage({ bootstrap }) {
                 : summaryQuery.data.items.filter(p => (k.match ?? [k.key]).includes(p.status)).map(p =>
                   <button key={p._id} type="button" className="kpi-drop-row approve-btn" style={{ width: '100%', textAlign: 'left' }}
                     onClick={event => { event.stopPropagation(); navigate(`/projects/${p._id}`); }}>
-                    <span>{p.name}</span><b>{p.code}</b>
+                    <span>{p.name}</span><b>{p.jobNumber || p.code}</b>
                   </button>)}
           </KpiCard>
         ))}
@@ -279,7 +278,7 @@ export default function DashboardPage({ bootstrap }) {
                         : branchProjectsQuery.data.items.map((p) => (
                           <button key={p._id} type="button" className="kpi-drop-row approve-btn" style={{ width: '100%', textAlign: 'left' }}
                             onClick={() => navigate(`/projects/${p._id}`)}>
-                            <span>{p.name}</span><b>{p.code}</b>
+                            <span>{p.name}</span><b>{p.jobNumber || p.code}</b>
                           </button>
                         ))}
                   </div>
@@ -353,17 +352,12 @@ export default function DashboardPage({ bootstrap }) {
                 render: (r) => (
                   <>
                     <div className="proj-name">{r.name ?? '—'}</div>
-                    <div className="proj-code">{r.code ?? ''}</div>
+                    <div className="proj-code">{r.jobNumber || r.code || ''}</div>
                   </>
                 ),
               },
               { key: 'branch', label: 'Branch' },
               { key: 'clientName', label: 'Client' },
-              {
-                key: 'teamLeads',
-                label: 'Team leads',
-                render: (r) => principalLeadNames(r.principalTeamLeads).join(', ') || '—',
-              },
               {
                 key: 'status',
                 label: 'Status',

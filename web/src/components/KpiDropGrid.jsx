@@ -18,7 +18,7 @@ export function uniqueProjectRows(items, pick = (item) => item.project) {
     const p = pick(item);
     const pid = typeof p === 'object' && p !== null ? pidOf(p) : String(p ?? '');
     if (!pid || seen.has(pid)) continue;
-    seen.set(pid, { key: `p-${pid}`, pid, project: { name: p?.name ?? item.projectName, code: p?.code ?? item.projectCode } });
+    seen.set(pid, { key: `p-${pid}`, pid, project: { name: p?.name ?? item.projectName, code: p?.code ?? item.projectCode, jobNumber: p?.jobNumber } });
   }
   return [...seen.values()].sort((a, b) => String(a.project.name ?? '').localeCompare(String(b.project.name ?? '')));
 }
@@ -49,7 +49,7 @@ export default function KpiDropGrid({ cards, projects, cols, inline = false }) {
                   {row.what ?? project.name ?? 'Unnamed project'}
                   {row.what && project.name && <><br /><small style={{ color: 'var(--ink-muted)' }}>{project.name}</small></>}
                 </span>
-                <b>{project.code ?? ''}</b>
+                <b>{project.jobNumber || project.code || ''}</b>
               </div>
             );
           }) : <div className="kpi-drop-row">{card.empty ?? 'No projects'}</div>}

@@ -9,9 +9,10 @@ import { employeeId, employeeName, employeeRecord, employeeServices, filterEmplo
 // slot into a service selector controlled by the caller.
 // 19 Dec 2026: the slide asks to drop the search name box next to employee dropdowns;
 // EmployeeSelect hides it while direct EmployeeFilter users keep it.
-export function EmployeeFilter({employees=[],selectedIds=[],getId=employeeId,label='Employee',children,disabled=false,fixedService='',serviceChoices=null,serviceValue='',onServiceChange=()=>{},showSearch=true,hideFilters=false}) {
+export function EmployeeFilter({employees=[],selectedIds=[],getId=employeeId,label='Employee',children,disabled=false,fixedService='',serviceChoices=null,serviceValue='',onServiceChange=()=>{},showSearch=true,hideFilters=false,allBranches=[]}) {
  const [search,setSearch]=useState(''),[branch,setBranch]=useState(''),[service,setService]=useState('');const uid=useId();
- const branches=[...new Set(employees.map(e=>employeeRecord(e)?.branch||'Not recorded'))].sort();
+ // `allBranches` lists branches that have no candidate yet as well (21 Dec 2026).
+ const branches=[...new Set([...allBranches,...employees.map(e=>employeeRecord(e)?.branch||'Not recorded')])].sort();
  const services=[...new Set(employees.flatMap(e=>employeeServices(e).length?employeeServices(e):['Not recorded']))].sort();
  const shown=filterEmployees(employees,{search:showSearch?search:'',branch,service,selectedIds},getId);
  return <div className="employee-filter" style={{minWidth:0,width:'100%'}}>
@@ -29,7 +30,7 @@ export function EmployeeFilter({employees=[],selectedIds=[],getId=employeeId,lab
  </div>;
 }
 
-export default function EmployeeSelect({employees=[],getValue=employeeId,children,fixedService='',serviceChoices=null,serviceValue='',onServiceChange,...props}) {
+export default function EmployeeSelect({employees=[],getValue=employeeId,children,fixedService='',serviceChoices=null,serviceValue='',onServiceChange,allBranches,...props}) {
  const options=Children.toArray(children);const selected=Array.isArray(props.value)?props.value:[props.value];
  const label=props['aria-label']||'Employee';
  const {hideFilters=false,...rest}=props;
@@ -37,7 +38,7 @@ export default function EmployeeSelect({employees=[],getValue=employeeId,childre
  // type-to-search past 10 options), which only happens for .filter-select / .form-input.
  const selectProps=/\b(filter-select|form-input)\b/.test(rest.className??'')?rest:{...rest,className:`${rest.className??''} filter-select`.trim()};
  // The rendered options remain the authority too: metadata cannot add an option.
- return <EmployeeFilter employees={employees} selectedIds={selected} getId={getValue} label={label} disabled={props.disabled} fixedService={fixedService} serviceChoices={serviceChoices} serviceValue={serviceValue} onServiceChange={onServiceChange} showSearch={false} hideFilters={hideFilters}>{shown=>{
+ return <EmployeeFilter employees={employees} selectedIds={selected} getId={getValue} label={label} disabled={props.disabled} fixedService={fixedService} serviceChoices={serviceChoices} serviceValue={serviceValue} onServiceChange={onServiceChange} showSearch={false} hideFilters={hideFilters} allBranches={allBranches}>{shown=>{
    const allowed=new Set(shown.map(e=>String(getValue(e))));
    const visible=options.filter(option=>{ const value=String(option?.props?.value??option?.props?.children??''); return option?.type!=='option'||!value||option?.props?.['data-always']||allowed.has(value)||selected.map(String).includes(value); });
    const values=new Set(options.filter(o=>o?.type==='option').map(o=>String(o.props.value??o.props.children)));

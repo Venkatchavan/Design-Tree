@@ -28,7 +28,7 @@ async function existingProjectsFor(records) {
   if (ids.length === 0) return new Map();
   const rows = await Project.find(
     { salesforceRecordId: { $in: ids } },
-    { _id: 1, name: 1, code: 1, salesforceRecordId: 1 },
+    { _id: 1, name: 1, code: 1, jobNumber: 1, salesforceRecordId: 1 },
   ).lean();
   return new Map(rows.map((row) => [row.salesforceRecordId, row]));
 }
@@ -88,7 +88,7 @@ export async function getSalesforceProject(req, res, next) {
     });
     const existing = await Project.findOne(
       { salesforceRecordId: normalized.source.id },
-      { _id: 1, name: 1, code: 1 },
+      { _id: 1, name: 1, code: 1, jobNumber: 1 },
     ).lean();
     return res.status(200).json({
       ...normalized,

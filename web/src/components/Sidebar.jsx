@@ -92,6 +92,8 @@ function navIcon(view, label) {
       return Megaphone;
     case 'finance':
       return Wallet;
+    case 'area-variance':
+      return Calculator;
     case 'finance-hub':
       return Wallet;
     case 'finance-occ':

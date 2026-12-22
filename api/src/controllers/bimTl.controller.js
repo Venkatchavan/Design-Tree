@@ -117,7 +117,7 @@ async function poolProjects({ all = false } = {}) {
   return Project.find(filter).select('name code branch location jobNumber bimWorkOrder currentStage expectedCompletion').sort({ name: 1 }).limit(all ? 1500 : 1000).lean();
 }
 const poolRow = (p) => ({
-  _id: p._id, name: p.name, code: p.code, branch: p.branch, workOrderNo: p.bimWorkOrder?.no || p.jobNumber || '',
+  _id: p._id, name: p.name, code: p.jobNumber || p.code, branch: p.branch, workOrderNo: p.bimWorkOrder?.no || p.jobNumber || '',
   location: [p.location?.city, p.location?.state].filter(Boolean).join(', '), stage: p.currentStage,
 });
 
@@ -160,8 +160,8 @@ async function world(c, f = {}) {
   const allocIds = allocations.map((a) => a._id);
   const projectIds = [...new Set(allocations.map((a) => id(a.project)))];
   const [rawTasks, rawIssues] = await Promise.all([
-    BimTask.find({ allocation: { $in: allocIds } }).select('-history -updates').populate('project', 'name code').lean(),
-    BimIssue.find({ project: { $in: projectIds } }).select('-history -comments').populate('project', 'name code').lean(),
+    BimTask.find({ allocation: { $in: allocIds } }).select('-history -updates').populate('project', 'name code jobNumber').lean(),
+    BimIssue.find({ project: { $in: projectIds } }).select('-history -comments').populate('project', 'name code jobNumber').lean(),
   ]);
   const emp = OID.test(f.employee ?? '') ? f.employee : '';
   let tasks = rawTasks.filter((t) => inRange(t.dueDate, f) && (!emp || id(t.assignee) === emp) && (!f.status || t.status === f.status));
@@ -190,7 +190,7 @@ function shapeAllocation(a, w) {
   return {
     ...a,
     projectName: a.project?.name || a.project?.code || '',
-    projectCode: a.project?.code || '',
+    projectCode: a.project?.jobNumber || a.project?.code || '',
     projectId: id(a.project),
     lead: person(w.names, a.lead),
     engineers: a.engineers.map((e) => person(w.names, e)),
@@ -257,7 +257,7 @@ async function unallocatedPool(c, f) {
   const needle = String(f.q ?? '').trim().toLowerCase();
   return pool.filter((p) => !taken.has(id(p))
     && (!f.branch || p.branch === f.branch) && (!OID.test(f.project ?? '') || id(p) === f.project)
-    && (!needle || [p.name, p.code].some((v) => String(v ?? '').toLowerCase().includes(needle))));
+    && (!needle || [p.name, p.jobNumber, p.code].some((v) => String(v ?? '').toLowerCase().includes(needle))));
 }
 
 function cardSets(w, pool) {
@@ -450,8 +450,8 @@ export const getAllocation = handle(async (req, res, c) => {
   const doc = await loadAllocation(req, res, c);
   if (!doc) return undefined;
   const [tasks, issues, files] = await Promise.all([
-    BimTask.find({ allocation: doc._id }).select('-history').populate('project', 'name code').lean(),
-    BimIssue.find({ project: doc.project }).select('-history').populate('project', 'name code').lean(),
+    BimTask.find({ allocation: doc._id }).select('-history').populate('project', 'name code jobNumber').lean(),
+    BimIssue.find({ project: doc.project }).select('-history').populate('project', 'name code jobNumber').lean(),
     BimFile.find({ project: doc.project, isLatest: true }).sort({ createdAt: -1 }).lean(),
   ]);
   const fresh = await BimAllocation.findById(doc._id).populate('project', 'name code branch location jobNumber').lean();
@@ -491,7 +491,7 @@ export const updateAllocation = handle(async (req, res, c) => {
   if (!notes.length) return allocationResponse(doc, c, res);
   await logEntry(doc, c, 'Updated', { note: [...notes, b.note].filter(Boolean).join(' · ') });
   await doc.save();
-  const project = await Project.findById(doc.project).select('name code').lean();
+  const project = await Project.findById(doc.project).select('name code jobNumber').lean();
   await notifyEmployees(added, { title: `New BIM project allocation: ${project?.name ?? ''}`, detail: `Stage ${doc.stage} · target ${dayOf(doc.targetDate) || 'not set'}`, project: doc.project, type: 'bim-allocation' });
   if (priorityChanged) await notifyEmployees([...doc.engineers, ...doc.modellers].filter((e) => !added.includes(id(e))), { title: `Project priority changed: ${project?.name ?? ''}`, detail: `Now ${doc.priority}`, project: doc.project, type: 'bim-priority' });
   return allocationResponse(doc, c, res);
@@ -586,7 +586,7 @@ async function visibleAllocation(c, allocationId) {
 
 async function loadTask(req, res, c) {
   if (!OID.test(req.params.id)) { bad(res, 'Task not found.', 404); return null; }
-  const task = await BimTask.findById(req.params.id).populate('project', 'name code');
+  const task = await BimTask.findById(req.params.id).populate('project', 'name code jobNumber');
   if (!task || !(await visibleAllocation(c, task.allocation))) { bad(res, 'Task not found.', 404); return null; }
   return task;
 }
@@ -595,7 +595,7 @@ const taskTitle = (t) => `${t.activity}${t.project?.name ? ` (${t.project.name})
 const notifyAssignee = (t, title, detail, type) => notifyEmployees([t.assignee], { title, detail, project: t.project?._id ?? t.project, type });
 
 async function taskResponse(task, c, res, status = 200) {
-  const fresh = await BimTask.findById(task._id).populate('project', 'name code').lean();
+  const fresh = await BimTask.findById(task._id).populate('project', 'name code jobNumber').lean();
   const names = await nameMap([[fresh.assignee]]);
   return res.status(status).json({ item: shapeTask(fresh, { names, today: istDayKey() }) });
 }
@@ -614,7 +614,7 @@ export const createTask = handle(async (req, res, c) => {
     if (!inTeam) return bad(res, 'Add this person to the project team first (Allocation → Reassign).');
     assignee = await Employee.findById(b.assignee).select('firstName middleName lastName empId').lean();
   }
-  const project = await Project.findById(alloc.project).select('name code').lean();
+  const project = await Project.findById(alloc.project).select('name code jobNumber').lean();
   const task = new BimTask({
     number: await nextNumber('bim-task', 'BIMT'),
     allocation: alloc._id, project: alloc.project, category: b.category, activity: b.activity, element: b.element,
@@ -648,7 +648,7 @@ export const listTasks = handle(async (req, res, c) => {
 // GET /api/bim-tl/tasks/:id — full record with daily updates, submissions and history.
 export const getTask = handle(async (req, res, c) => {
   if (!OID.test(req.params.id)) return bad(res, 'Task not found.', 404);
-  const task = await BimTask.findById(req.params.id).populate('project', 'name code').lean();
+  const task = await BimTask.findById(req.params.id).populate('project', 'name code jobNumber').lean();
   if (!task || !(await visibleAllocation(c, task.allocation))) return bad(res, 'Task not found.', 404);
   const names = await nameMap([[task.assignee]]);
   return res.json({ item: shapeTask(task, { names, today: istDayKey() }) });
@@ -925,13 +925,13 @@ async function canSeeProject(c, projectId) {
 
 async function loadIssue(req, res, c) {
   if (!OID.test(req.params.id)) { bad(res, 'Issue not found.', 404); return null; }
-  const issue = await BimIssue.findById(req.params.id).populate('project', 'name code');
+  const issue = await BimIssue.findById(req.params.id).populate('project', 'name code jobNumber');
   if (!issue || !(await BimAllocation.exists({ project: id(issue.project), ...(visibility(c) ?? {}) }))) { bad(res, 'Issue not found.', 404); return null; }
   return issue;
 }
 
 async function issueResponse(issue, res, status = 200) {
-  const fresh = await BimIssue.findById(issue._id).populate('project', 'name code').lean();
+  const fresh = await BimIssue.findById(issue._id).populate('project', 'name code jobNumber').lean();
   const names = await nameMap([[fresh.assignee, fresh.raisedByEmployee]]);
   return res.status(status).json({ item: shapeIssue(fresh, { names, today: istDayKey() }) });
 }
@@ -951,7 +951,7 @@ export const createIssue = handle(async (req, res, c) => {
     assignee = await Employee.findOne({ _id: b.assignee, status: { $ne: 'Exited' } }).select('firstName middleName lastName empId').lean();
     if (!assignee) return bad(res, 'Pick the person responsible from the list.');
   }
-  const project = await Project.findById(b.project).select('name code').lean();
+  const project = await Project.findById(b.project).select('name code jobNumber').lean();
   const issue = await BimIssue.create({
     number: await nextNumber('bim-issue', 'BIMI'), project: b.project, allocation: alloc._id, task: b.task || undefined,
     type: b.type, title: b.title, element: b.element, discipline: b.discipline, description: b.description, priority: b.priority,
@@ -981,7 +981,7 @@ export const listIssues = handle(async (req, res, c) => {
 // GET /api/bim-tl/issues/:id — with the communication history.
 export const getIssue = handle(async (req, res, c) => {
   if (!OID.test(req.params.id)) return bad(res, 'Issue not found.', 404);
-  const issue = await BimIssue.findById(req.params.id).populate('project', 'name code').lean();
+  const issue = await BimIssue.findById(req.params.id).populate('project', 'name code jobNumber').lean();
   if (!issue || !(await BimAllocation.exists({ project: id(issue.project), ...(visibility(c) ?? {}) }))) return bad(res, 'Issue not found.', 404);
   const names = await nameMap([[issue.assignee, issue.raisedByEmployee]]);
   return res.json({ item: shapeIssue(issue, { names, today: istDayKey() }) });
@@ -1093,7 +1093,7 @@ export const listFiles = handle(async (req, res, c) => {
   if (req.query.latest) filter.isLatest = true;
   const needle = String(req.query.q ?? '').trim();
   if (needle) filter.name = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const rows = await BimFile.find(filter).populate('project', 'name code').sort({ createdAt: -1 }).limit(1000).lean();
+  const rows = await BimFile.find(filter).populate('project', 'name code jobNumber').sort({ createdAt: -1 }).limit(1000).lean();
   return res.json({ items: rows.map((f) => ({ ...f, projectName: f.project?.name || f.project?.code || '', projectId: id(f.project) })) });
 });
 
@@ -1190,7 +1190,7 @@ async function followUpData(c, f) {
   for (const p of pool) {
     rows.push({
       key: `pool:${id(p)}`, refType: 'project', refId: id(p), kind: 'Project awaiting BIM allocation', flags: [], project: p.name, projectId: id(p),
-      number: p.code, activity: 'Allocate BIM Engineers / Modellers', category: '', assignee: '', commitDate: null, dueDate: null, revisedDue: null,
+      number: p.jobNumber || p.code, activity: 'Allocate BIM Engineers / Modellers', category: '', assignee: '', commitDate: null, dueDate: null, revisedDue: null,
       status: 'Yet to be Assigned', done: false, bucket: 'Upcoming', remarks: p.branch || '', actionTaken: '', priority: '',
     });
   }
@@ -1268,7 +1268,7 @@ export const escalate = handle(async (req, res, c) => {
   const b = parsed.data;
   const target = await User.findOne({ _id: b.to, role: { $in: ESCALATION_ROLES }, isActive: { $ne: false } }).select('name role').lean();
   if (!target) return bad(res, 'Choose a Technical Director or the Design Management Head from the list.');
-  const doc = await ESCALATABLE[b.kind].findById(b.id).populate('project', 'name code');
+  const doc = await ESCALATABLE[b.kind].findById(b.id).populate('project', 'name code jobNumber');
   const allocId = b.kind === 'allocation' ? doc?._id : doc?.allocation;
   const projectId = id(doc?.project);
   const seen = doc && (allocId ? await visibleAllocation(c, allocId) : await BimAllocation.exists({ project: projectId, ...(visibility(c) ?? {}) }));
@@ -1286,8 +1286,8 @@ export const escalate = handle(async (req, res, c) => {
 export const listEscalations = handle(async (req, res, c) => {
   const w = await world(c, {});
   const [tasks, issues] = await Promise.all([
-    BimTask.find({ allocation: { $in: w.allocations.map((a) => a._id) }, 'escalations.0': { $exists: true } }).select('number activity project escalations').populate('project', 'name code').lean(),
-    BimIssue.find({ project: { $in: w.allocations.map((a) => a.project?._id) }, 'escalations.0': { $exists: true } }).select('number type element project escalations').populate('project', 'name code').lean(),
+    BimTask.find({ allocation: { $in: w.allocations.map((a) => a._id) }, 'escalations.0': { $exists: true } }).select('number activity project escalations').populate('project', 'name code jobNumber').lean(),
+    BimIssue.find({ project: { $in: w.allocations.map((a) => a.project?._id) }, 'escalations.0': { $exists: true } }).select('number type element project escalations').populate('project', 'name code jobNumber').lean(),
   ]);
   const rows = [
     ...w.allocations.filter((a) => a.escalations?.length).map((a) => ({ kind: 'allocation', refId: id(a._id), number: a.number, label: a.scope?.slice(0, 80), project: a.project?.name || '', escalations: a.escalations })),
@@ -1303,13 +1303,13 @@ export const listEscalations = handle(async (req, res, c) => {
 export const audit = handle(async (req, res, c) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 1000);
   const pf = OID.test(req.query.project ?? '') ? { project: req.query.project } : {};
-  const allocs = await BimAllocation.find({ ...(visibility(c) ?? {}), ...pf }).select('number project history').populate('project', 'name code').lean();
+  const allocs = await BimAllocation.find({ ...(visibility(c) ?? {}), ...pf }).select('number project history').populate('project', 'name code jobNumber').lean();
   const allocIds = allocs.map((a) => a._id);
   const projectIds = [...new Set(allocs.map((a) => id(a.project)))];
   const [tasks, issues, files] = await Promise.all([
-    BimTask.find({ allocation: { $in: allocIds } }).select('number activity project history').populate('project', 'name code').lean(),
-    BimIssue.find({ project: { $in: projectIds } }).select('number type project history').populate('project', 'name code').lean(),
-    BimFile.find({ project: { $in: projectIds } }).select('name category version project uploadedByName createdAt').populate('project', 'name code').lean(),
+    BimTask.find({ allocation: { $in: allocIds } }).select('number activity project history').populate('project', 'name code jobNumber').lean(),
+    BimIssue.find({ project: { $in: projectIds } }).select('number type project history').populate('project', 'name code jobNumber').lean(),
+    BimFile.find({ project: { $in: projectIds } }).select('name category version project uploadedByName createdAt').populate('project', 'name code jobNumber').lean(),
   ]);
   const rows = [];
   const push = (kind, ref, project, h) => rows.push({ at: h.at, kind, ref, project: project?.name || project?.code || '', byName: h.byName || '', action: h.action, fromStatus: h.fromStatus, toStatus: h.toStatus, note: h.note });

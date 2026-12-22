@@ -47,8 +47,8 @@ export async function listWorkHours(req,res,next) {
     const load=(Model,sourceFilter)=>{
       const query=Model.find(sourceFilter).sort({date:-1,_id:-1}).limit(offset+limit)
         .populate('employee','firstName lastName empId designation department branch')
-        .populate('project','name code branch');
-      if(Model === WorkEntry) query.populate('otherHours.project','name code branch');
+        .populate('project','name code jobNumber branch');
+      if(Model === WorkEntry) query.populate('otherHours.project','name code jobNumber branch');
       return query.lean();
     };
     const [work,spoc,workCount,spocCount]=await Promise.all([load(WorkEntry,workFilter),load(SpocEntry,spocFilter),WorkEntry.countDocuments(workFilter),SpocEntry.countDocuments(spocFilter)]);

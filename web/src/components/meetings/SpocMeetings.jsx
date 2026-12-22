@@ -460,7 +460,7 @@ function AbsenceLogTab({ onOpen, notify, projectId }) {
         m.startTime ?? '',
         m.momNo ?? '',
         p.name ?? '',
-        p.code ?? '',
+        p.jobNumber || p.code || '',
         m.category ?? '',
         m.type ?? '',
         m.mode ?? '',
@@ -495,7 +495,7 @@ function AbsenceLogTab({ onOpen, notify, projectId }) {
     <>
       <Panel title="Absence log filters">
         <div className="field-grid">
-          <div className="form-row"><label className="form-label">Project</label><select className="filter-select" style={{ width: '100%' }} disabled={!!projectId} value={project} onChange={(e) => setProject(e.target.value)}><option value="">All</option>{projectOptions.map((p) => (<option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>{p.code ? `${p.code} - ` : ''}{p.name}</option>))}</select></div>
+          <div className="form-row"><label className="form-label">Project</label><select className="filter-select" style={{ width: '100%' }} disabled={!!projectId} value={project} onChange={(e) => setProject(e.target.value)}><option value="">All</option>{projectOptions.map((p) => (<option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>{p.jobNumber || p.code ? `${p.jobNumber || p.code} - ` : ''}{p.name}</option>))}</select></div>
           <div className="form-row"><label className="form-label">Service</label><select className="filter-select" style={{ width: '100%' }} value={service} onChange={(e) => setService(e.target.value)}><option value="">All</option><option>Structural</option><option>Mechanical</option><option>Electrical</option><option>Plumbing</option><option>Fire</option><option>MEP Coordination</option><option>Directors</option></select></div>
           <div className="form-row"><label className="form-label">Team member</label><EmployeeSelect employees={memberOptions.map(([id,label])=>({...items.find(r=>idOf(r.employee)===id)?.employee,id,label}))} className="filter-select" style={{ width: '100%' }} value={member} onChange={(e) => setMember(e.target.value)}><option value="">All</option>{memberOptions.map(([id, label]) => (<option key={id} value={id}>{label}</option>))}</EmployeeSelect></div>
           <div className="form-row"><label className="form-label">Meeting type</label><select className="filter-select" style={{ width: '100%' }} value={type} onChange={(e) => setType(e.target.value)}><option value="">All</option>{MEETING_TYPES.map((t) => (<option key={t}>{t}</option>))}</select></div>
@@ -570,7 +570,7 @@ function ProjectHistoryTab({ meetings, onOpen }) {
         <label className="form-label">Project</label>
         <select className="filter-select" style={{ width: '100%' }} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           <option value="">Select project</option>
-          {projects.map((p) => (<option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>{p.code ? `${p.code} - ` : ''}{p.name}</option>))}
+          {projects.map((p) => (<option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>{p.jobNumber || p.code ? `${p.jobNumber || p.code} - ` : ''}{p.name}</option>))}
         </select>
       </div>
       {!projectId ? <EmptyState text="Select a project to see its complete meeting history." /> : (
@@ -813,7 +813,7 @@ export function MeetingDetailPanel({ meetingId, onClose, notify, canManage = fal
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <div>
-            <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>{meeting?.momNo ?? ''}{meeting?.project ? ` · ${meeting.project.code ?? ''}` : ''}</div>
+            <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>{meeting?.momNo ?? ''}{meeting?.project ? ` · ${meeting.project.jobNumber || meeting.project.code || ''}` : ''}</div>
             <div style={{ fontSize: 16, fontWeight: 600 }}>{meeting?.title ?? 'Loading…'}</div>
             <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>{meeting?.project?.name ?? ''}</div>
           </div>

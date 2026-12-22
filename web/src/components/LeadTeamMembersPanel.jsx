@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { employeesApi, projectsApi } from '../lib/api.js';
 import Panel from './Panel.jsx';
 import EmptyState from './EmptyState.jsx';
+import Tabs from './Tabs.jsx';
+import { serviceNames } from '../lib/services.js';
 
 // 03 Dec 2026: the SPOC allocates a project's service to a Team Lead only; the
 // Team Lead then selects the team members who will work on it here. Saved
@@ -49,6 +51,11 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
     return map;
   }, [team, added]);
   const setKnown = (fn) => setAdded((a) => fn(a));
+  // 21 Dec 2026: a second tab lists the other people of this project's service, from every branch.
+  const [tab, setTab] = useState('mine');
+  const [branch, setBranch] = useState('');
+  const serviceName = team?.allocationService || team?.service || '';
+  const companyQ = useQuery({ queryKey: ['lead-team-company'], queryFn: () => employeesApi.list({}), enabled: tab === 'other' && !!team, staleTime: 300000 });
   const [search, setSearch] = useState('');
   const [focused, setFocused] = useState(false);
   const [msg, setMsg] = useState('');
@@ -90,6 +97,13 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
     .sort(([, x], [, y]) => nameOf(x).localeCompare(nameOf(y)))
     .slice(0, 20);
   const outsideMatches = (searchQ.data?.items ?? []).filter((e) => idOf(e) !== myEmpId && !ownPeople.has(idOf(e)) && !picks.includes(idOf(e)));
+  const wantedServices = serviceNames([serviceName]);
+  const others = (companyQ.data?.items ?? [])
+    .filter((e) => e.status !== 'Exited' && idOf(e) !== myEmpId && !ownPeople.has(idOf(e)) && serviceNames(/^phe & fire$/i.test(e.department ?? '') ? ['PHE', 'Fire'] : [e.department]).some((s) => wantedServices.includes(s)));
+  const otherBranches = [...new Set(others.map((e) => e.branch || 'Not recorded'))].sort();
+  const otherMatches = others
+    .filter((e) => !picks.includes(idOf(e)) && (!branch || (e.branch || 'Not recorded') === branch) && (!needle || [nameOf(e), e.empId, e.designation].filter(Boolean).join(' ').toLowerCase().includes(needle)))
+    .sort((x, y) => nameOf(x).localeCompare(nameOf(y)));
   const chips = picks.map((id) => [id, ownPeople.get(id) ?? known.get(id)]);
   const showResults = focused || needle.length > 0;
   const pick = (e) => { toggle(idOf(e), e); setSearch(''); };
@@ -109,13 +123,35 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
 
   return (
     <Panel title="Select project team members" sub="The SPOC allocated these projects to you as Team Lead. Search and add the people who will work on each one, then save.">
+      <Tabs tabs={[{ key: 'mine', label: 'My team' }, { key: 'other', label: 'Other team members (all branches)' }]} active={tab} onChange={(key) => { setTab(key); setSearch(''); setBranch(''); }} label="Choose team members from" />
       <div className="field-grid">
         <div className="form-row">
           <label className="form-label" htmlFor="lead-team-project">Project · service</label>
-          <select id="lead-team-project" className="filter-select" style={{ width: '100%' }} value={team ? idOf(team) : ''} onChange={(e) => setTeamId(e.target.value)}>
+          <select id="lead-team-project" className="filter-select" style={{ width: '100%' }} value={team ? idOf(team) : ''} onChange={(e) => { setTeamId(e.target.value); setBranch(''); }}>
             {leadTeams.map((t) => <option key={idOf(t)} value={idOf(t)}>{projectName(t)} · {t.allocationService || t.service || '—'}</option>)}
           </select>
         </div>
+        {tab === 'other' ? (
+        <div className="form-row">
+          <label className="form-label" htmlFor="lead-team-other-search">Other {serviceName} team members</label>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+            <select className="filter-select" aria-label="Branch" style={{ flex: '1 1 130px', minWidth: 0 }} value={branch} onChange={(e) => setBranch(e.target.value)}>
+              <option value="">All branches</option>
+              {otherBranches.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <input id="lead-team-other-search" type="search" className="form-input" style={{ flex: '2 1 180px', minWidth: 0, width: 'auto' }} placeholder="Name, employee ID or designation" autoComplete="off" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          {companyQ.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{companyQ.error.message}</div>}
+          <div className="search-results" style={{ position: 'static' }}>
+            {companyQ.isLoading ? <div className="search-result-row">Loading employees…</div> : otherMatches.map((e) => (
+              <div key={idOf(e)} className="search-result-row" role="button" tabIndex={0} onClick={() => toggle(idOf(e), e)} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.click(); }}>
+                {nameOf(e)}{e.designation ? ` · ${e.designation}` : ''} <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>({e.branch || 'Branch not recorded'})</span>
+              </div>
+            ))}
+            {companyQ.isSuccess && otherMatches.length === 0 && <div className="search-result-row">No other {serviceName} team members match.</div>}
+          </div>
+        </div>
+        ) : (
         <div className="form-row">
           <label className="form-label" htmlFor="lead-team-search">Add team members</label>
           <input id="lead-team-search" type="search" className="form-input" placeholder="Search my team, or anyone in the company (name or employee ID)" autoComplete="off"
@@ -137,6 +173,7 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
             </div>
           )}
         </div>
+        )}
       </div>
       <div className="form-label" style={{ marginTop: 8 }}>Team members · {picks.length} selected</div>
       {chips.length === 0 ? (

@@ -39,7 +39,7 @@ function CardList({ card }) {
         emptyText="No projects."
         rows={items}
         columns={[
-          { key: 'projectName', label: 'Project' }, { key: 'projectCode', label: 'Code' }, { key: 'branch', label: 'Branch' }, { key: 'location', label: 'Location' },
+          { key: 'projectName', label: 'Project' }, { key: 'projectCode', label: 'Job number' }, { key: 'branch', label: 'Branch' }, { key: 'location', label: 'Location' },
           { key: 'engineers', label: 'Engineers', render: (x) => x.engineers.map((e) => e.name).join(', ') }, { key: 'targetInspectionDate', label: 'Target inspection', render: (x) => fmt(x.targetInspectionDate) },
           { key: 'status', label: 'Status', render: (x) => <Pill value={x.status} /> },
         ]}

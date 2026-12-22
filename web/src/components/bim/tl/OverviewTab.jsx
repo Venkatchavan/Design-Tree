@@ -38,7 +38,7 @@ function CardDetail({ cardKey, filters, onClose, onOpenTab }) {
                     ))}
                     {d.pool.map((p) => (
                       <tr key={p._id}>
-                        <td data-label="Project">{p.name}<div className="bimtl-muted">{p.code}</div></td>
+                        <td data-label="Project">{p.name}<div className="bimtl-muted">{p.jobNumber || p.code}</div></td>
                         <td data-label="Branch">{p.branch || '—'}</td>
                         <td data-label="Stage">{p.stage || '—'}</td>
                         <td data-label="Team">Not allocated</td>

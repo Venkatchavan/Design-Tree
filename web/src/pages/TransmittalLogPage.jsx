@@ -289,7 +289,7 @@ function LogTransmittalForm({ onDone, projectIds = null }) {
         <label className="form-label">Project *</label>
         <select className="filter-select" style={{ width: '100%' }} required value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value })}>
           <option value="">Select project</option>
-          {(projects.data?.items ?? []).filter((p) => !projectIds || projectIds.has(String(p._id))).map((p) => <option key={p._id} value={p._id}>{p.name} ({p.code})</option>)}
+          {(projects.data?.items ?? []).filter((p) => !projectIds || projectIds.has(String(p._id))).map((p) => <option key={p._id} value={p._id}>{p.name} ({p.jobNumber || p.code})</option>)}
         </select>
       </div>
       <div className="form-row"><label className="form-label">Date *</label><input className="form-input" type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>

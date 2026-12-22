@@ -254,7 +254,7 @@ function StandardUpdateWorkProgressPage({ bootstrap: bootstrapProp, user }) {
             <option value="">Select project</option>
             {projectOptions.map((p) => (
               <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>
-                {p.name} ({p.code ?? ''})
+                {p.name} ({p.jobNumber || p.code})
               </option>
             ))}
           </select>

@@ -743,7 +743,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   ].filter(([key]) => key)).values()];
   const kpiCards = [
     { key: 'projects', label: 'Active projects', value: activeProjects.length, accent: 'blueprint', empty: 'No active projects',
-      rows: activeProjects.map((p) => ({ id: idOf(p), text: projLabel(p), tag: p.code ?? p.jobNumber ?? '', teamKey: teams.length > 1 ? p.teamKey : undefined, current: p.teamKey === selectedKey })) },
+      rows: activeProjects.map((p) => ({ id: idOf(p), text: projLabel(p), tag: p.jobNumber || p.code || '', teamKey: teams.length > 1 ? p.teamKey : undefined, current: p.teamKey === selectedKey })) },
     { key: 'members', label: 'Team members', value: teamMemberCount, accent: 'forest', empty: 'No team members', rows: teamMemberRows },
     { key: 'pending', label: 'Pending review', value: pendingEntries.length, accent: 'amber', empty: 'Nothing pending review',
       rows: pendingEntries.map((e) => ({ id: idOf(e), text: `${wuDisplay(e)} · ${empName(e.employee)}`, tag: projLabel(e.project) })) },
@@ -761,20 +761,17 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
           {(() => {
             // 7 Dec 2026: the heading names the person signed in (e.g. Madhu C on an
             // ATD dashboard), not the project's team lead — a project team led by a
-            // TL under the ATD used to put the TL's name here. The team lead is shown
-            // separately when it is someone else.
+            // TL under the ATD used to put the TL's name here.
+            // 21 Dec 2026: the team lead's name is not shown at all.
             const team = selectedTeam ?? teamsQ.data?.items?.[0] ?? null;
-            const lead = team?.lead;
-            const leadName = (lead && typeof lead === 'object' ? [lead.firstName, lead.lastName].filter(Boolean).join(' ') : lead) || '';
             const selfName = selfEmployee ? empName(selfEmployee)
               : me?.employee && typeof me.employee === 'object' ? empName(me.employee)
               : me ? (me.name || empName(me)) : '';
             const roleLabel = bootstrap?.role?.label ?? role;
             if (!team) return me ? `${selfName} · ${roleLabel}` : (teamsQ.isLoading ? 'Loading…' : `role ${role || '—'}`);
             const service = team.service ?? 'Structural';
-            if (superUser || !selfName || selfName === '—') return `${leadName || 'Team Lead'} · ${service}`;
-            const sameAsLead = leadName && leadName.trim().toLowerCase() === selfName.trim().toLowerCase();
-            return `${selfName} · ${roleLabel} · ${service}${leadName && !sameAsLead ? ` · Team lead: ${leadName}` : ''}`;
+            if (superUser || !selfName || selfName === '—') return service;
+            return `${selfName} · ${roleLabel} · ${service}`;
           })()}
         </div>
       </div>

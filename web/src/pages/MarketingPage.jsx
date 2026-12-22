@@ -220,7 +220,7 @@ export default function MarketingPage({ bootstrap, user, viewKey }) {
           ) : (
             <DataTable
               columns={[
-                { key: 'name', label: 'Project', render: (r) => <><b>{r.name}</b><br /><span className="proj-code">{r.code}</span></> },
+                { key: 'name', label: 'Project', render: (r) => <><b>{r.name}</b><br /><span className="proj-code">{r.jobNumber || r.code}</span></> },
                 { key: 'client', label: 'Client', render: (r) => r.client?.name ?? r.client ?? '—' },
                 { key: 'stage', label: 'Stage' },
                 { key: 'completion', label: 'Completion', render: (r) => (r.completion ?? r.completionPct ?? '—') },
@@ -267,7 +267,7 @@ export default function MarketingPage({ bootstrap, user, viewKey }) {
                     <option value="">Select project</option>
                     {portfolioRows.map((p) => (
                       <option key={p._id ?? p.id} value={p._id ?? p.id}>
-                        {p.name} ({p.code})
+                        {p.name} ({p.jobNumber || p.code})
                       </option>
                     ))}
                   </select>
@@ -595,7 +595,7 @@ function DirectorMarketingView() {
         ) : (
           <DataTable
             columns={[
-              { key: 'name', label: 'Project', render: (r) => <><b>{r.name}</b><br /><span className="proj-code">{r.code}</span></> },
+              { key: 'name', label: 'Project', render: (r) => <><b>{r.name}</b><br /><span className="proj-code">{r.jobNumber || r.code}</span></> },
               { key: 'client', label: 'Client', render: (r) => r.client ?? '—' },
               { key: 'location', label: 'Location', render: (r) => r.location ?? '—' },
               { key: 'category', label: 'Category', render: (r) => r.category || '—' },

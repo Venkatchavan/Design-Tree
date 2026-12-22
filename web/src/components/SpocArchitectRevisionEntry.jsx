@@ -5,6 +5,7 @@ import Panel from './Panel.jsx';
 import { revisionsApi } from '../lib/workApi.js';
 import { PROCESS_STAGES } from '../lib/processManual.js';
 import { committedServiceNames } from '../lib/services.js';
+import { ALL_SERVICE_NAMES } from '../lib/allServices.js';
 
 export default function SpocArchitectRevisionEntry({ projectId, project }) {
   const queryClient = useQueryClient();
@@ -27,7 +28,8 @@ export default function SpocArchitectRevisionEntry({ projectId, project }) {
     },
     onError: (e) => { setDone(false); setErr(e.message); },
   });
-  const services = committedServiceNames(project);
+  // 21 Dec 2026: all services are listed, whatever the project has saved.
+  const services = [...new Set([...ALL_SERVICE_NAMES, ...committedServiceNames(project)])];
   function submit(e) {
     e.preventDefault();
     setErr(''); setDone(false);

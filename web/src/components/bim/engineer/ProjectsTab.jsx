@@ -21,7 +21,7 @@ function ProjectDialog({ id, onClose }) {
         <>
           <div className="bimeng-row" style={{ marginBottom: 8 }}><StatusTag status={d.item.derivedStatus} /><PriorityTag priority={d.item.priority} /><span className="bimeng-muted">{d.item.stage} · {d.item.branch}</span></div>
           <Dl items={[
-            ['Project ID / work order', d.item.workOrderNo || d.item.projectCode], ['Branch', d.item.branch], ['Location', d.item.location],
+            ['Job number / work order', d.item.workOrderNo || d.item.projectCode], ['Branch', d.item.branch], ['Location', d.item.location],
             ['Structural design stage', d.item.stage], ['Assigned BIM Team Lead', d.item.leadName], ['Target submission date', fmt(d.item.targetDate)],
             ['Current status', d.item.derivedStatus], ['Allocation number', d.item.number],
           ]} />

@@ -373,7 +373,7 @@ export default function ClientPortalPage({ bootstrap, user, viewKey }) {
         <Panel title="Project details" sub="View only">
           <div className="field-grid">
             <Field label="Project" value={effective?.name} />
-            <Field label="Code" value={effective?.code} mono />
+            <Field label="Job number" value={effective?.jobNumber || effective?.code} mono />
             <Field label="Location" value={effective?.location ?? '—'} />
             <Field label="Project type" value={effective?.projectType ?? '—'} />
             <Field label="Start date" value={fmtStamp(effective?.startDate)} />

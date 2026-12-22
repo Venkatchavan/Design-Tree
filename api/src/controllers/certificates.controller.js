@@ -14,7 +14,7 @@ import {
   certRequestSchema,
 } from '../validation/phase3.schema.js';
 
-const POP_PROJ = 'name code branch';
+const POP_PROJ = 'name code jobNumber branch';
 
 // Client / issued certificate files.
 export const uploadFile = uploadSingle('file', 'certificates');

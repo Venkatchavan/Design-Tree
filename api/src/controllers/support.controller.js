@@ -66,7 +66,8 @@ export async function createTicket(req, res, next) {
       createdBy: req.user.id,
     });
     notify({
-      roles: ['hr', 'admin_billing'],
+      // 21 Dec 2026: salary slip requests go to HR only; other tickets still reach Admin too.
+      roles: parsed.data.kind === 'salary-slip' ? ['hr'] : ['hr', 'admin_billing'],
       link: { view: 'support', id: String(doc._id) },
       title: `Support ticket: ${parsed.data.kind ?? 'request'}`,
       detail: `${parsed.data.subject ?? ''}`.slice(0, 120),

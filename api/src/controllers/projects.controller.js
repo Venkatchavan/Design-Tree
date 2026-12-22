@@ -88,7 +88,9 @@ export async function notifyNewlyAllocated(project, previousRows = [], actorUser
   }
 }
 
-export async function syncProjectLeadTeams(project, actorUserId) {
+// 21 Dec 2026: `services` limits the sync to those services; every other team is left as it is.
+export async function syncProjectLeadTeams(project, actorUserId, { services } = {}) {
+  const only = services ? new Set(services.map((s) => expandServices([s]).join(' + ') || s)) : null;
   const groups = new Map();
   const unresolvedServices = new Set((project.principalTeamLeads ?? [])
     .filter(row => !row.employee && row.approvalStatus !== 'Proposed' && (row.name || row.names?.length))
@@ -99,7 +101,7 @@ export async function syncProjectLeadTeams(project, actorUserId) {
   // retired below with the other services no longer allocated.
   const peerReview = (project.principalTeamLeads ?? []).some(row => row.approvalStatus !== 'Proposed' && isPeerReviewService(row.service))
     || (project.activation?.teamLead && isPeerReviewService(project.activation?.service));
-  if (peerReview) {
+  if (peerReview && (!only || [...only].some(isPeerReviewService))) {
     const { ensurePeerReviewPackage } = await import('./dtPeerReview.controller.js');
     await ensurePeerReviewPackage(project._id, actorUserId);
   }
@@ -107,6 +109,7 @@ export async function syncProjectLeadTeams(project, actorUserId) {
     if (!row.employee || row.approvalStatus === 'Proposed') continue;
     const service = expandServices([row.service]).join(' + ') || row.service;
     if (!service || unresolvedServices.has(service)) continue;
+    if (only && !only.has(service)) continue;
     if (isPeerReviewService(service)) continue;
     if (!groups.has(service)) groups.set(service, []);
     groups.get(service).push(row);
@@ -123,7 +126,7 @@ export async function syncProjectLeadTeams(project, actorUserId) {
       { allocationProject: project._id, allocationService: service },
       {
         $set: {
-          name: `${project.code || project.name} - ${service}`,
+          name: `${project.jobNumber || project.code || project.name} - ${service}`,
           service,
           branch: project.branch,
           lead: lead || null,
@@ -137,8 +140,9 @@ export async function syncProjectLeadTeams(project, actorUserId) {
       { upsert: true, returnDocument: 'after', runValidators: true },
     );
   }
+  const current = [...groups.keys(), ...unresolvedServices];
   await Team.updateMany(
-    { allocationProject: project._id, allocationService: { $nin: [...groups.keys(), ...unresolvedServices] } },
+    { allocationProject: project._id, allocationService: only ? { $in: [...only].filter((s) => !current.includes(s)) } : { $nin: current } },
     { $set: { active: false, projects: [] } },
   );
 }
@@ -247,12 +251,12 @@ export async function listProjects(req, res, next) {
     if (service) filter.$or = [{ 'scope.service': service }, { services: service }];
     if (search) {
       const rx = new RegExp(escapeRegExp(search), 'i');
-      filter.$or = [...(filter.$or ?? []), { name: rx }, { code: rx }, { clientName: rx }];
+      filter.$or = [...(filter.$or ?? []), { name: rx }, { code: rx }, { jobNumber: rx }, { clientName: rx }];
       // When both service + search are present $or mixes conditions; nest service part.
       if (service && search) {
         filter.$and = [
           { $or: [{ 'scope.service': service }, { services: service }] },
-          { $or: [{ name: rx }, { code: rx }, { clientName: rx }] },
+          { $or: [{ name: rx }, { code: rx }, { jobNumber: rx }, { clientName: rx }] },
         ];
         delete filter.$or;
       }
@@ -275,9 +279,9 @@ export async function projectSummary(req, res, next) {
     if (req.query.service) filter.$or = [{ services: req.query.service }, { 'scope.service': req.query.service }];
     if (req.query.search) {
       const rx = new RegExp(escapeRegExp(req.query.search), 'i');
-      filter.$and = [{ $or: [{ name: rx }, { code: rx }, { clientName: rx }] }];
+      filter.$and = [{ $or: [{ name: rx }, { code: rx }, { jobNumber: rx }, { clientName: rx }] }];
     }
-    const items = await Project.find(filter).select('name code status currentStage').sort({ name: 1 }).lean();
+    const items = await Project.find(filter).select('name code jobNumber status currentStage').sort({ name: 1 }).lean();
     return res.json({ items, total: items.length });
   } catch (err) { return next(err); }
 }
@@ -443,7 +447,7 @@ export async function createProject(req, res, next) {
     if (salesforceRecordId) {
       const existing = await Project.findOne(
         { salesforceRecordId },
-        { _id: 1, name: 1, code: 1 },
+        { _id: 1, name: 1, code: 1, jobNumber: 1 },
       ).lean();
       if (existing) {
         return res.status(409).json({
@@ -543,7 +547,7 @@ export async function createProject(req, res, next) {
         roles: PROJECT_CREATED_ROLES,
         project: project._id,
         link: { view: 'project-detail', id: project._id.toString() },
-        title: `New project: ${project.name} (${project.code})`,
+        title: `New project: ${project.name} (${project.jobNumber || project.code})`,
         detail: 'New project created by Admin. Allocate team leads and open it for a coordinator.',
         type: 'project-created',
       });
@@ -556,7 +560,7 @@ export async function createProject(req, res, next) {
       if (err?.keyPattern?.salesforceRecordId || err?.keyValue?.salesforceRecordId) {
         const duplicateId = err.keyValue?.salesforceRecordId;
         const existing = duplicateId
-          ? await Project.findOne({ salesforceRecordId: duplicateId }, { _id: 1, name: 1, code: 1 }).lean()
+          ? await Project.findOne({ salesforceRecordId: duplicateId }, { _id: 1, name: 1, code: 1, jobNumber: 1 }).lean()
           : null;
         return res.status(409).json({
           message: existing
@@ -687,7 +691,7 @@ export async function saveSpocContacts(req, res, next) {
         roles: ['admin_billing', 'design_mgmt_head'],
         project: project._id,
         link: { view: 'dashboard', id: project._id.toString() },
-        title: `Contacts updated: ${project.name} (${project.code})`,
+        title: `Contacts updated: ${project.name} (${project.jobNumber || project.code})`,
         detail: `SPOC saved ${saved} contact details.`,
         type: 'spoc-contacts',
       });
@@ -729,14 +733,16 @@ export async function getProjectDirectory(req, res, next) {
 }
 
 // PUT /api/projects/:id/directory-members — the SPOC's working members for the
-// directory. Replaces the saved list; directory only (Teams and hours are untouched).
+// directory. Replaces the saved list. 21 Dec 2026: a newly added member is also
+// allocated to the project for that service (team, project list, notification);
+// removing a member undoes an allocation made here, never one made elsewhere.
 export async function saveDirectoryMembers(req, res, next) {
   try {
     if (!/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
     if (!(await projectVisible(req.user, req.params.id))) return res.status(404).json({ message: 'Project not found.' });
     const parsed = directoryMembersSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ message: 'Invalid directory members.', issues: validationIssues(parsed.error) });
-    const project = await Project.findById(req.params.id).select('activation directoryMembers');
+    const project = await Project.findById(req.params.id).select('name code jobNumber branch activation directoryMembers principalTeamLeads');
     if (!project) return res.status(404).json({ message: 'Project not found.' });
     if (req.user.role === 'coordinator') {
       const me = await User.findById(req.user.id).select('employee').lean();
@@ -767,10 +773,46 @@ export async function saveDirectoryMembers(req, res, next) {
         designation: employee.designation ?? '',
         addedBy: before?.addedBy ?? req.user.id,
         addedAt: before?.addedAt ?? new Date(),
+        ...(before?.allocated ? { allocated: true } : {}),
       });
     }
+    const svcKey = (s) => expandServices([s]).join(' + ') || String(s ?? '');
+    const previousRows = (project.principalTeamLeads ?? []).map((r) => (r.toObject ? r.toObject() : { ...r }));
+    let rows = [...previousRows];
+    const touched = new Set();
+    const holds = (list, m) => list.some((x) => String(x.employee ?? '') === String(m.employee) && svcKey(x.service) === svcKey(m.service));
+    for (const [key, m] of previous) {
+      if (seen.has(key) || !m.allocated || holds(members, m)) continue;
+      const kept = rows.filter((r) => !(String(r.employee ?? '') === String(m.employee) && svcKey(r.service) === svcKey(m.service) && !/lead/i.test(String(r.role ?? ''))));
+      if (kept.length !== rows.length) { rows = kept; touched.add(svcKey(m.service)); }
+    }
+    for (const m of members) {
+      if (previous.has(`${m.service}|${m.employee}`)) continue;
+      const service = svcKey(m.service);
+      // A service team saved without allocation rows keeps its lead and members.
+      if (!rows.some((r) => svcKey(r.service) === service)) {
+        const team = await Team.findOne({ allocationProject: project._id, allocationService: service, active: { $ne: false } }).lean();
+        const ids = [team?.lead, ...(team?.members ?? []).map((t) => t.employee)].filter(Boolean);
+        const people = ids.length ? await Employee.find({ _id: { $in: ids } }).select('firstName lastName empId').lean() : [];
+        for (const e of people) {
+          rows.push({
+            service: m.service, employee: e._id, name: [e.firstName, e.lastName].filter(Boolean).join(' ') || e.empId,
+            ...(String(e._id) === String(team.lead) ? { role: 'Team lead' } : {}), approvalStatus: 'Approved',
+          });
+        }
+      }
+      if (rows.some((r) => String(r.employee ?? '') === m.employee && svcKey(r.service) === service && r.approvalStatus !== 'Proposed')) continue;
+      rows.push({ service: m.service, employee: m.employee, name: m.name, approvalStatus: 'Approved' });
+      m.allocated = true;
+      touched.add(service);
+    }
     project.directoryMembers = members;
+    if (touched.size) project.principalTeamLeads = rows;
     await project.save();
+    if (touched.size) {
+      await syncProjectLeadTeams(project, req.user?.id, { services: [...touched] });
+      await notifyNewlyAllocated(project, previousRows, req.user.id);
+    }
     return res.status(200).json({ members: project.directoryMembers });
   } catch (err) {
     return next(err);
@@ -875,7 +917,9 @@ export async function activateProject(req, res, next) {
     }
     if (teamLeadId) {
       const options = await allocationOptions();
-      if (!options.teamLeads.some((lead) => String(lead._id) === String(teamLeadId))) {
+      // 21 Dec 2026: the Design Management Head may pick any active employee of the service.
+      const eligible = (await isDesignMgmtHead(req.user)) ? options.employees : options.teamLeads;
+      if (!eligible.some((lead) => String(lead._id) === String(teamLeadId))) {
         return res.status(400).json({ message: 'Select an active Team Lead for this service.' });
       }
     }
@@ -956,7 +1000,7 @@ export async function activateProject(req, res, next) {
           project: project._id,
           link: { view: 'my-team', id: project._id.toString() },
           title: allocatedToYou(project),
-          detail: `You are the Team Lead for ${serviceLabel} (${project.code}).`,
+          detail: `You are the Team Lead for ${serviceLabel} (${project.jobNumber || project.code}).`,
           type: 'project-allocated',
         });
       } else if (coordinatorId && (!wasActivated || coordinatorId !== previousSpocId)) {
@@ -965,7 +1009,7 @@ export async function activateProject(req, res, next) {
           project: project._id,
           link: { view: 'my-coordination', id: project._id.toString() },
           title: allocatedToYou(project),
-          detail: `You are the SPOC for ${project.name} (${project.code}).`,
+          detail: `You are the SPOC for ${project.name} (${project.jobNumber || project.code}).`,
           type: 'project-allocated',
         });
       }
@@ -1018,7 +1062,7 @@ export async function saveTeamConfirmation(req, res, next) {
           users: project.activation?.spoc ? await userIdsForEmployees([project.activation.spoc]) : [],
           project: project._id,
           link: { view: 'dashboard', id: project._id.toString() },
-          title: `Team confirmed: ${project.name} (${project.code})`,
+          title: `Team confirmed: ${project.name} (${project.jobNumber || project.code})`,
           detail: 'Design Management Head shared the confirmed project team to Admin, SPOC and Management.',
           type: 'team-confirmed',
         });
@@ -1055,7 +1099,7 @@ export async function recordFinalApproval(req, res, next) {
         roles: ['admin_billing', 'design_mgmt_head'],
         project: project._id,
         link: { view: 'dashboard', id: project._id.toString() },
-        title: `Final approval: ${project.name} (${project.code})`,
+        title: `Final approval: ${project.name} (${project.jobNumber || project.code})`,
         detail: 'Approved for GFC submission.',
         type: 'final-approval',
       });

@@ -208,7 +208,7 @@ async function notifyNewProject(project) {
       roles: PROJECT_CREATED_ROLES,
       project: project._id,
       link: { view: 'project-detail', id: project._id.toString() },
-      title: `New project from Salesforce: ${project.name} (${project.code})`,
+      title: `New project from Salesforce: ${project.name} (${project.jobNumber || project.code})`,
       detail: 'Created automatically from Salesforce. Check the details and activate it.',
       type: 'project-created',
     });
@@ -315,7 +315,7 @@ export async function upsertPushedProject(raw, { branches } = {}) {
     if (err?.code === 11000) {
       // Lost a race with a retry of the same record: it now exists.
       if (err?.keyPattern?.salesforceRecordId) {
-        const again = await Project.findOne({ salesforceRecordId: id }, { code: 1 }).lean();
+        const again = await Project.findOne({ salesforceRecordId: id }, { code: 1, jobNumber: 1 }).lean();
         return { Id: id, result: 'updated', projectCode: again?.code ?? code, warnings: review };
       }
       return reject(id, 'CODE_CONFLICT', `Project code ${code} already belongs to a different project.`);

@@ -20,7 +20,7 @@ export async function generateCertificateLink(req, res, next) {
 export async function certificateLinkAccess(req, res, next) {
   try {
     if (!/^[0-9a-f]{64}$/.test(req.params.token)) return res.status(404).json({ message: 'Certificate link is unavailable.' });
-    const request = await CertRequest.findOne({ linkHash: hash(req.params.token), linkExpiresAt: { $gt: new Date() } }).populate('project', 'name code');
+    const request = await CertRequest.findOne({ linkHash: hash(req.params.token), linkExpiresAt: { $gt: new Date() } }).populate('project', 'name code jobNumber');
     if (!request) return res.status(404).json({ message: 'Certificate link has expired or was replaced.' });
     req.certificateRequest = request;
     res.setHeader('Cache-Control', 'no-store');
@@ -34,7 +34,7 @@ export async function publicCertificateRequest(req, res, next) {
     const r = req.certificateRequest;
     const template = await CertTemplate.exists({ category: r.category });
     const issued = await Certificate.exists({ project: r.project._id, certType: r.category, status: 'Issued', file: { $exists: true, $ne: '' } });
-    return res.json({ project: r.project.name, code: r.project.code, category: r.category, status: r.status, template: !!template, issued: !!issued });
+    return res.json({ project: r.project.name, code: r.project.jobNumber || r.project.code, category: r.category, status: r.status, template: !!template, issued: !!issued });
   } catch (err) { return next(err); }
 }
 

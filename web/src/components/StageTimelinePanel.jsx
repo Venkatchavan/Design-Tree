@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { billingApi } from '../lib/phase3Api.js';
 import { dateOnly, calendarDays, today, varianceLabel } from '../lib/stageTimeline.js';
+import { ALL_SERVICES, coversStageService } from '../lib/allServices.js';
 import Panel from './Panel.jsx';
 import Modal from './Modal.jsx';
 const NAMES = {
@@ -91,7 +92,7 @@ export default function StageTimelinePanel({
     }
   });
   const allRows = list.data?.items ?? [],
-    rows = serviceFilter && svc ? allRows.filter(r => r.service === svc) : allRows,
+    rows = serviceFilter && svc ? allRows.filter(r => coversStageService(svc, r.service)) : allRows,
     summaries = list.data?.summaries ?? [];
   function openPlan(row) {
     save.reset();
@@ -175,7 +176,7 @@ export default function StageTimelinePanel({
   }
   const duration = dialog?.mode === 'plan' ? calendarDays(dialog.plannedCompletion, dialog.startDate) : null;
   // 19 Dec 2026: the project-detail approvals table drops the summary chips and gets a Service dropdown.
-  const svcActions = serviceFilter ? <select className="filter-select" aria-label="Service" value={svc} onChange={e => setSvc(e.target.value)}><option value="">Services: all</option>{[...new Set(allRows.map(r => r.service))].map(s => <option key={s} value={s}>{s}</option>)}</select> : undefined;
+  const svcActions = serviceFilter ? <select className="filter-select" aria-label="Service" value={svc} onChange={e => setSvc(e.target.value)}><option value="">Services: all</option>{ALL_SERVICES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}{[...new Set(allRows.map(r => r.service))].filter(s => !ALL_SERVICES.some(a => coversStageService(a.value, s))).map(s => <option key={s} value={s}>{s}</option>)}</select> : undefined;
   return <Panel title="Stage completion approvals" actions={svcActions} sub="The TL / PTL sets each stage's start and target completion dates (visible to the whole project team) and marks the stage Started / In progress / Completed → the assigned SPOC approves, which completes the stage and emails Billing. Dates and variance use calendar days.">
     {list.isLoading && <p role="status">Loading stage timeline…</p>}
     {list.isError && <p role="alert">{list.error.message}</p>}
@@ -186,7 +187,7 @@ export default function StageTimelinePanel({
       {[['Stages completed', `${s.completed} / ${s.total}`], ['On time / early', s.onTime], ['Delayed', s.delayed], ['Net variance', `${s.netVariance} d`], ['Original baseline', `${s.baselineNetVariance} d`], ['Current stage', `${s.currentStage ? stageShort(s.currentStage) : 'All completed'}${s.currentStatus && s.currentStatus !== '—' ? ` · ${s.currentStatus}` : ''}`]].map(([label, value]) => <span key={label} className="stage-summary-stat"><span>{label}</span><b>{value}</b></span>)}
     </div>)}</div>}
     {list.data?.project?.servicesDerived && <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>No services are saved on this project, so the stages are shown for {summaries.map(s => s.service).join(', ')}. Admin can set the project's services to narrow this.</p>}
-    {!list.isLoading && !list.isError && rows.length === 0 && <p>No services or stages on this project yet.</p>}
+    {!list.isLoading && !list.isError && rows.length === 0 && <p>{svc && allRows.length > 0 ? 'No stages for this service on this project.' : 'No services or stages on this project yet.'}</p>}
     {rows.length > 0 && <div style={{
       overflowX: 'auto'
     }}><table className="data stage-timeline"><thead><tr>{['Service', 'Stage', 'PTL / SPOC', 'Start Date', 'Planned Completion', 'Actual Completion', 'Variance', 'Complete Stage'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={`${row.service}-${row.stage}`} data-service={row.service} data-stage={row.stage} aria-current={row.isCurrent ? 'step' : undefined} style={row.isCurrent ? {

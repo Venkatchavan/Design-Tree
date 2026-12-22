@@ -118,7 +118,7 @@ function serialize(f, today) {
   return { ...f, derivedStatus: derivedStatus(f, today) };
 }
 const populateList = (q) => q
-  .populate('project', 'name code')
+  .populate('project', 'name code jobNumber')
   .populate('spoc', 'name')
   .populate('createdBy', 'name')
   .populate('completedBy', 'name')
@@ -178,7 +178,7 @@ export async function listFollowUpActivity(req, res, next) {
       filter.project = project;
     } else if (ids) filter.project = { $in: ids };
     const items = await FollowUpActivity.find(filter).sort({ at: -1, _id: -1 }).limit(2000)
-      .populate('project', 'name code')
+      .populate('project', 'name code jobNumber')
       .populate('followUp', 'kind item')
       .lean();
     return res.json({ items });
@@ -190,7 +190,7 @@ export async function followUpOptions(req, res, next) {
   try {
     const ids = await scope(req.user);
     const [projects, employees] = await Promise.all([
-      Project.find(ids ? { _id: { $in: ids } } : {}).select('name code').sort({ name: 1 }).lean(),
+      Project.find(ids ? { _id: { $in: ids } } : {}).select('name code jobNumber').sort({ name: 1 }).lean(),
       Employee.find({ status: { $ne: 'Exited' } }).select('firstName middleName lastName empId branch department').sort({ firstName: 1 }).lean(),
     ]);
     return res.json({
@@ -209,7 +209,7 @@ async function assigneeOf(eid) {
 async function notifyAssignee(f, verb) {
   try {
     if (!f.assignee) return;
-    const project = await Project.findById(f.project?._id ?? f.project).select('name code').lean();
+    const project = await Project.findById(f.project?._id ?? f.project).select('name code jobNumber').lean();
     await notify({
       users: await userIdsForEmployees([f.assignee]),
       project: f.project?._id ?? f.project,
@@ -276,7 +276,7 @@ export async function updateFollowUp(req, res, next) {
     }
     if (b.project && b.project !== String(doc.project)) {
       if (!(await visible(req.user, b.project))) return res.status(404).json({ message: 'Project not found.' });
-      const [a, z2] = await Promise.all([Project.findById(doc.project).select('name code').lean(), Project.findById(b.project).select('name code').lean()]);
+      const [a, z2] = await Promise.all([Project.findById(doc.project).select('name code jobNumber').lean(), Project.findById(b.project).select('name code jobNumber').lean()]);
       if (!z2) return res.status(404).json({ message: 'Project not found.' });
       changes.push(`Project: ${a?.name || a?.code || '—'} → ${z2.name || z2.code}`);
       doc.project = b.project;
@@ -346,7 +346,7 @@ export async function respondFollowUp(req, res, next) {
     await logEntries(doc, req.user, [[`Assignee response → ${status}`, note || '']]);
     if (doc.spoc) {
       try {
-        const project = await Project.findById(doc.project).select('name code').lean();
+        const project = await Project.findById(doc.project).select('name code jobNumber').lean();
         await notify({
           users: [doc.spoc], project: doc.project, link: { view: 'my-coordination' }, type: 'follow-up-response',
           title: `Follow-up response: ${status}${project ? ` (${project.name || project.code})` : ''}`,
@@ -385,7 +385,7 @@ export async function runFollowUpAlerts(now = new Date(), filter = {}) {
     status: 'Open',
     dueDate: { $lt: asDate(today) },
     $expr: { $ne: ['$overdueNotifiedFor', '$dueDate'] },
-  }).populate('project', 'name code').populate('spoc', 'name email').lean();
+  }).populate('project', 'name code jobNumber').populate('spoc', 'name email').lean();
   let sent = 0;
   for (const f of items) {
     // Claim first so two API instances never double-log.

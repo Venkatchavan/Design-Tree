@@ -81,6 +81,8 @@ export const VIEWS = {
   'work-progress': { path: '/work-progress', label: 'Work Progress', sub: 'Organisation-wide daily activity', phase: 2 },
   'transmittal-log': { path: '/transmittals', label: 'Transmittal Log', sub: 'Company transmittal register', phase: 3 },
   'transmittal': { path: '/admin/transmittals', label: 'Transmittal', sub: 'Admin · create and manage transmittals from TL drawing lists', phase: 3, adminOnly: true },
+  // 21 Dec 2026: Admin enters project areas here; the entries build the area variance log.
+  'area-variance': { path: '/admin/area-variance', label: 'Project Area Variance', sub: 'Enter project areas and view the area variance log', phase: 3, adminOnly: true },
   'design-mgmt': { path: '/design-management', label: 'Design Management', sub: 'Coordination, deliverables and RFI tracking', phase: 4 },
   'marketing': { path: '/marketing', label: 'Marketing', sub: 'Portfolio, collateral requests and contacts', phase: 4 },
   'finance': { path: '/finance', label: 'Finance Dashboard', sub: 'Revenue, billing, cost and travel snapshot', phase: 3 },
@@ -233,6 +235,8 @@ export const NAV_BY_ROLE = {
     { view: 'teams' },
     { view: 'branches' },
     { view: 'transmittal' },
+    { view: 'area-variance' },
+    { view: 'my-coordination', label: 'Coordination' },
     { view: 'admin-work-update' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
@@ -429,8 +433,8 @@ export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerRe
   if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });
   // 04 Dec 2026: Structural AD / TD / ATD / PTL / TL / Sr. TL and the QS department (per login).
   if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation' });
-  // Admin allotters holding the Peer Review role keep the Peer Review dashboard.
-  if (peerDashboard) items = items.map((i) => (i.view === 'my-work' && i.label === 'Dashboard' ? { view: 'peer-dashboard', label: 'Dashboard' } : i));
+  // 21 Dec 2026: the Peer Review allotters have no separate Dashboard item; it repeated DT Peer Review.
+  if (peerDashboard) items = items.filter((i) => !(i.view === 'my-work' && i.label === 'Dashboard'));
   // The DT Peer Review team logs its daily work from the left nav (27 Nov 2026).
   if (dtPeerReviewer && !items.some((i) => i.view === 'update-work-progress')) items.splice(Math.min(1, items.length), 0, { view: 'update-work-progress' });
   if (ROLE_KEYS.includes(role) && !['client', 'architect', 'superuser'].includes(role)) items.push({ view: 'announcements' });

@@ -21,7 +21,7 @@ export async function managementOverview(req, res, next) {
     if (branch) projectFilter.branch = branch;
     if (project) projectFilter._id = project;
     const projects = await Project.find(projectFilter, {
-      branch: 1, status: 1, completion: 1, currentStage: 1, scope: 1, name: 1, code: 1,
+      branch: 1, status: 1, completion: 1, currentStage: 1, scope: 1, name: 1, code: 1, jobNumber: 1,
     }).sort({ name: 1 });
     const projectIds = new Set(projects.map((p) => p._id.toString()));
 
@@ -34,7 +34,7 @@ export async function managementOverview(req, res, next) {
     const list = [];
     for (const p of projects) {
       if (stage && p.currentStage !== stage) continue;
-      list.push({ _id: p._id, name: p.name, code: p.code, status: p.status });
+      list.push({ _id: p._id, name: p.name, code: p.jobNumber || p.code, status: p.status });
       if (RUNNING_STATUSES.includes(p.status)) active += 1;
       else if (p.status === 'On Hold') onHold += 1;
       else if (p.status === 'Completed') completed += 1;
@@ -161,13 +161,13 @@ export async function departmentOverview(req, res, next) {
     const revisionFilter = project ? { project } : {};
     const rfiFilter = project ? { project } : {};
     const [stages, drawings, revisions, transmittals, rfis] = await Promise.all([
-      StageStatus.find(stageFilter).populate('project', 'name code branch').sort({ plannedCompletion: 1 }),
+      StageStatus.find(stageFilter).populate('project', 'name code jobNumber branch').sort({ plannedCompletion: 1 }),
       (await import('../models/Drawing.js')).Drawing.find(drawingFilter)
-        .populate('project', 'name code branch').sort({ createdAt: -1 }).limit(200),
+        .populate('project', 'name code jobNumber branch').sort({ createdAt: -1 }).limit(200),
       Revision.find(revisionFilter).populate('project', 'name scope').limit(500),
       Transmittal.find({}).populate({
         path: 'drawing',
-        populate: { path: 'project', select: 'name code' },
+        populate: { path: 'project', select: 'name code jobNumber' },
       }).limit(500),
       Rfi.find(rfiFilter).limit(200),
     ]);

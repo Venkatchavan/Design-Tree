@@ -245,7 +245,7 @@ export async function ensurePeerReviewPackage(projectId, actorUserId) {
     });
     try {
       const { notify, userIdsForEmployees } = await import('../models/Notification.js');
-      const project = await Project.findById(projectId).select('name code').lean();
+      const project = await Project.findById(projectId).select('name code jobNumber').lean();
       const allotters = await User.find({ email: { $in: DT_PR_ALLOTTER_EMAILS } }).select('_id').lean();
       await notify({
         users: [...await userIdsForEmployees(reviewers.map((e) => e._id)), ...allotters.map((u) => u._id)],
@@ -253,7 +253,7 @@ export async function ensurePeerReviewPackage(projectId, actorUserId) {
         project: projectId,
         link: { view: 'dt-peer-review', id: String(doc._id) },
         title: `Project assigned for DT Peer Review: ${project?.name ?? ''}`.trim(),
-        detail: `${project?.code ?? ''} is listed under DT Peer Review for the Peer Review team.`.trim(),
+        detail: `${project?.jobNumber || project?.code || ''} is listed under DT Peer Review for the Peer Review team.`.trim(),
         type: 'project-allocated',
       });
     } catch {

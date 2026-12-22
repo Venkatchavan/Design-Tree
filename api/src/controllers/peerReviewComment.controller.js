@@ -99,7 +99,7 @@ export async function listPeerReviewComments(req, res, next) {
       const ids = await projectScopeIds(req.user);
       const filter = { ...(ids ? { _id: { $in: ids } } : {}), ...(project ? { _id: String(project) } : {}) };
       if (project && ids && !ids.includes(String(project))) filter._id = { $in: [] };
-      const rows = await Project.find(filter).select('name code services').sort({ name: 1 }).lean();
+      const rows = await Project.find(filter).select('name code jobNumber services').sort({ name: 1 }).lean();
       projects = rows.map((p) => ({
         _id: p._id,
         name: p.name || p.code,
@@ -165,7 +165,7 @@ export async function listPeerReviewAssignees(req, res, next) {
 async function notifyAssignees(doc, employeeIds, verb) {
   if (!employeeIds.length) return;
   try {
-    const project = await Project.findById(doc.project).select('name code').lean();
+    const project = await Project.findById(doc.project).select('name code jobNumber').lean();
     const users = await userIdsForEmployees(employeeIds);
     await notify({
       users,

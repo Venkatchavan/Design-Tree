@@ -79,7 +79,7 @@ async function canView(user, doc) {
 }
 
 const populate = (q) => q
-  .populate('project', 'name code branch')
+  .populate('project', 'name code jobNumber branch')
   .populate('raisedBy', 'name')
   .populate('assignedTo', 'name role')
   .populate('resolvedBy', 'name');
@@ -137,7 +137,7 @@ export async function escalationProjects(req, res, next) {
   try {
     if (!isSpoc(req.user)) return res.status(403).json({ message: 'Only SPOCs raise escalations.' });
     const ids = (await projectScopeIds(req.user)) ?? [];
-    const projects = await Project.find({ _id: { $in: ids } }).select('name code branch services').sort({ name: 1 }).lean();
+    const projects = await Project.find({ _id: { $in: ids } }).select('name code jobNumber branch services').sort({ name: 1 }).lean();
     return res.json({ items: projects.map((p) => ({ _id: p._id, name: p.name || p.code, branch: p.branch, services: expandServices(p.services ?? []) })) });
   } catch (err) { return next(err); }
 }
@@ -207,7 +207,7 @@ export async function createEscalation(req, res, next) {
     if (b.scope === 'Service' && !b.service) return res.status(400).json({ message: 'Select the service.' });
     const authority = await authorityUser(b.assignedTo);
     if (!authority || levelOfRole(authority.role) !== b.level) return res.status(400).json({ message: 'Select a responsible authority at the chosen level.' });
-    const [me, project] = await Promise.all([meOf(req.user), Project.findById(b.project).select('name code branch').lean()]);
+    const [me, project] = await Promise.all([meOf(req.user), Project.findById(b.project).select('name code jobNumber branch').lean()]);
     const doc = await Escalation.create({
       number: await nextNumber('escalation', 'ESC'),
       scope: b.scope, project: b.project, service: b.scope === 'Service' ? b.service : undefined, branch: project?.branch,

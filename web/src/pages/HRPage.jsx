@@ -24,6 +24,7 @@ import { marketingApi } from '../lib/phase4aApi.js';
 import { docsApi, fileUrl } from '../lib/docsApi.js';
 import Panel from '../components/Panel.jsx';
 import Tabs from '../components/Tabs.jsx';
+import { designationOptions } from '../lib/designations.js';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
@@ -779,7 +780,7 @@ function EmployeeForm({ bootstrap, initial, onDone, heading, hideImport, lockLog
   const branchOptionsQ = useBranchOptions();
   const branchOptions = branchOptionItems(branchOptionsQ.data);
   const empFiltersQ = useQuery({ queryKey: ['employees-filters-hr'], queryFn: () => employeesApi.filters(), retry: false });
-  const designationChoices = [...new Set([...(empFiltersQ.data?.designations ?? []), ...(f.designation ? [f.designation] : [])])].sort();
+  const designationChoices = designationOptions({ existing: empFiltersQ.data?.designations, department: f.department, current: f.designation });
   const departmentChoices = [...new Set([...(empFiltersQ.data?.departments ?? []), ...(f.department ? [f.department] : [])])].sort();
   // Legacy values predate the branch master — keep displaying them, but any
   // change must pick from the master (unchanged values are not re-sent).
@@ -1620,13 +1621,7 @@ function TrackTab() {
   const currentTeamLabel = currentTeam
     ? leadTeams.length > 0
       ? `Leads own team, ${currentTeam.service ?? currentTeam.name ?? ''}`.trim()
-      : `${(() => {
-        const lead = currentTeam.lead;
-        const name = lead && typeof lead === 'object'
-          ? ([lead.firstName, lead.lastName].filter(Boolean).join(' ') || '')
-          : String(lead ?? '');
-        return name ? `${name}'s team, ${currentTeam.service ?? currentTeam.name ?? ''}` : (currentTeam.name ?? '');
-      })()}`
+      : (currentTeam.service ?? currentTeam.name ?? '')
     : '—';
   const activeProject = currentTeam?.projects?.[0];
   const activeProjectLabel = typeof activeProject === 'object'

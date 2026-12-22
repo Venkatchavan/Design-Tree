@@ -46,12 +46,12 @@ router.patch(
 // SPOC dashboard: add services to an allocated project / revise a service with its date.
 router.post(
   '/allocations/:id/services',
-  requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
+  requireRole('coordinator', 'design_mgmt_head', 'technical_director', 'admin_billing'),
   addAllocationServices,
 );
 router.patch(
   '/allocations/:id/services',
-  requireRole('coordinator', 'design_mgmt_head', 'technical_director'),
+  requireRole('coordinator', 'design_mgmt_head', 'technical_director', 'admin_billing'),
   reviseAllocationService,
 );
 router.post('/entries/:id/documents', requireSpocWriter, spocDocumentAccess, entryDocumentsUpload, attachEntryDocuments);

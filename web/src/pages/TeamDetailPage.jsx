@@ -118,7 +118,7 @@ function LogWorkModal({ teamId, onClose }) {
           <select className="filter-select" style={{ width: '100%' }} value={project} onChange={(e) => setProject(e.target.value)} required>
             <option value="">Select project</option>
             {(projects.data?.items ?? []).map((p) => (
-              <option key={p._id} value={p._id}>{p.name} ({p.code})</option>
+              <option key={p._id} value={p._id}>{p.name} ({p.jobNumber || p.code})</option>
             ))}
           </select>
         </div>
@@ -313,7 +313,6 @@ export default function TeamDetailPage({ bootstrap }) {
       {isAdmin && (
         <Panel title={team.name ?? 'Team'}>
           <div className="field-grid">
-            <Field label="Principal team lead" value={employeeDisplayName(team.lead)} />
             <Field label="Service" value={team.service} />
             <Field label="Team size" value={`${members.length} people`} />
           </div>

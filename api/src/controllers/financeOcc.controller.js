@@ -9,7 +9,7 @@ import {
 
 const POPULATE = [
   { path: 'employee', select: 'firstName lastName empId designation department' },
-  { path: 'project', select: 'name code' },
+  { path: 'project', select: 'name code jobNumber' },
   { path: 'linkedTravel', select: 'purpose location amount status' },
   { path: 'verification.verifiedBy', select: 'name email' },
 ];

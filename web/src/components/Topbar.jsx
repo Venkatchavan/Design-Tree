@@ -118,7 +118,7 @@ export default function Topbar({
                   >
                     <div className="topbar-search-name">{p.name ?? '—'}</div>
                     <div className="topbar-search-meta">
-                      {[p.code, p.branch, p.status].filter(Boolean).join(' · ')}
+                      {[p.jobNumber || p.code, p.branch, p.status].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                 ))}

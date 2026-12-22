@@ -110,7 +110,8 @@ const projectSchema = new mongoose.Schema(
       },
     ],
     // 09 Dec 2026: working members the SPOC adds to the project's automatic Project
-    // Directory (directory only — not fed into Teams, hours or notifications).
+    // Directory. 21 Dec 2026: adding a member also allocates them to the service
+    // (`allocated` marks the allocations made here, so removing the member undoes them).
     directoryMembers: [
       {
         service: { type: String, trim: true },
@@ -119,6 +120,7 @@ const projectSchema = new mongoose.Schema(
         designation: { type: String, trim: true },
         addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
         addedAt: { type: Date },
+        allocated: { type: Boolean },
         _id: false,
       },
     ],

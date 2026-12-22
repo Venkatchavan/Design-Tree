@@ -220,7 +220,7 @@ export function ScheduleMeetingModal({ sudden, onClose, onCreated, projectId }) 
             <select className="filter-select" style={{ width: '100%' }} value={project} onChange={(e) => { setProject(e.target.value); setTeamTouched(false); }}>
               <option value="">Select project</option>
               {projects.map((p) => (
-                <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>{p.code ? `${p.code} - ` : ''}{p.name ?? '—'}</option>
+                <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>{p.jobNumber || p.code ? `${p.jobNumber || p.code} - ` : ''}{p.name ?? '—'}</option>
               ))}
             </select>
           </div>

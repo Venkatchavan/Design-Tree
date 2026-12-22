@@ -83,7 +83,7 @@ function visibilityFilter(access, user) {
 }
 
 const populate = (q) => q
-  .populate('project', 'name code branch')
+  .populate('project', 'name code jobNumber branch')
   .populate('allocatedBy', 'name')
   .populate('qsHead', 'firstName middleName lastName empId designation')
   .populate('qsTeamLead', 'firstName middleName lastName empId designation')
@@ -152,7 +152,7 @@ export async function projects(req, res, next) {
     const access = await qsAllocationAccess(req.user);
     if (!access.allocate) return res.status(403).json({ message: 'Only Structural AD / TD / ATD / PTL / TL / Sr. TL allocate projects to QS.' });
     const ids = await projectScopeIds(req.user);
-    const items = await Project.find(ids ? { _id: { $in: ids } } : {}).select('name code branch').sort({ name: 1 }).lean();
+    const items = await Project.find(ids ? { _id: { $in: ids } } : {}).select('name code jobNumber branch').sort({ name: 1 }).lean();
     return res.json({ items: items.map((p) => ({ _id: p._id, name: projectLabel(p), branch: p.branch })) });
   } catch (err) { return next(err); }
 }
@@ -212,7 +212,7 @@ export async function create(req, res, next) {
     const b = parsed.data;
     const ids = await projectScopeIds(req.user);
     if (ids && !ids.includes(b.project)) return res.status(404).json({ message: 'Project not found.' });
-    const project = await Project.findById(b.project).select('name code').lean();
+    const project = await Project.findById(b.project).select('name code jobNumber').lean();
     if (!project) return res.status(404).json({ message: 'Project not found.' });
     const head = (await qsHeadEmployees()).find((e) => id(e) === b.qsHead);
     if (!head) return res.status(400).json({ message: 'Select the QS Head from the list.' });
@@ -263,7 +263,7 @@ export async function setStatus(req, res, next) {
     doc.completedAt = status === 'Completed' ? new Date() : undefined;
     doc.log.push({ by: req.user.id, byName: access.me?.name, action: `Status → ${status}`, fromStatus: from, toStatus: status, note });
     await doc.save();
-    const project = await Project.findById(doc.project).select('name code').lean();
+    const project = await Project.findById(doc.project).select('name code jobNumber').lean();
     await notify({
       users: [doc.allocatedBy], project: doc.project, link: { view: 'qs-allocation' }, type: 'qs-allocation-status',
       title: `QS ${status}: ${projectLabel(project)} (${doc.stage})`, detail: `${access.me?.name || 'QS'}${note ? `: ${note}` : ''}`,
@@ -299,7 +299,7 @@ export async function setTeam(req, res, next) {
     await doc.save();
     const users = await userIdsForEmployees(added.map((p) => p._id));
     if (users.length) {
-      const project = await Project.findById(doc.project).select('name code').lean();
+      const project = await Project.findById(doc.project).select('name code jobNumber').lean();
       await notify({
         users, project: doc.project, link: { view: 'qs-allocation' }, type: 'qs-allocation',
         title: allocatedToYou(project), detail: `QS · ${doc.stage}: ${doc.scope.slice(0, 200)}`,
@@ -324,7 +324,7 @@ export async function cancel(req, res, next) {
     await doc.save();
     const users = await userIdsForEmployees([doc.qsHead, ...(doc.qsTeam ?? [])]);
     if (users.length) {
-      const project = await Project.findById(doc.project).select('name code').lean();
+      const project = await Project.findById(doc.project).select('name code jobNumber').lean();
       await notify({
         users, project: doc.project, link: { view: 'qs-allocation' }, type: 'qs-allocation-status',
         title: `QS allocation cancelled: ${projectLabel(project)} (${doc.stage})`, detail: parsed.data.note,

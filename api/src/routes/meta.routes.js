@@ -65,7 +65,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   // 15 Dec 2026: QA/QC TL, QS Head and BIM TL logins land on their service dashboard.
-  const home = role === 'peer_reviewer' && dtPr.allot ? 'peer-dashboard'
+  const home = role === 'peer_reviewer' && dtPr.allot ? 'dt-peer-review'
     // 19 Dec 2026: BNC (qaqc_head) is an approver via the email list but keeps his own home page.
     : leads.qaqcLead && role !== 'qaqc_head' ? 'qaqc-tl'
     : leads.qsHead ? 'qs-head-dashboard'

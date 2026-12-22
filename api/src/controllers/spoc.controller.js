@@ -70,7 +70,7 @@ export async function listSpocEntries(req, res, next) {
     const total=await SpocEntry.countDocuments(filter);
     const items = await SpocEntry.find(filter)
       .populate('employee', 'firstName lastName empId')
-      .populate('project', 'name code branch')
+      .populate('project', 'name code jobNumber branch')
       .sort({ date: -1, _id: -1 })
       .skip(offset).limit(limit);
     return res.status(200).json({ items, total, offset, limit });
@@ -132,10 +132,19 @@ async function teamViewSpoc(self) {
 export async function myAllocations(req, res, next) {
   try {
     const { SpocAllocation } = await import('../models/SpocAllocation.js');
+    // 21 Dec 2026: Admin has the SPOC workspace too and covers every SPOC's allocations.
+    if (req.user.role === 'admin_billing') {
+      const all = await SpocAllocation.find({ status: 'Approved', active: { $ne: false } })
+        .populate('project', 'name code jobNumber branch currentStage status')
+        .populate('coordinator', 'firstName lastName empId designation')
+        .sort({ createdAt: -1 });
+      const items = all.filter((a) => a.project);
+      return res.status(200).json({ items, total: items.length });
+    }
     const me = await User.findById(req.user.id);
     if (!me?.employee) return res.status(200).json({ items: [], total: 0 });
     const items = await SpocAllocation.find({ coordinator: me.employee })
-      .populate('project', 'name code branch currentStage status');
+      .populate('project', 'name code jobNumber branch currentStage status');
     // 15 Dec 2026: a SPOC who also sees another SPOC's team (Employee.teamViewOf) reads that
     // SPOC's allocations too, flagged viaTeamOf. Logging and changes stay with the owner.
     const owner = await teamViewSpoc(await Employee.findById(me.employee).select('teamViewOf').lean());
@@ -143,7 +152,7 @@ export async function myAllocations(req, res, next) {
       const viaTeamOf = [owner.firstName, owner.middleName, owner.lastName].filter(Boolean).join(' ');
       const own = new Set(items.map((a) => String(a._id)));
       const shared = await SpocAllocation.find({ coordinator: owner._id })
-        .populate('project', 'name code branch currentStage status');
+        .populate('project', 'name code jobNumber branch currentStage status');
       const all = [...items, ...shared.filter((a) => !own.has(String(a._id))).map((a) => ({ ...a.toObject(), viaTeamOf }))];
       return res.status(200).json({ items: all, total: all.length });
     }
@@ -162,7 +171,7 @@ export async function listAllocations(req, res, next) {
     if (req.query.status) filter.status = req.query.status;
     narrowByProject(filter, 'project', await projectScopeIds(req.user));
     const items = await SpocAllocation.find(filter)
-      .populate('project', 'name code branch currentStage status')
+      .populate('project', 'name code jobNumber branch currentStage status')
       .populate('coordinator', 'firstName lastName empId designation')
       .sort({ createdAt: -1 })
       .limit(200);
@@ -179,7 +188,7 @@ export async function listAllAllocations(req, res, next) {
     if (req.query.project) filter.project = req.query.project;
     if (req.query.status) filter.status = req.query.status;
     const items = await SpocAllocation.find(filter)
-      .populate('project', 'name code branch currentStage status')
+      .populate('project', 'name code jobNumber branch currentStage status')
       .populate('coordinator', 'firstName lastName empId designation')
       .sort({ createdAt: -1 })
       .limit(200);
@@ -211,7 +220,7 @@ export async function setAllocationStatus(req, res, next) {
         const users = await userIdsForEmployees([doc.coordinator]);
         if (users.length) {
           const { Project } = await import('../models/Project.js');
-          const project = await Project.findById(doc.project).select('name code').lean();
+          const project = await Project.findById(doc.project).select('name code jobNumber').lean();
           await notify({
             users,
             project: doc.project,
@@ -325,7 +334,7 @@ async function editableAllocation(req, res) {
 }
 
 async function allocationResponse(res, alloc, status = 200) {
-  await alloc.populate('project', 'name code branch currentStage status');
+  await alloc.populate('project', 'name code jobNumber branch currentStage status');
   return res.status(status).json({ item: alloc });
 }
 

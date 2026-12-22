@@ -13,7 +13,7 @@ const idOf = (v) => String(v?._id ?? v?.id ?? v ?? '');
 const norm = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const fullName = (e) => [e?.firstName, e?.middleName, e?.lastName].filter(Boolean).join(' ') || e?.empId || 'Not recorded';
 const day = (d) => (d ? String(d).slice(0, 10) : '—');
-const projectText = (p) => [p?.code, p?.name].filter(Boolean).join(' · ') || '—';
+const projectText = (p) => [p?.jobNumber || p?.code, p?.name].filter(Boolean).join(' · ') || '—';
 const experienceText = (e) => {
   const t = String(e?.experience ?? '').trim();
   return !t ? 'Not recorded' : /^\d+(\.\d+)?$/.test(t) ? `${t} yrs` : t;

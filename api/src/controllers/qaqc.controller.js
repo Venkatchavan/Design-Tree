@@ -100,13 +100,13 @@ async function obsScope(a) {
 }
 
 const VISIT_POP = [
-  { path: 'project', select: 'name code branch location clientName' },
+  { path: 'project', select: 'name code jobNumber branch location clientName' },
   { path: 'employee', select: 'firstName middleName lastName empId branch' },
   { path: 'reviewedBy', select: 'name' },
   { path: 'approvedBy', select: 'name' },
 ];
 const OBS_POP = [
-  { path: 'project', select: 'name code branch' },
+  { path: 'project', select: 'name code jobNumber branch' },
   { path: 'assignee', select: 'firstName middleName lastName empId' },
   { path: 'raisedByEmployee', select: 'firstName middleName lastName empId' },
   { path: 'siteVisit', select: 'visitId date' },
@@ -221,7 +221,7 @@ export async function myProjects(req, res, next) {
     const a = await accessOf(req);
     const ids = await loggableProjectIds(req);
     const projects = await Project.find({ ...(ids ? { _id: { $in: ids } } : {}), status: { $in: OPEN_STATUSES } })
-      .select('name code branch location clientName').sort({ name: 1 }).lean();
+      .select('name code jobNumber branch location clientName').sort({ name: 1 }).lean();
     const mine = a.empId ? await QaqcAllocation.find({ status: { $ne: 'Cancelled' }, 'engineers.employee': a.empId }).lean() : [];
     const byProject = new Map(mine.map((x) => [sid(x.project), x]));
     return res.json({
@@ -229,7 +229,7 @@ export async function myProjects(req, res, next) {
         const alloc = byProject.get(sid(p));
         const me = alloc?.engineers?.find((e) => sid(e.employee) === a.empId);
         return {
-          _id: p._id, name: projectLabel(p), code: p.code, branch: p.branch, location: locationOf(p), clientName: p.clientName,
+          _id: p._id, name: projectLabel(p), code: p.jobNumber || p.code, branch: p.branch, location: locationOf(p), clientName: p.clientName,
           allocated: !!alloc, targetInspectionDate: alloc?.targetInspectionDate ?? null, responsibilities: me?.responsibilities ?? '',
         };
       }),
@@ -283,7 +283,7 @@ async function raiseObservation(visit, b, a) {
     targetDate: b.targetDate ? asDate(b.targetDate) : undefined,
     history: [{ by: a.userId, byName: a.name, action: ncr ? 'NCR raised' : 'Observation raised', toStatus: 'Open', note: b.issue.slice(0, 500) }],
   });
-  const project = await Project.findById(doc.project).select('name code').lean();
+  const project = await Project.findById(doc.project).select('name code jobNumber').lean();
   await tell({
     users: await qaqcLeadUserIds(), project: doc.project, except: a.userId, view: 'qaqc-tl', type: 'qaqc-observation',
     title: `New ${ncr ? 'NCR' : 'quality observation'} raised: ${doc.discId} (${projectLabel(project)})`,
@@ -325,7 +325,7 @@ export async function createVisit(req, res, next) {
     const b = parsed.data;
     const ids = await loggableProjectIds(req);
     if (ids && !ids.includes(b.project)) return fail(res, 403, 'This project is not allocated to you.');
-    const project = await Project.findById(b.project).select('name code').lean();
+    const project = await Project.findById(b.project).select('name code jobNumber').lean();
     if (!project) return fail(res, 404, 'Project not found.');
     let discrepancy = null;
     const visit = new SiteVisit({
@@ -462,7 +462,7 @@ export async function submitVisit(req, res, next) {
     visit.submittedAt = new Date();
     await logVisit(visit, a, resubmit ? 'Resubmitted' : 'Submitted', { fromStatus: from, toStatus: 'Submitted', note: resubmit ? `Revision ${visit.revision}` : undefined });
     await visit.save();
-    const project = await Project.findById(visit.project).select('name code').lean();
+    const project = await Project.findById(visit.project).select('name code jobNumber').lean();
     await tell({
       users: await qaqcLeadUserIds(), project: visit.project, except: a.userId, view: 'qaqc-tl', type: 'qaqc-approval-pending', mail: true,
       title: `Site visit completed - inspection report pending approval: ${projectLabel(project)}`,
@@ -604,7 +604,7 @@ export async function observationProgress(req, res, next) {
     obsLog(o, a, `Status → ${status}`, { fromStatus: from, toStatus: status, note });
     await o.save();
     if (status === 'Awaiting Re-inspection') {
-      const project = await Project.findById(o.project).select('name code').lean();
+      const project = await Project.findById(o.project).select('name code jobNumber').lean();
       await tell({
         users: await qaqcLeadUserIds(), project: o.project, except: a.userId, view: 'qaqc-tl', type: 'qaqc-reinspection',
         title: `Rectification done, awaiting re-inspection: ${o.discId} (${projectLabel(project)})`, detail: `${a.name}${note ? `: ${note}` : ''}`,
@@ -638,14 +638,14 @@ export async function addEvidence(req, res, next) {
 /* ------------------------------ Team Lead: allocation ------------------------------ */
 
 const ALLOC_POP = [
-  { path: 'project', select: 'name code branch location clientName services' },
+  { path: 'project', select: 'name code jobNumber branch location clientName services' },
   { path: 'engineers.employee', select: 'firstName middleName lastName empId branch designation' },
 ];
 function shapeAlloc(x) {
   return {
     ...x,
     projectName: projectLabel(x.project),
-    projectCode: x.project?.code,
+    projectCode: x.project?.jobNumber || x.project?.code,
     engineers: (x.engineers ?? []).map((e) => ({ employee: e.employee?._id ?? e.employee, name: empName(e.employee), empId: e.employee?.empId, responsibilities: e.responsibilities ?? '' })),
   };
 }
@@ -659,7 +659,7 @@ export async function listAllocations(req, res, next) {
     if (OID.test(String(req.query.employee ?? ''))) filter['engineers.employee'] = req.query.employee;
     let rows = await QaqcAllocation.find(filter).populate(ALLOC_POP).sort({ createdAt: -1 }).limit(1000).lean();
     const q = String(req.query.q ?? '').trim().toLowerCase();
-    if (q) rows = rows.filter((x) => [x.project?.name, x.project?.code, x.number, x.location, x.client].some((v) => String(v ?? '').toLowerCase().includes(q)));
+    if (q) rows = rows.filter((x) => [x.project?.name, x.project?.jobNumber, x.project?.code, x.number, x.location, x.client].some((v) => String(v ?? '').toLowerCase().includes(q)));
     return res.json({ items: rows.map(shapeAlloc) });
   } catch (err) { return next(err); }
 }
@@ -674,10 +674,10 @@ export async function unallocated(req, res, next) {
     if (req.query.branch) filter.branch = String(req.query.branch);
     const q = String(req.query.q ?? '').trim();
     if (q) filter.$or = [{ name: new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }, { code: new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }];
-    let items = await Project.find(filter).select('name code branch location clientName services').sort({ name: 1 }).limit(500).lean();
+    let items = await Project.find(filter).select('name code jobNumber branch location clientName services').sort({ name: 1 }).limit(500).lean();
     const service = String(req.query.service ?? '').trim().toLowerCase();
     if (service) items = items.filter((p) => (p.services ?? []).some((s) => String(s).toLowerCase().includes(service)));
-    return res.json({ items: items.map((p) => ({ _id: p._id, name: projectLabel(p), code: p.code, branch: p.branch, location: locationOf(p), clientName: p.clientName, services: p.services ?? [] })), poolOnly: !!pool });
+    return res.json({ items: items.map((p) => ({ _id: p._id, name: projectLabel(p), code: p.jobNumber || p.code, branch: p.branch, location: locationOf(p), clientName: p.clientName, services: p.services ?? [] })), poolOnly: !!pool });
   } catch (err) { return next(err); }
 }
 
@@ -696,7 +696,7 @@ export async function createAllocation(req, res, next) {
     if (!parsed.success) return fail(res, 400, issue(parsed.error));
     const a = await accessOf(req);
     const b = parsed.data;
-    const project = await Project.findById(b.project).select('name code branch location clientName').lean();
+    const project = await Project.findById(b.project).select('name code jobNumber branch location clientName').lean();
     if (!project) return fail(res, 404, 'Project not found.');
     const dup = await QaqcAllocation.findOne({ project: b.project, status: { $ne: 'Cancelled' } }).select('number').lean();
     if (dup) return fail(res, 409, `${projectLabel(project)} is already allocated to QA/QC (${dup.number}).`);
@@ -771,7 +771,7 @@ export async function updateAllocation(req, res, next) {
     }
     await doc.save();
     if (added.length) {
-      const project = await Project.findById(doc.project).select('name code').lean();
+      const project = await Project.findById(doc.project).select('name code jobNumber').lean();
       await tell({ employees: added.map((p) => p._id), project: doc.project, except: a.userId, view: 'work-tracking', type: 'qaqc-allocation', mail: true, title: allocatedToYou(project), detail: `QA/QC inspection · allocated by ${a.name}` });
     }
     const fresh = await QaqcAllocation.findById(doc._id).populate(ALLOC_POP).lean();
@@ -834,7 +834,7 @@ export async function reviewVisit(req, res, next) {
     const { action, remarks } = parsed.data;
     if (['return', 'request-info'].includes(action) && !remarks?.trim()) return fail(res, 400, action === 'return' ? 'Enter the remarks explaining the required corrections.' : 'Enter the additional information required.');
     if (action !== 'forward' && a.empId && sid(visit.employee) === a.empId) return fail(res, 403, 'You cannot review your own report. Forward it for higher-level approval.');
-    const project = await Project.findById(visit.project).select('name code').lean();
+    const project = await Project.findById(visit.project).select('name code jobNumber').lean();
     const from = visit.approvalStatus;
     const now = new Date();
     visit.reviewedAt = now;
@@ -894,7 +894,7 @@ export async function headReviewVisit(req, res, next) {
     if (action === 'approve') { visit.approvalStatus = 'Approved'; visit.status = 'Approved'; visit.approvedBy = a.userId; visit.approvedAt = now; } else visit.approvalStatus = 'Returned';
     await logVisit(visit, a, action === 'approve' ? 'Final approval' : 'Returned for revision (higher level)', { fromStatus: 'Forwarded', toStatus: visit.approvalStatus, note: remarks });
     await visit.save();
-    const project = await Project.findById(visit.project).select('name code').lean();
+    const project = await Project.findById(visit.project).select('name code jobNumber').lean();
     await tell({
       employees: [visit.employee], users: await qaqcLeadUserIds(), project: visit.project, except: a.userId, view: 'work-tracking', type: action === 'approve' ? 'qaqc-approved' : 'qaqc-returned', mail: action !== 'approve',
       title: action === 'approve' ? `Inspection report finally approved: ${projectLabel(project)}` : `Inspection report returned for revision: ${projectLabel(project)}`, detail: `${visit.visitId}${remarks ? ` · ${remarks}` : ''}`,
@@ -932,7 +932,7 @@ export async function observationAction(req, res, next) {
     if (!o) return undefined;
     const b = parsed.data;
     if (o.status === 'Closed') return fail(res, 409, 'This observation is already closed.');
-    const project = await Project.findById(o.project).select('name code').lean();
+    const project = await Project.findById(o.project).select('name code jobNumber').lean();
     const from = o.status;
     const move = (to, action, note) => { o.status = to; obsLog(o, a, action, { fromStatus: from, toStatus: to, note }); };
     let toNotify = null;
@@ -990,9 +990,9 @@ async function collectFollowUps(a, { mine = false } = {}) {
   const allocFilter = mine ? (self ? { 'engineers.employee': self, status: { $ne: 'Cancelled' } } : NOTHING) : { status: { $ne: 'Cancelled' } };
   const recent = new Date(Date.now() - 90 * DAY_MS);
   const [visits, observations, allocations] = await Promise.all([
-    SiteVisit.find({ ...visitFilter, approvalStatus: { $ne: null } }).populate('project', 'name code branch').populate('employee', 'firstName middleName lastName empId').lean(),
-    Discrepancy.find(obsFilter).populate('project', 'name code branch').populate('assignee', 'firstName middleName lastName empId').populate('raisedByEmployee', 'firstName middleName lastName empId').lean(),
-    QaqcAllocation.find(allocFilter).populate('project', 'name code branch').populate('engineers.employee', 'firstName middleName lastName empId').lean(),
+    SiteVisit.find({ ...visitFilter, approvalStatus: { $ne: null } }).populate('project', 'name code jobNumber branch').populate('employee', 'firstName middleName lastName empId').lean(),
+    Discrepancy.find(obsFilter).populate('project', 'name code jobNumber branch').populate('assignee', 'firstName middleName lastName empId').populate('raisedByEmployee', 'firstName middleName lastName empId').lean(),
+    QaqcAllocation.find(allocFilter).populate('project', 'name code jobNumber branch').populate('engineers.employee', 'firstName middleName lastName empId').lean(),
   ]);
   const items = [];
   const push = (it) => items.push({ ...it, dueDate: it.dueDate || '', bucket: dueBucket({ dueDate: it.dueDate, done: it.done }, today) });
@@ -1134,9 +1134,9 @@ async function performanceData(a, q) {
   const visitFilter = await visitFilterFrom(a, { from: q.from, to: q.to, branch: q.branch, project: q.project, employee: q.employee });
   const [people, allocs, visits, obs, followUps] = await Promise.all([
     Employee.find({ department: QAQC_DEPT }).select('firstName middleName lastName empId branch status').lean(),
-    QaqcAllocation.find({ status: { $ne: 'Cancelled' } }).populate('project', 'name code branch').lean(),
-    SiteVisit.find(visitFilter).populate('project', 'name code branch').lean(),
-    Discrepancy.find(await obsScope(a)).populate('project', 'name code branch').lean(),
+    QaqcAllocation.find({ status: { $ne: 'Cancelled' } }).populate('project', 'name code jobNumber branch').lean(),
+    SiteVisit.find(visitFilter).populate('project', 'name code jobNumber branch').lean(),
+    Discrepancy.find(await obsScope(a)).populate('project', 'name code jobNumber branch').lean(),
     collectFollowUps(a),
   ]);
   const inRange = (d) => { const k = dayOf(d); return k && (!q.from || k >= String(q.from).slice(0, 10)) && (!q.to || k <= String(q.to).slice(0, 10)); };
@@ -1168,7 +1168,7 @@ async function performanceData(a, q) {
     const alloc = allocs.find((x) => sid(x.project) === id);
     const proj = alloc?.project ?? pv[0]?.project ?? po[0]?.project;
     return {
-      project: id, name: projectLabel(proj), code: proj?.code, branch: proj?.branch,
+      project: id, name: projectLabel(proj), code: proj?.jobNumber || proj?.code, branch: proj?.branch,
       engineers: alloc?.engineers?.length ?? 0,
       siteVisits: pv.length, siteVisitsCompleted: pv.filter((v) => v.inspectionStatus === 'Completed' && v.approvalStatus !== 'Draft').length,
       reportsApproved: pv.filter((v) => v.approvalStatus === 'Approved').length,
@@ -1207,7 +1207,7 @@ async function buildReport(type, a, q) {
         columns: [col('project', 'Project'), col('code', 'Code'), col('branch', 'Branch'), col('location', 'Location'), col('client', 'Client'), col('engineers', 'QA/QC Engineers'), col('allocationDate', 'Allocation date'), col('target', 'Target inspection'), col('status', 'Status'), col('visits', 'Site visits'), col('approved', 'Reports approved'), col('open', 'Open observations'), col('followUps', 'Pending follow-ups')],
         rows: allocs.filter((x) => branchOk(x.project) && (!OID.test(String(q.project ?? '')) || sid(x.project) === String(q.project))).map((x) => {
           const s = stats.get(sid(x.project)) ?? {};
-          return { project: projectLabel(x.project), code: x.project?.code, branch: x.branch || x.project?.branch, location: x.location, client: x.client, engineers: (x.engineers ?? []).length, allocationDate: fmtDay(x.allocationDate), target: fmtDay(x.targetInspectionDate), status: x.status, visits: s.siteVisits ?? 0, approved: s.reportsApproved ?? 0, open: s.openObservations ?? 0, followUps: s.pendingFollowUps ?? 0 };
+          return { project: projectLabel(x.project), code: x.project?.jobNumber || x.project?.code, branch: x.branch || x.project?.branch, location: x.location, client: x.client, engineers: (x.engineers ?? []).length, allocationDate: fmtDay(x.allocationDate), target: fmtDay(x.targetInspectionDate), status: x.status, visits: s.siteVisits ?? 0, approved: s.reportsApproved ?? 0, open: s.openObservations ?? 0, followUps: s.pendingFollowUps ?? 0 };
         }),
       };
     }

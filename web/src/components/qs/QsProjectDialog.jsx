@@ -77,7 +77,7 @@ function AllocationForm({ d, meta, onChanged }) {
         </div>
         <div className="form-row">
           <label className="form-label" htmlFor="qsh-wo">Work order number</label>
-          <input id="qsh-wo" className="form-input" maxLength={80} value={form.workOrderNo} placeholder={a.project.code || ''} onChange={(e) => set('workOrderNo', e.target.value)} />
+          <input id="qsh-wo" className="form-input" maxLength={80} value={form.workOrderNo} placeholder={a.project.jobNumber || a.project.code || ''} onChange={(e) => set('workOrderNo', e.target.value)} />
         </div>
         <div className="form-row">
           <label className="form-label" htmlFor="qsh-prio">Priority *</label>

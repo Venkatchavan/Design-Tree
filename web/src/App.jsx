@@ -27,6 +27,7 @@ import MyMeetingsPage from './pages/MyMeetingsPage.jsx'
 import WorkTrackingPage from './pages/WorkTrackingPage.jsx'
 import TransmittalLogPage from './pages/TransmittalLogPage.jsx'
 import AdminTransmittalPage from './pages/AdminTransmittalPage.jsx'
+import AreaVariancePage from './pages/AreaVariancePage.jsx'
 import BillingPage from './pages/BillingPage.jsx'
 import CertificatesPage from './pages/CertificatesPage.jsx'
 import FinancePage from './pages/FinancePage.jsx'
@@ -89,6 +90,7 @@ const VIEW_COMPONENTS = {
   'work-tracking': WorkTrackingPage,
   'transmittal-log': TransmittalLogPage,
   transmittal: AdminTransmittalPage,
+  'area-variance': AreaVariancePage,
   billing: BillingPage,
   certificates: CertificatesPage,
   finance: FinancePage,
@@ -130,6 +132,9 @@ const EXTRA_ROUTES = [
 
   {key:'work-tracking',when:'peer-dashboard',parent:'peer-dashboard'},
   {key:'project-detail',when:'peer-dashboard',parent:'peer-dashboard'},
+  // 21 Dec 2026: Peer Review allotters have no Dashboard item; their pages open from DT Peer Review.
+  {key:'work-tracking',when:'dt-peer-review',parent:'dt-peer-review',peerAllot:true},
+  {key:'project-detail',when:'dt-peer-review',parent:'dt-peer-review',peerAllot:true},
   { key: 'announcement-detail', when: 'announcements', parent: 'announcements' },
   { key: 'project-detail', when: 'dashboard', parent: 'dashboard' },
   { key: 'new-project', when: 'dashboard', parent: 'dashboard' },
@@ -205,7 +210,8 @@ function ShellRoutes({ user }) {
     'admin_billing',
   ])
   const extraRoutes = EXTRA_ROUTES.filter(
-    ({ key, when }) =>
+    ({ key, when, peerAllot }) =>
+      (!peerAllot || (user?.role === 'peer_reviewer' && bootstrap.capabilities?.dtPeerReview?.allot)) &&
       bootstrap.views[key] &&
       allowedViews.includes(when) &&
       !seen.has(key) &&

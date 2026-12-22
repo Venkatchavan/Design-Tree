@@ -28,7 +28,7 @@ const populate = [
     path: 'employee',
     select: 'firstName lastName empId designation department',
   },
-  { path: 'project', select: 'name code' },
+  { path: 'project', select: 'name code jobNumber' },
 ];
 const snapshotKeys = [
   'fromCity',

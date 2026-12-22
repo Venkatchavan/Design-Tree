@@ -20,7 +20,9 @@ import DbrWorkflowPanel from '../components/DbrWorkflowPanel.jsx';
 import ProjectDirectoryPanel from '../components/ProjectDirectoryPanel.jsx';
 import { TeamAllocationPanel } from './MyCoordinationPage.jsx';
 import PeerReviewComments from '../components/PeerReviewComments.jsx';
-import QsServicePanel from '../components/QsServicePanel.jsx';
+import AreaVarianceLog from '../components/AreaVarianceLog.jsx';
+import { ALL_SERVICES, SMEPF } from '../lib/allServices.js';
+import { branchOptionItems, useBranchOptions } from '../lib/branches.js';
 import RevisionNotified from '../components/RevisionNotified.jsx';
 import ProjectDeliverables from '../components/ProjectDeliverables.jsx';
 import Tabs from '../components/Tabs.jsx';
@@ -111,19 +113,9 @@ const DAY = 86400000;
 const listOf = (d) => (Array.isArray(d) ? d : (d?.items ?? []));
 const asObj = (v) => (v && typeof v === 'object' ? v : {});
 
-function OwnerDatesModal({ project, mode, onClose }) {
+function OwnerModal({ project, onClose }) {
   const queryClient = useQueryClient();
   const [owner, setOwner] = useState(project.owner ?? '');
-  const [startDate, setStartDate] = useState((project.startDate ?? '').slice(0, 10));
-  const [expectedCompletion, setExpectedCompletion] = useState(
-    (project.expectedCompletion ?? '').slice(0, 10),
-  );
-  const [revisedCompletion, setRevisedCompletion] = useState(
-    (project.revisedCompletion ?? '').slice(0, 10),
-  );
-  const [actualCompletion, setActualCompletion] = useState(
-    (project.actualCompletion ?? '').slice(0, 10),
-  );
 
   const save = useMutation({
     mutationFn: (body) => projectsApi.update(project._id, body),
@@ -137,50 +129,21 @@ function OwnerDatesModal({ project, mode, onClose }) {
 
   function handleSubmit(e) {
     e.preventDefault();
-    if (mode === 'owner') save.mutate({ owner });
-    else {
-      save.mutate({
-        startDate: startDate || null,
-        expectedCompletion: expectedCompletion || null,
-        revisedCompletion: revisedCompletion || null,
-        actualCompletion: actualCompletion || null,
-      });
-    }
+    save.mutate({ owner });
   }
 
   return (
-    <Modal title={mode === 'owner' ? 'Change owner' : 'Edit dates'} onClose={onClose}>
+    <Modal title="Change owner" onClose={onClose}>
       <form onSubmit={handleSubmit}>
-        {mode === 'owner' ? (
-          <div className="form-row">
-            <label className="form-label" htmlFor="pd-owner">Owner</label>
-            <input
-              id="pd-owner"
-              className="form-input"
-              value={owner}
-              onChange={(e) => setOwner(e.target.value)}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="form-row">
-              <label className="form-label" htmlFor="pd-start">Start date</label>
-              <input id="pd-start" className="form-input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            </div>
-            <div className="form-row">
-              <label className="form-label" htmlFor="pd-exp">Expected completion</label>
-              <input id="pd-exp" className="form-input" type="date" value={expectedCompletion} onChange={(e) => setExpectedCompletion(e.target.value)} />
-            </div>
-            <div className="form-row">
-              <label className="form-label" htmlFor="pd-rev">Revised completion</label>
-              <input id="pd-rev" className="form-input" type="date" value={revisedCompletion} onChange={(e) => setRevisedCompletion(e.target.value)} />
-            </div>
-            <div className="form-row">
-              <label className="form-label" htmlFor="pd-act">Actual completion</label>
-              <input id="pd-act" className="form-input" type="date" value={actualCompletion} onChange={(e) => setActualCompletion(e.target.value)} />
-            </div>
-          </>
-        )}
+        <div className="form-row">
+          <label className="form-label" htmlFor="pd-owner">Owner</label>
+          <input
+            id="pd-owner"
+            className="form-input"
+            value={owner}
+            onChange={(e) => setOwner(e.target.value)}
+          />
+        </div>
         {save.isError && (
           <div className="login-error" role="alert" style={{ display: 'block' }}>
             {save.error.message}
@@ -271,21 +234,7 @@ function PortalAccessPanel({ projectId, initialIds, isAdmin }) {
 const NO_SPOC = '__no_spoc__';
 // Services the Design Management Head can open a project for. SMEPF goes through
 // the Coordinator (SPOC); any single service goes straight to that service's Team Lead.
-const SMEPF = 'SMEPF';
-const ALLOCATION_SERVICES = [
-  { value: 'STR', label: 'STR' },
-  { value: 'HVAC', label: 'Mechanical (M)' },
-  { value: 'ELE', label: 'Electrical (E)' },
-  { value: 'PHE', label: 'Plumbing (P)' },
-  { value: 'FIRE', label: 'Fire (F)' },
-  { value: 'Peer Review', label: 'Peer Review' },
-  { value: 'MEP', label: 'MEP' },
-  { value: 'STR BIM', label: 'STR BIM' },
-  { value: 'MEP BIM', label: 'MEP BIM' },
-  { value: 'STR Peer Review', label: 'STR Peer Review' },
-  { value: 'MEP Peer Review', label: 'MEP Peer Review' },
-  { value: SMEPF, label: 'SMEPF' },
-];
+// 21 Dec 2026: the services are the common list in lib/allServices.js.
 const SERVICE_PATTERNS = {
   STR: /\bstr\b|struct/i,
   HVAC: /\bhvac\b|mechanic/i,
@@ -295,12 +244,16 @@ const SERVICE_PATTERNS = {
   'Peer Review': /peer/i,
   // 19 Dec 2026: MEP = the HVAC / ELE / PHE patterns combined (word-bounded, so "Telecom" or "Elevation" never match).
   MEP: /\bmep\b|\bhvac\b|mechanic|\bele\b|electric|\bphe\b|plumb/i,
+  MEPF: /\bmepf?\b|\bhvac\b|mechanic|\bele\b|electric|\bphe\b|plumb|\bfire\b|f&ls/i,
+  GBS: /\bgbs\b/i,
+  SHM: /\bshm\b/i,
+  QMSE: /\bqmse\b/i,
   'STR BIM': /bim/i,
   'MEP BIM': /bim/i,
   'STR Peer Review': /peer/i,
   'MEP Peer Review': /peer/i,
 };
-const allocationServiceLabel = (value) => ALLOCATION_SERVICES.find((s) => s.value === value)?.label ?? value;
+const allocationServiceLabel = (value) => ALL_SERVICES.find((s) => s.value === value)?.label ?? value;
 
 export default function ProjectDetailPage({ bootstrap }) {
   const { id } = useParams();
@@ -328,6 +281,8 @@ export default function ProjectDetailPage({ bootstrap }) {
   const isAdmin = role === 'admin_billing';
   const isSpoc = role === 'coordinator';
   const isTD = role === 'technical_director';
+  const isDmh = !!bootstrap?.capabilities?.designMgmtHead;
+  const branchOptionsQ = useBranchOptions();
   const assignedProjectsQ = useQuery({
     queryKey: ['spoc-assigned-projects'],
     queryFn: () => projectsApi.list({}),
@@ -447,7 +402,8 @@ export default function ProjectDetailPage({ bootstrap }) {
     || (teamQ.isLoading || (project.activation?.spoc && employees.isLoading) ? 'Loading…' : 'Not allocated');
   const currentSpocKey = project.activation?.noSpoc ? NO_SPOC : idOf(project.activation?.spoc);
   const activationTeamLead = idOf(project.activation?.teamLead);
-  const allTeamLeads = teamLeadOptions.data?.teamLeads ?? [];
+  // 21 Dec 2026: Santosh (Design Management Head) picks from every employee of the service.
+  const allTeamLeads = (isDmh ? teamLeadOptions.data?.employees : teamLeadOptions.data?.teamLeads) ?? [];
   // Team Leads of the selected service; if none carry that service on their
   // record, every Team Lead is offered so the allocation is never blocked.
   const serviceTeamLeads = allTeamLeads.filter((t) => SERVICE_PATTERNS[allocService]?.test(`${t.department ?? ''} ${t.designation ?? ''}`));
@@ -619,7 +575,7 @@ export default function ProjectDetailPage({ bootstrap }) {
       <div className="page-head">
         <div className="page-title">{project.name ?? '—'}</div>
         <div className="page-sub">
-          {[project.code, project.branch, project.clientName].filter(Boolean).join(' · ')}
+          {[project.jobNumber || project.code, project.branch, project.clientName].filter(Boolean).join(' · ')}
         </div>
       </div>
 
@@ -693,7 +649,6 @@ export default function ProjectDetailPage({ bootstrap }) {
         {isAdmin && <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
           <button type="button" className="approve-btn" onClick={() => setDetailsOpen(true)}>Edit project details</button>
           <button type="button" className="approve-btn" onClick={() => setModal('owner')}>Change owner</button>
-          <button type="button" className="approve-btn" onClick={() => setModal('dates')}>Edit dates</button>
           <button type="button" className="approve-btn" onClick={() => setLocOpen(true)}>Change Location</button>
         </div>}
       </Panel>
@@ -821,14 +776,8 @@ export default function ProjectDetailPage({ bootstrap }) {
             </>
           )}
         </Panel>
-        <QsServicePanel
-          areaOnly
-          projectId={id}
-          codes={SERVICE_TABS.find((t) => t.key === 'qs')?.codes ?? []}
-          dashboard={serviceDashboards.find((d) => d.service === 'QS')}
-          principalTeamLeads={project.principalTeamLeads}
-          role={role}
-        />
+        {/* 21 Dec 2026: areas are entered in the "Project Area Variance" menu; this is the log. */}
+        <AreaVarianceLog dashboard={serviceDashboards.find((d) => d.service === 'QS')} />
         </>
       ) : (
         <>
@@ -839,7 +788,8 @@ export default function ProjectDetailPage({ bootstrap }) {
               <label className="form-label" htmlFor="pd-spoc">{singleService ? 'Team Lead' : 'SPOC (coordinator)'}</label>
               <EmployeeSelect
                 employees={singleService ? teamLeadCandidates : (spocOptions.data?.items ?? [])}
-                serviceChoices={ALLOCATION_SERVICES}
+                serviceChoices={ALL_SERVICES}
+                allBranches={isDmh ? branchOptionItems(branchOptionsQ.data) : undefined}
                 serviceValue={allocService}
                 onServiceChange={(value) => { setAllocService(value); setSpocId(''); setTeamLeadId(''); }}
                 id="pd-spoc"
@@ -853,7 +803,7 @@ export default function ProjectDetailPage({ bootstrap }) {
                 {singleService
                   ? teamLeadCandidates.map((t) => (
                     <option key={t._id} value={t._id}>
-                      {teamLeadName(t)} ({t.empId ?? '—'})
+                      {teamLeadName(t)} ({t.empId ?? '—'}){isDmh && t.designation ? ` · ${t.designation}` : ''}
                     </option>
                   ))
                   : (spocOptions.data?.items ?? []).map((e) => (
@@ -967,7 +917,7 @@ export default function ProjectDetailPage({ bootstrap }) {
                 >
                   {documentProjectOptions.map((option) => (
                     <option key={idOf(option)} value={idOf(option)}>
-                      {option.name ?? option.code ?? 'Unnamed project'}{option.code ? ` (${option.code})` : ''}
+                      {option.name ?? option.code ?? 'Unnamed project'}{option.jobNumber || option.code ? ` (${option.jobNumber || option.code})` : ''}
                     </option>
                   ))}
                 </select>
@@ -1175,7 +1125,7 @@ export default function ProjectDetailPage({ bootstrap }) {
       )}
 
       {modal && (
-        <OwnerDatesModal project={project} mode={modal} onClose={() => setModal(null)} />
+        <OwnerModal project={project} onClose={() => setModal(null)} />
       )}
 
       {locOpen && (

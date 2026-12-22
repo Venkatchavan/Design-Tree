@@ -99,7 +99,6 @@ export default function RevenueReportsPage() {
               columns={[
                 { key: 'project', label: 'Project', render: (r) => r.project.name ?? '—' },
                 { key: 'service', label: 'Service' },
-                { key: 'leads', label: 'Team lead', render: (r) => peopleText(r.leads) },
                 { key: 'members', label: 'Team members', render: (r) => peopleText(r.members) },
                 { key: 'size', label: 'Team size', render: (r) => r.leads.length + r.members.length },
               ]}

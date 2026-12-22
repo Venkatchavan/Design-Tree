@@ -152,7 +152,7 @@ function ReviseServiceModal({ alloc, service, onClose, onSaved }) {
   );
 }
 
-export default function SpocServicesPanel({ myAllocs = [], canEdit = false }) {
+export default function SpocServicesPanel({ myAllocs = [], canEdit = false, showSpoc = false }) {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(null); // allocation id to preselect, or '' for none
   const [revising, setRevising] = useState(null); // { alloc, service }
@@ -163,7 +163,7 @@ export default function SpocServicesPanel({ myAllocs = [], canEdit = false }) {
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allocs
-      .filter((a) => !q || `${projectLabel(a)} ${a.project?.code ?? ''}`.toLowerCase().includes(q))
+      .filter((a) => !q || `${projectLabel(a)} ${a.project?.jobNumber ?? ''} ${a.project?.code ?? ''}`.toLowerCase().includes(q))
       .flatMap((a) => {
         const services = a.services ?? [];
         if (!services.length) return [{ key: `${a._id}-none`, alloc: a, service: null }];
@@ -197,7 +197,7 @@ export default function SpocServicesPanel({ myAllocs = [], canEdit = false }) {
     <>
       <Panel
         title="Allocated services"
-        sub="Services allotted to you on each project, with their target dates. Add services to an allocated project, or revise a service along with its date."
+        sub={showSpoc ? 'Services allotted to each SPOC, with their target dates. Add services to an allocated project, or revise a service along with its date.' : "Services allotted to you on each project, with their target dates. Add services to an allocated project, or revise a service along with its date."}
         search={{ value: search, onChange: setSearch }}
       >
         {canEdit && (
@@ -211,6 +211,7 @@ export default function SpocServicesPanel({ myAllocs = [], canEdit = false }) {
         <DataTable
           columns={[
             { key: 'project', label: 'Project', render: (r) => projectLabel(r.alloc) },
+            ...(showSpoc ? [{ key: 'spoc', label: 'SPOC', render: (r) => [r.alloc.coordinator?.firstName, r.alloc.coordinator?.lastName].filter(Boolean).join(' ') || '—' }] : []),
             { key: 'service', label: 'Service', render: (r) => r.service ?? <span style={{ color: 'var(--ink-muted)' }}>No services yet</span> },
             { key: 'date', label: 'Revised date', render: (r) => (r.service ? fmt(r.date) : '—') },
             {

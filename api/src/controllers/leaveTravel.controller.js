@@ -28,7 +28,7 @@ import {
 } from '../validation/phase4.schema.js';
 
 const POP_EMP = 'firstName lastName empId designation department branch';
-const POP_PROJ = 'name code';
+const POP_PROJ = 'name code jobNumber';
 
 async function resolveEmployee(req, explicitId) {
   if (explicitId) return Employee.findById(explicitId);

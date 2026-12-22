@@ -17,7 +17,7 @@ export function useMyAbsences() {
 
 function projectLabel(p) {
   if (!p || typeof p !== 'object') return '—';
-  return [p.code, p.name].filter(Boolean).join(' - ') || '—';
+  return [p.jobNumber || p.code, p.name].filter(Boolean).join(' - ') || '—';
 }
 
 export default function MyAbsencesPanel({ query }) {

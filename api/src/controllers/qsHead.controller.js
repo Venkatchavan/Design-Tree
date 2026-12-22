@@ -116,7 +116,7 @@ function rolesOn(c, a) {
 const canWrite = (r) => r.head || r.tl || r.engineer;
 
 const populate = (q) => q
-  .populate('project', 'name code branch')
+  .populate('project', 'name code jobNumber branch')
   .populate('allocatedBy', 'name')
   .populate('qsHead', 'firstName middleName lastName empId designation')
   .populate('qsTeamLead', 'firstName middleName lastName empId designation')
@@ -164,8 +164,8 @@ function buildRow(c, a, boqs, today) {
   const row = {
     _id: a._id,
     number: a.number,
-    project: { _id: a.project?._id, name: projectLabel(a.project), code: a.project?.code },
-    workOrderNo: a.workOrderNo || a.project?.code || '',
+    project: { _id: a.project?._id, name: projectLabel(a.project), code: a.project?.jobNumber || a.project?.code },
+    workOrderNo: a.workOrderNo || a.project?.jobNumber || a.project?.code || '',
     branch: a.project?.branch || '',
     stage: a.stage,
     scope: a.scope,
@@ -279,7 +279,7 @@ async function tellUsers(c, a, users, title, detail, type = 'qs-head') {
   await notify({ users: list, project: a.project?._id ?? a.project, link: linkOf(a), type, title, detail }).catch(() => {});
 }
 const logOf = (a, c, action, extra = {}) => a.log.push({ by: c.user.id, byName: c.name, action, ...extra });
-const projectName = async (a) => projectLabel(a.project?.name ? a.project : await Project.findById(a.project).select('name code').lean());
+const projectName = async (a) => projectLabel(a.project?.name ? a.project : await Project.findById(a.project).select('name code jobNumber').lean());
 
 function moveStatus(a, c, status, action, note) {
   const from = a.status;
@@ -872,7 +872,7 @@ export async function downloadBoq(req, res, next) {
     if (!ctx) return undefined;
     const { b, a } = ctx;
     if (b.status !== 'Approved') return res.status(409).json({ message: 'Only an approved BOQ can be downloaded.' });
-    const proj = await Project.findById(a.project).select('name code branch').lean();
+    const proj = await Project.findById(a.project).select('name code jobNumber branch').lean();
     const base = `BOQ-${a.number}-v${b.version}`;
     const rows = b.elements.map((e, i) => ({ sl: i + 1, element: e.element, item: e.item, unit: e.unit ?? '', quantity: e.quantity, remarks: e.remarks ?? '' }));
     if (String(req.query.format ?? 'xlsx') === 'pdf') {

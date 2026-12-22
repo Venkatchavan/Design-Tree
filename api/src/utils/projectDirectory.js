@@ -70,19 +70,22 @@ export async function buildDirectory(projectId) {
     g.seen.add(dedupe);
     g.rows.push(row);
   };
+  // 21 Dec 2026: people added from the directory are on the service team too; list them once.
+  const viaDirectory = new Set((project.directoryMembers ?? []).map(m => `${serviceKey(m.service)}|${id(m.employee)}`));
   // Director (nominated by) and Team Lead rows come from the approved TL mapping.
   for (const t of approvedLeads) {
     const g = group(t.service || 'Other');
     if (t.nominatedBy) add(g, 'Director', byName.get(String(t.nominatedBy).toLowerCase()) ?? null, { name: t.nominatedBy }, 'mapping');
   }
   for (const t of approvedLeads) {
+    if (!/lead/i.test(String(t.role ?? '')) && viaDirectory.has(`${serviceKey(t.service)}|${id(t.employee)}`)) continue;
     const g = group(t.service || 'Other');
     add(g, 'Team lead', lookup(t.employee) ?? byName.get(String(t.name ?? '').toLowerCase()) ?? null, { name: t.name }, 'mapping');
   }
   for (const team of teams) {
     const g = group(team.service);
     add(g, 'Team lead', lookup(team.lead), {}, 'team');
-    for (const m of team.members ?? []) add(g, 'Team member', lookup(m.employee), {}, 'team');
+    for (const m of team.members ?? []) if (!viaDirectory.has(`${serviceKey(team.service)}|${id(m.employee)}`)) add(g, 'Team member', lookup(m.employee), {}, 'team');
   }
   for (const m of project.directoryMembers ?? []) {
     add(group(m.service), 'Working member', lookup(m.employee), { name: m.name, designation: m.designation }, 'spoc', { employee: id(m.employee), service: m.service });

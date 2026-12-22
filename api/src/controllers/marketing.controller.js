@@ -16,7 +16,7 @@ export async function portfolio(_req, res, next) {
     const [projects, briefs] = await Promise.all([
       Project.find(
         { origin: 'marketing' },
-        { name: 1, code: 1, clientName: 1, branch: 1, status: 1, completion: 1, currentStage: 1, location: 1, contacts: 1, description: 1 },
+        { name: 1, code: 1, jobNumber: 1, clientName: 1, branch: 1, status: 1, completion: 1, currentStage: 1, location: 1, contacts: 1, description: 1 },
       ).sort({ name: 1 }),
       MarketingBrief.find({}),
     ]);
@@ -27,6 +27,7 @@ export async function portfolio(_req, res, next) {
         id: p._id.toString(),
         name: p.name,
         code: p.code,
+        jobNumber: p.jobNumber,
         client: p.clientName,
         location: p.location?.city ?? p.branch ?? '',
         architect: p.contacts?.architect?.company ?? p.contacts?.architect?.name ?? '',
@@ -59,7 +60,7 @@ export async function getBrief(req, res, next) {
     if (!(await Project.exists({_id:req.query.project ?? req.params.projectId,origin:'marketing'}))) return res.status(404).json({message:'Portfolio project not found.'});
     const doc = await MarketingBrief.findOne({
       project: req.query.project ?? req.params.projectId,
-    }).populate('project', 'name code clientName currentStage completion status location branch contacts description');
+    }).populate('project', 'name code jobNumber clientName currentStage completion status location branch contacts description');
     return res.status(200).json({ item: doc });
   } catch (err) {
     return next(err);
@@ -92,7 +93,7 @@ export const collateral = makeCrud(CollateralRequest, {
     if (req.query.status) f.status = req.query.status;
     return f;
   },
-  populate: [{ path: 'project', select: 'name code' }],
+  populate: [{ path: 'project', select: 'name code jobNumber' }],
 });
 
 export async function createCollateral(req, res, next) {
@@ -126,7 +127,7 @@ export const contacts = makeCrud(Contact, {
     return f;
   },
   populate: [
-    { path: 'project', select: 'name code' },
+    { path: 'project', select: 'name code jobNumber' },
     { path: 'addedBy', select: 'name email' },
   ],
 });

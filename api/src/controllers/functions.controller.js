@@ -33,7 +33,7 @@ import {
   weeklyReportSchema,
 } from '../validation/phase2.schema.js';
 
-const POP_PROJ = 'name code branch';
+const POP_PROJ = 'name code jobNumber branch';
 const POP_EMP = 'firstName lastName empId designation';
 
 const byProject = (req) => {

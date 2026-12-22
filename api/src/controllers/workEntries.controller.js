@@ -272,7 +272,7 @@ export async function listWorkEntries(req, res, next) {
     const [items, total, ...statusCounts] = await Promise.all([
       WorkEntry.find(filter)
         .populate('employee', 'firstName lastName empId designation department branch')
-        .populate('project', 'name code branch')
+        .populate('project', 'name code jobNumber branch')
         .populate('otherHours.project', 'name code jobNumber')
         .sort({ date: -1 })
         .limit(200),

@@ -71,7 +71,7 @@ test('UI source: S21-S28, S39 gates', () => {
   assert.ok(!/SPOC_TOP_TABS = .*variations/.test(detail));
   assert.match(detail, /<SpocFollowUpPanel projectId=\{id\} readOnly/);
   assert.match(detail, /canDownload=\{false\}/);
-  for (const s of ['MEP', 'STR BIM', 'MEP BIM', 'STR Peer Review', 'MEP Peer Review']) assert.ok(detail.includes(`value: '${s}'`), s);
+  for (const s of ['MEP', 'STR BIM', 'MEP BIM', 'STR Peer Review', 'MEP Peer Review']) assert.ok(src('web/src/lib/allServices.js').includes(`value: '${s}'`), s); // 21 Dec 2026: shared list
   assert.match(src('web/src/components/StageApprovalPanel.jsx'), /showSummaries=\{false\}/);
   assert.match(src('web/src/components/ProjectDirectoryPanel.jsx'), /\{canDownload && <button/);
   assert.match(src('web/src/components/SpocFollowUpPanel.jsx'), /!readOnly && !!q\.data\?\.canEdit/);

@@ -31,7 +31,7 @@ export async function sweep(now = new Date()) {
   const allocations = await QsAllocation.find({
     status: { $in: PRE_SUBMIT }, targetSubmissionDate: { $ne: null, $lte: asDate(soon) }, qsTeamLead: { $ne: null },
     $expr: { $ne: ['$overdueNotifiedFor', '$targetSubmissionDate'] },
-  }).populate('project', 'name code').lean();
+  }).populate('project', 'name code jobNumber').lean();
   for (const a of allocations) {
     const target = dayOf(a.targetSubmissionDate);
     const overdue = target < today;
@@ -62,7 +62,7 @@ export async function sweep(now = new Date()) {
   const withFollowUps = await QsAllocation.find({
     status: { $nin: ['Completed', 'Cancelled'] },
     followUps: { $elemMatch: { status: 'Open', $or: [{ revisedDue: { $lt: asDate(today) } }, { revisedDue: null, due: { $lt: asDate(today) } }] } },
-  }).populate('project', 'name code').lean();
+  }).populate('project', 'name code jobNumber').lean();
   for (const a of withFollowUps) {
     for (const f of a.followUps) {
       const eff = f.revisedDue ?? f.due;

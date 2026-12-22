@@ -69,10 +69,6 @@ function projLabel(p) {
   if (typeof p === 'string') return p;
   return p.name ?? p.code ?? '—';
 }
-function employeeLabel(employee) {
-  if (!employee || typeof employee !== 'object') return String(employee ?? '—');
-  return [employee.firstName, employee.lastName].filter(Boolean).join(' ') || employee.empId || '—';
-}
 function fmtDate(v) {
   if (!v) return '—';
   const d = new Date(v);
@@ -198,7 +194,7 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
       const lead = team.lead && typeof team.lead === 'object'
         ? [team.lead.firstName, team.lead.lastName].filter(Boolean).join(' ')
         : '';
-      if (lead) lines.push(`${lead} · ${team.lead?.designation ?? 'Principal team lead'}`);
+      // 21 Dec 2026: the team lead's name is not shown.
       for (const m of team.members ?? []) {
         const e = m.employee && typeof m.employee === 'object' ? m.employee : null;
         if (!e) continue;
@@ -207,16 +203,8 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
         lines.push(`${name}${e.designation ? ` · ${e.designation}` : ''}`);
       }
     }
-    if (lines.length === 0) {
-      for (const row of preview?.principalTeamLeads ?? []) {
-        const names = (row.names ?? []).filter(Boolean);
-        for (const n of names.length > 0 ? names : [row.name].filter(Boolean)) {
-          lines.push(`${n} · Principal team lead`);
-        }
-      }
-    }
     return lines;
-  }, [teams, project, preview]);
+  }, [teams, project]);
 
   const create = useMutation({
     meta: { success: 'Submitted for team lead action.' },
@@ -885,7 +873,7 @@ function MeetingCard({ m, myEmpId, onDetails }) {
   return (
     <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12, marginBottom: 10 }}>
       <div style={{ fontSize: 11, color: 'var(--ink-faint)' }}>
-        {proj.code ?? ''}{proj.code && proj.name ? ' · ' : ''}{proj.name ?? ''}
+        {proj.jobNumber || proj.code || ''}{(proj.jobNumber || proj.code) && proj.name ? ' · ' : ''}{proj.name ?? ''}
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '4px 0' }}>
         <b style={{ fontSize: 14 }}>{m.title ?? '—'}</b>
@@ -1054,9 +1042,6 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   );
   const myEmployee = (myTeam?.members ?? []).find((member) => idOf(member.employee) === myEmployeeId)?.employee;
   const myLead = myTeam?.lead;
-  const leadName = myTeam?.lead && typeof myTeam.lead === 'object'
-    ? [myTeam.lead.firstName, myTeam.lead.lastName].filter(Boolean).join(' ')
-    : '';
   const ownName = [myEmployee?.firstName, myEmployee?.lastName].filter(Boolean).join(' ')
     || (idOf(myLead) === myEmployeeId ? [myLead?.firstName, myLead?.lastName].filter(Boolean).join(' ') : '')
     || me.name
@@ -1068,7 +1053,6 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   const profileSummary = [
     ownName,
     ownDesignation,
-    myTeam ? `${leadName || 'Team lead'}'s team` : '',
   ].filter(Boolean).join(' · ');
   const ptlProjects = useMemo(() => {
     const out = [];
@@ -1171,7 +1155,6 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
   const dayPendingTasks = workDay === today
     ? pendingTasks
     : pendingTasks.filter((t) => !t.createdAt || String(t.createdAt).slice(0, 10) <= workDay);
-  const leadFirst = String(leadName ?? '').split(' ')[0] || 'Team lead';
 
   const myEntryStatuses = entriesMineQ.data?.statusCounts ?? myEntries.reduce((counts, entry) => {
     const status = String(entry.status ?? '').toLowerCase();
@@ -1211,17 +1194,11 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
       : project.status ?? '—';
     const completion = project.completion == null ? '—' : `${project.completion}% actual`;
     const plannedDate = project.expectedCompletion ? `Planned by ${displayDate(project.expectedCompletion)}` : 'No planned completion date';
-    const leadNames = (project.teamLeads ?? [])
-      .map(employeeLabel)
-      .filter((name) => name && name !== '—');
     const services = project.teamServices?.length
       ? project.teamServices.join(', ')
       : project.services?.map((service) => typeof service === 'string' ? service : service.service).filter(Boolean).join(', ')
         || project.scope?.map((scope) => scope.service).filter(Boolean).join(', ');
-    const roleSummary = [
-      myEmployee?.designation ?? ownDesignation,
-      leadNames.length ? `under ${[...new Set(leadNames)].join(', ')}` : '',
-    ].filter(Boolean).join(' ');
+    const roleSummary = myEmployee?.designation ?? ownDesignation;
     const clientDetails = [
       project.clientName ?? project.client?.company ?? project.client?.name,
       project.description ?? project.projectType,
@@ -1305,7 +1282,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
         {[{ key: 'projects', label: 'My Projects', held: false, accent: 'blueprint' }, { key: 'on-hold', label: 'Projects on Hold', held: true, accent: 'amber' }].map(group => {
           const projects = ptlProjects.filter(p => (p.status === 'On Hold') === group.held);
           return <KpiCard key={group.key} label={group.label} value={projects.length} accent={group.accent} open={tab === group.key} onClick={() => setTab(current => current === group.key ? 'overview' : group.key)}>
-            {projects.length ? projects.map(p => <div key={idOf(p)} className="kpi-drop-row"><span>{p.name}</span><b>{p.code}</b></div>) : <div className="kpi-drop-row">No projects</div>}
+            {projects.length ? projects.map(p => <div key={idOf(p)} className="kpi-drop-row"><span>{p.name}</span><b>{p.jobNumber || p.code}</b></div>) : <div className="kpi-drop-row">No projects</div>}
           </KpiCard>;
         })}
         {/* 13 Nov 2026: the update cards open a dropdown of their work updates,
@@ -1343,7 +1320,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
 
       {tab === 'overview' && (
         <>
-          <Panel title="Assigned to me" sub={`Tasks from ${leadName || 'your team lead'}, my team lead`}>
+          <Panel title="Assigned to me" sub="Tasks assigned to me">
             <div className="mw-filter">
               <select aria-label="Filter by stage" id="my-work-stage-filter" className="filter-select" value={taskStage} onChange={(e) => setTaskStage(e.target.value)}>
                 <option value="">All stages</option>
@@ -1470,7 +1447,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                     <StatusPill tone={toneFor(row.currentStatus)}>{row.currentStatus}</StatusPill>
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginBottom: 8 }}>
-                    {[project.code, project.branch].filter(Boolean).join(' · ') || '—'}
+                    {[project.jobNumber || project.code, project.branch].filter(Boolean).join(' · ') || '—'}
                   </div>
                   <div className="deliv-label">Client: {row.clientDetails || project.clientName || '—'}</div>
                   {project.status === 'On Hold' && <p>Hold reason: {project.hold?.reason || 'No reason recorded for this older hold.'}</p>}
@@ -1584,7 +1561,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
           </div>
           <Panel
             title="Pending / overdue tasks"
-            sub={`Assigned by ${leadName || 'your team lead'}, my team lead — he takes the follow-up action, and ${leadFirst} approves my logged hours`}
+            sub="Assigned by my team lead, who takes the follow-up action and approves my logged hours"
           >
             <DataTable
               columns={[

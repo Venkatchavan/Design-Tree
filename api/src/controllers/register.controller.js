@@ -74,12 +74,12 @@ export async function listRecords(req, res, next) {
     if (req.query.print === 'Others') filter.print = { $exists: true, $nin: ['', null, 'Blue Prints', 'White Prints', 'Original Tracings', 'Document'] };
     if (req.query.from || req.query.to) filter.date = { ...(req.query.from ? { $gte: new Date(req.query.from) } : {}), ...(req.query.to ? { $lte: new Date(req.query.to + 'T23:59:59.999Z') } : {}) };
     if (req.query.format === 'pdf') {
-      const rows = await TransmittalRecord.find(filter).populate('project', 'name code').sort({ date: -1 });
+      const rows = await TransmittalRecord.find(filter).populate('project', 'name code jobNumber').sort({ date: -1 });
       return sendTransmittalPdf(res, rows, req.query);
     }
     const [items, total] = await Promise.all([
       TransmittalRecord.find(filter)
-        .populate('project', 'name code branch')
+        .populate('project', 'name code jobNumber branch')
         .sort({ date: -1 })
         .limit(500),
       TransmittalRecord.countDocuments(filter),
@@ -114,7 +114,7 @@ const crud = makeCrud(TransmittalRecord, {
   scopedByProject: true,
   create: transmittalRecordSchema,
   update: transmittalRecordUpdateSchema,
-  populate: [{ path: 'project', select: 'name code branch' }],
+  populate: [{ path: 'project', select: 'name code jobNumber branch' }],
 });
 
 async function employeeBranchOf(userId) {

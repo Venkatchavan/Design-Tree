@@ -200,7 +200,7 @@ export async function getTeam(req, res, next) {
     };
     const [entries, pending, meetings, projectHourRows] = await Promise.all([
       WorkEntry.find(weekFilter)
-        .populate('project', 'name code')
+        .populate('project', 'name code jobNumber')
         .populate('employee', 'firstName lastName empId designation')
         .sort({ date: -1 })
         .limit(500),
@@ -209,8 +209,8 @@ export async function getTeam(req, res, next) {
         project: { $in: visibleProjects },
         status: 'Pending',
         date: { $gte: weekStart, $lte: now },
-      }).populate('project','name code').populate('employee','firstName lastName empId designation').sort({ date: -1 }).limit(500),
-      Meeting.find(meetingFilter).populate('project','name code').sort({date:-1}),
+      }).populate('project','name code jobNumber').populate('employee','firstName lastName empId designation').sort({ date: -1 }).limit(500),
+      Meeting.find(meetingFilter).populate('project','name code jobNumber').sort({date:-1}),
       WorkEntry.aggregate([
         { $match: weekFilter },
         { $group: { _id: '$project', hours: { $sum: '$hours' } } },
@@ -218,7 +218,7 @@ export async function getTeam(req, res, next) {
       ]),
     ]);
     const projectsById = new Map(
-      (await Project.find({ _id: { $in: projectHourRows.map((row) => row._id) } }).select('name code'))
+      (await Project.find({ _id: { $in: projectHourRows.map((row) => row._id) } }).select('name code jobNumber'))
         .map((project) => [String(project._id), project]),
     );
     const projectHours = projectHourRows.map((row) => ({

@@ -37,7 +37,7 @@ import {
 const POP_EMP = 'firstName lastName empId designation';
 // Who changed a due date / edited a task (User.name), for the due date history.
 const POP_HISTORY = [{ path: 'dueDateHistory.by', select: 'name' }, { path: 'editHistory.by', select: 'name' }];
-const POP_PROJ = 'name code branch';
+const POP_PROJ = 'name code jobNumber branch';
 
 export async function taskAssignees(req, res, next) {
   try {
@@ -93,7 +93,7 @@ async function notifyAssigned(task, previous = []) {
   const what = [task.stage, task.deliverable].filter(Boolean).join(' · ') || 'New task';
   // 03 Dec 2026: PTL/TL → Engineer uses the standard allocation wording.
   const { Project } = await import('../models/Project.js');
-  const project = task.project ? await Project.findById(task.project?._id ?? task.project).select('name code').lean() : null;
+  const project = task.project ? await Project.findById(task.project?._id ?? task.project).select('name code jobNumber').lean() : null;
   const due = task.dueDate ? `Due ${new Date(task.dueDate).toISOString().slice(0, 10)}` : 'No due date set';
   await notify({
     users,

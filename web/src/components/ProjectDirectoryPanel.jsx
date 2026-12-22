@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { employeesApi } from '../lib/api.js';
 import { projectDirectoryApi } from '../lib/projectDirectoryApi.js';
 import { serviceNames } from '../lib/services.js';
+import { ALL_SERVICE_NAMES } from '../lib/allServices.js';
 import Panel from './Panel.jsx';
 import DataTable from './DataTable.jsx';
 import EmptyState from './EmptyState.jsx';
@@ -21,7 +22,7 @@ const safeName = (value) => String(value ?? '').replace(/[^\w.-]+/g, '_');
 
 // Automatic Project Directory (09 Dec 2026): common contacts, per-service teams
 // and external contacts, built by the server. canAddMembers (the project's SPOC)
-// adds / removes working members, which are saved on the project directory only.
+// adds / removes working members. 21 Dec 2026: adding one also allocates the project to them.
 export default function ProjectDirectoryPanel({ projectId, canAddMembers = false, canDownload = false }) {
   const qc = useQueryClient();
   const [service, setService] = useState('');
@@ -43,16 +44,16 @@ export default function ProjectDirectoryPanel({ projectId, canAddMembers = false
   const services = useMemo(() => data?.services ?? [], [data]);
   const shownServices = services.filter((s) => !service || s.service === service);
   const workingMembers = services.flatMap((s) => s.rows.filter((r) => r.source === 'spoc').map((r) => ({ service: r.service, employee: r.employee })));
-  // Service choices when adding: the project's mapped services, else the standard set.
+  // 21 Dec 2026: every service is offered on every project, whatever is mapped so far.
   const serviceChoices = useMemo(() => {
-    const own = services.map((s) => s.service);
-    return own.length ? own : ['Structural', 'Mechanical', 'Electrical', 'Plumbing', 'Fire', 'QS', 'QA/QC', 'BIM', 'GBS'];
+    const listed = new Set(ALL_SERVICE_NAMES.map((s) => serviceNames([s]).join()));
+    return [...ALL_SERVICE_NAMES, ...services.map((s) => s.service).filter((s) => !listed.has(serviceNames([s]).join()))];
   }, [services]);
 
   const save = useMutation({
     mutationFn: (members) => projectDirectoryApi.saveMembers(projectId, members),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['project-directory', projectId] });
+      for (const key of [['project-directory', projectId], ['project', projectId], ['project-team', projectId], ['teams'], ['my-teams']]) qc.invalidateQueries({ queryKey: key });
       setForm({ service: form.service, employee: '' });
       setErr('');
     },
@@ -142,7 +143,8 @@ export default function ProjectDirectoryPanel({ projectId, canAddMembers = false
               </EmployeeSelect>
             </div>
           </div>
-          <button type="submit" className="btn-primary" disabled={save.isPending} style={{ marginTop: 8 }}>{save.isPending ? 'Saving…' : 'Add to directory'}</button>
+          <button type="submit" className="btn-primary" disabled={save.isPending} style={{ marginTop: 8 }}>{save.isPending ? 'Saving…' : 'Add and allocate'}</button>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', margin: '6px 0 0' }}>The person is added to the directory, allocated to this project for the service, and notified.</p>
         </form>
       )}
       {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}

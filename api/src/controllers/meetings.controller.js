@@ -16,7 +16,7 @@ import { applyMeetingAudience } from '../middlewares/meetingAccess.js';
 export const meetingFilesUpload = uploadMany('files', 'meetings', 10);
 export const meetingMomUpload = uploadMany('files', 'meetings', 2);
 
-const POP_PROJ_FULL = 'name code branch clientName scope services';
+const POP_PROJ_FULL = 'name code jobNumber branch clientName scope services';
 
 function invalidMessage(parsed) {
   const issues = parsed.error?.issues ?? [];
@@ -79,7 +79,7 @@ import {
   momSchema,
 } from '../validation/phase4.schema.js';
 
-const POP_PROJ = 'name code branch';
+const POP_PROJ = 'name code jobNumber branch';
 const POP_EMP = 'firstName lastName empId designation branch department';
 
 // 19 Dec 2026: S10 the Architect type also matches meetings saved with the old
@@ -183,7 +183,7 @@ export async function createMeeting(req, res, next) {
     let momNo;
     if (parsed.data.project) {
       const project = await Project.findById(parsed.data.project)
-        .select('code name')
+        .select('code name jobNumber')
         .lean();
       const code = String(
         project?.code ?? project?.name ?? 'GEN',
@@ -642,7 +642,7 @@ function empLabel(e) {
 export async function downloadMom(req, res, next) {
   try {
     const doc = await Meeting.findById(req.params.id)
-      .populate('project', 'code name')
+      .populate('project', 'code name jobNumber')
       .populate('invites.employee', 'firstName lastName empId')
       .populate('actions.owner', 'firstName lastName');
     if (!doc) return res.status(404).json({ message: 'Not found.' });
@@ -664,7 +664,7 @@ export async function downloadMom(req, res, next) {
       'MINUTES OF MEETING',
       '',
       `MOM no.: ${doc.momNo ?? '—'}`,
-      `Project: ${doc.project?.code ?? ''} – ${doc.project?.name ?? ''}`,
+      `Project: ${doc.project?.jobNumber || doc.project?.code || ''} – ${doc.project?.name ?? ''}`,
       `Meeting: ${doc.title ?? ''}`,
       `Date: ${fmtDay(doc.date)}`,
       `Time: ${[doc.startTime, doc.endTime].filter(Boolean).join('–') || '—'}`,
@@ -821,7 +821,7 @@ export async function absenceLog(req, res, next) {
       .populate('attendance.employee', 'firstName lastName empId designation department')
       // 19 Dec 2026: S41 include SPOC-recorded absent non-invitees.
       .populate('absentees.employee', 'firstName lastName empId designation department')
-      .populate('project', 'name code')
+      .populate('project', 'name code jobNumber')
       .sort({ date: -1 });
     const memberFilter = String(req.query.member ?? '').toLowerCase();
     const serviceFilter = String(req.query.service ?? '').toLowerCase();

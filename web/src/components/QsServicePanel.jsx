@@ -36,15 +36,12 @@ const WORK_ITEM_STATUSES = ['Approved', 'Revision required', 'Pending review', '
 const EMPTY_ITEM = { wuNo: '', type: 'BOQ', activity: '', subActivity: '', progressPct: '', status: 'Pending review', waitingOn: '', date: '', notes: '' };
 const EMPTY_REV = { name: '', date: '', reason: '', preparedBy: '', approvedBy: '', document: '' };
 
-const fmtSq = (n) => (n == null || n === '' ? '—' : `${Number(n).toLocaleString('en-IN')} sq.ft`);
 const statusLabel = (i) => (i.status === 'Awaiting info' && i.waitingOn ? `Awaiting info - ${i.waitingOn}` : i.status);
-const isSet = (v) => v != null && v !== '';
 const str = (v) => String(v ?? '').trim() || undefined;
 const num = (v) => (v === '' || v == null ? undefined : Number(v));
 
-// areaOnly: Admin's view — just the BOQ / work-order area figures and the area revision
-// history (with the editor), without the QS team and work-item tabs.
-export default function QsServicePanel({ projectId, codes = [], dashboard, principalTeamLeads, workItems, role, readOnly = false, areaOnly = false, ownServices = [] }) {
+// 21 Dec 2026: Admin enters project areas on the Project Area Variance page (AreaVariancePage).
+export default function QsServicePanel({ projectId, codes = [], dashboard, principalTeamLeads, workItems, role, readOnly = false, ownServices = [] }) {
   const d = dashboard ?? {};
   // 19 Dec 2026: a team lead who is not in QS cannot edit QS details or work items.
   const tlNotQs = ['team_lead', 'assoc_technical_director'].includes(role) && !ownServices.includes('QS');
@@ -79,7 +76,7 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
   const { data: qsFeed } = useQuery({
     queryKey: ['qs-allocations-project', projectId],
     queryFn: () => qsAllocationApi.byProject(projectId),
-    enabled: !areaOnly && !!projectId,
+    enabled: !!projectId,
   });
 
   const ptl = principalLeadRows(principalTeamLeads)
@@ -87,15 +84,6 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
     .flatMap((t) => [t.name, ...(t.names ?? [])])
     .filter(Boolean)
     .join(', ');
-
-  const hasArea = isSet(d.boqBuiltUpArea) && isSet(d.workOrderQuotedArea);
-  const variance = hasArea ? Number(d.boqBuiltUpArea) - Number(d.workOrderQuotedArea) : null;
-  const variancePct = hasArea && Number(d.workOrderQuotedArea) > 0 ? (variance / Number(d.workOrderQuotedArea)) * 100 : null;
-  const sign = variance != null && variance < 0 ? '−' : '+';
-  const varianceText =
-    variance == null
-      ? '—'
-      : `${sign}${Math.abs(variance).toLocaleString('en-IN')} sq.ft${variancePct == null ? '' : ` (${sign}${Math.abs(variancePct).toFixed(1)}%)`}`;
 
   const revisions = d.areaRevisions ?? [];
 
@@ -190,30 +178,26 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
 
       {canEdit && !draft && (
         <button type="button" className="approve-btn" style={{ marginBottom: 12 }} onClick={startEdit}>
-          {areaOnly ? 'Edit project area' : 'Edit QS details'}
+          Edit QS details
         </button>
       )}
 
       {draft && (
-        <Panel title={areaOnly ? 'Edit project area' : 'Edit QS details'}>
+        <Panel title="Edit QS details">
           <form onSubmit={submitDraft}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
-              {!areaOnly && (
-                <>
-                  <div className="form-row" style={{ marginBottom: 0 }}>
-                    <label className="form-label">Technical director</label>
-                    <input className="form-input" value={draft.technicalDirector} onChange={setDraftField('technicalDirector')} />
-                  </div>
-                  <div className="form-row" style={{ marginBottom: 0 }}>
-                    <label className="form-label">Designers</label>
-                    <input type="number" min="0" className="form-input" value={draft.designers} onChange={setDraftField('designers')} />
-                  </div>
-                  <div className="form-row" style={{ marginBottom: 0 }}>
-                    <label className="form-label">Drafters</label>
-                    <input type="number" min="0" className="form-input" value={draft.drafters} onChange={setDraftField('drafters')} />
-                  </div>
-                </>
-              )}
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Technical director</label>
+                <input className="form-input" value={draft.technicalDirector} onChange={setDraftField('technicalDirector')} />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Designers</label>
+                <input type="number" min="0" className="form-input" value={draft.designers} onChange={setDraftField('designers')} />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Drafters</label>
+                <input type="number" min="0" className="form-input" value={draft.drafters} onChange={setDraftField('drafters')} />
+              </div>
               <div className="form-row" style={{ marginBottom: 0 }}>
                 <label className="form-label">BOQ built-up area (sq.ft)</label>
                 <input type="number" min="0" className="form-input" value={draft.boqBuiltUpArea} onChange={setDraftField('boqBuiltUpArea')} />
@@ -285,7 +269,6 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
         </Panel>
       )}
 
-      {!areaOnly && (
       <Panel title="Team">
         <div className="field-grid">
           <Field label="Technical director" value={d.technicalDirector} />
@@ -294,156 +277,102 @@ export default function QsServicePanel({ projectId, codes = [], dashboard, princ
           <Field label="Drafters" value={d.drafters} />
         </div>
       </Panel>
-      )}
 
-      {areaOnly && (
-      <Panel title="BOQ built-up area" sub="Entered by QS once quantities are finalized">
-        <div className="field-grid">
-          <Field label="BOQ built-up area" value={d.boqBuiltUpArea != null ? fmtSq(d.boqBuiltUpArea) : null} />
-          <Field
-            label="Entered by"
-            value={d.boqEnteredBy ? `${d.boqEnteredBy}${d.boqEnteredOn ? ` · ${fmtDashDate(d.boqEnteredOn)}` : ''}` : null}
-          />
-          <Field label="Work order quoted area" value={d.workOrderQuotedArea != null ? fmtSq(d.workOrderQuotedArea) : null} />
-          <Field label="Variance" value={varianceText} />
-        </div>
-        {variance != null && variance > 0 && (
-          <p style={{ fontSize: 13.5, marginTop: 12 }}>Flagged to admin for billing review</p>
+      <Panel title="Work log" sub="All logged BOQ and BBS work items for this project">
+        {canItems && !itemForm && (
+          <button type="button" className="approve-btn" style={{ marginBottom: 12 }} onClick={() => setItemForm(true)}>
+            + Add work item
+          </button>
         )}
-      </Panel>
-      )}
-
-      {areaOnly && (
-      <Panel title="Area statement history">
-        <div className="field-grid">
-          <Field label="Initial area" value={fmtSq(d.initialArea)} />
-          <Field label={`Revised area${d.revisedAreaLabel ? ` (${d.revisedAreaLabel})` : ''}`} value={fmtSq(d.revisedArea)} />
-          <Field label="Final area" value={d.areaFinal || 'Pending'} />
-        </div>
-        <div className="section-label" style={{ marginTop: 12 }}>Revision history</div>
-        {revisions.length === 0 ? (
-          <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>No area revisions recorded yet.</p>
-        ) : (
-          revisions.map((r, i) => (
-            <div key={i} style={{ marginBottom: 16 }}>
-              <div className="field-grid">
-                <Field label="Revision" value={r.name} />
-                <Field label="Date" value={fmtDashDate(r.date)} />
-                <Field label="Reason" value={r.reason} />
-                <Field label="Prepared by" value={r.preparedBy} />
-                {r.approvedBy && <Field label="Approved by" value={r.approvedBy} />}
-                {r.document && <Field label="Supporting document" value={r.document} />}
+        {itemForm && (
+          <form onSubmit={submitItem} style={{ marginBottom: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">WI no.</label>
+                <input className="form-input" required value={item.wuNo} onChange={setItemField('wuNo')} />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Type</label>
+                <select className="filter-select" style={{ width: '100%' }} value={item.type} onChange={setItemField('type')}>
+                  {WORK_ITEM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Activity</label>
+                <input className="form-input" value={item.activity} onChange={setItemField('activity')} />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Sub-activity</label>
+                <input className="form-input" value={item.subActivity} onChange={setItemField('subActivity')} />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">%</label>
+                <input type="number" min="0" max="100" className="form-input" value={item.progressPct} onChange={setItemField('progressPct')} />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Status</label>
+                <select className="filter-select" style={{ width: '100%' }} value={item.status} onChange={setItemField('status')}>
+                  {WORK_ITEM_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              {item.status === 'Awaiting info' && (
+                <div className="form-row" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Waiting on</label>
+                  <input className="form-input" placeholder="e.g. Architect" value={item.waitingOn} onChange={setItemField('waitingOn')} />
+                </div>
+              )}
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Date</label>
+                <input type="date" className="form-input" value={item.date} onChange={setItemField('date')} />
+              </div>
+              <div className="form-row" style={{ marginBottom: 0 }}>
+                <label className="form-label">Notes</label>
+                <input className="form-input" value={item.notes} onChange={setItemField('notes')} />
               </div>
             </div>
-          ))
+            <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+              <button type="submit" className="btn-primary" disabled={createItem.isPending || !item.wuNo.trim()}>
+                {createItem.isPending ? 'Saving…' : 'Add work item'}
+              </button>
+              <button type="button" className="approve-btn" onClick={() => { setItemForm(null); setItem(EMPTY_ITEM); }}>Cancel</button>
+            </div>
+          </form>
         )}
-        {d.areaAlertSentOn && (
-          <p style={{ fontSize: 13.5, marginTop: 12 }}>
-            Area revision alert sent to project team on {fmtDashDate(d.areaAlertSentOn)}
-          </p>
-        )}
+        <DataTable
+          columns={[
+            { key: 'wuNo', label: 'WI no.', render: (r) => r.wuNo },
+            { key: 'type', label: 'Type', render: (r) => r.type },
+            { key: 'activity', label: 'Activity', render: (r) => r.activity || '—' },
+            { key: 'subActivity', label: 'Sub-activity', render: (r) => r.subActivity || '—' },
+            { key: 'progress', label: '%', render: (r) => (r.progressPct != null ? `${r.progressPct}%` : '—') },
+            { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status}>{statusLabel(r)}</StatusPill> },
+            { key: 'date', label: 'Date', render: (r) => fmtDashDate(r.date, '2-digit') },
+          ]}
+          rows={byWu}
+          emptyText="No work items logged for this project yet."
+        />
       </Panel>
-      )}
 
-      {!areaOnly && (
-        <Panel title="Work log" sub="All logged BOQ and BBS work items for this project">
-          {canItems && !itemForm && (
-            <button type="button" className="approve-btn" style={{ marginBottom: 12 }} onClick={() => setItemForm(true)}>
-              + Add work item
-            </button>
-          )}
-          {itemForm && (
-            <form onSubmit={submitItem} style={{ marginBottom: 14 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">WI no.</label>
-                  <input className="form-input" required value={item.wuNo} onChange={setItemField('wuNo')} />
-                </div>
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Type</label>
-                  <select className="filter-select" style={{ width: '100%' }} value={item.type} onChange={setItemField('type')}>
-                    {WORK_ITEM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Activity</label>
-                  <input className="form-input" value={item.activity} onChange={setItemField('activity')} />
-                </div>
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Sub-activity</label>
-                  <input className="form-input" value={item.subActivity} onChange={setItemField('subActivity')} />
-                </div>
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">%</label>
-                  <input type="number" min="0" max="100" className="form-input" value={item.progressPct} onChange={setItemField('progressPct')} />
-                </div>
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Status</label>
-                  <select className="filter-select" style={{ width: '100%' }} value={item.status} onChange={setItemField('status')}>
-                    {WORK_ITEM_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </div>
-                {item.status === 'Awaiting info' && (
-                  <div className="form-row" style={{ marginBottom: 0 }}>
-                    <label className="form-label">Waiting on</label>
-                    <input className="form-input" placeholder="e.g. Architect" value={item.waitingOn} onChange={setItemField('waitingOn')} />
-                  </div>
-                )}
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Date</label>
-                  <input type="date" className="form-input" value={item.date} onChange={setItemField('date')} />
-                </div>
-                <div className="form-row" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Notes</label>
-                  <input className="form-input" value={item.notes} onChange={setItemField('notes')} />
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-                <button type="submit" className="btn-primary" disabled={createItem.isPending || !item.wuNo.trim()}>
-                  {createItem.isPending ? 'Saving…' : 'Add work item'}
-                </button>
-                <button type="button" className="approve-btn" onClick={() => { setItemForm(null); setItem(EMPTY_ITEM); }}>Cancel</button>
-              </div>
-            </form>
-          )}
-          <DataTable
-            columns={[
-              { key: 'wuNo', label: 'WI no.', render: (r) => r.wuNo },
-              { key: 'type', label: 'Type', render: (r) => r.type },
-              { key: 'activity', label: 'Activity', render: (r) => r.activity || '—' },
-              { key: 'subActivity', label: 'Sub-activity', render: (r) => r.subActivity || '—' },
-              { key: 'progress', label: '%', render: (r) => (r.progressPct != null ? `${r.progressPct}%` : '—') },
-              { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status}>{statusLabel(r)}</StatusPill> },
-              { key: 'date', label: 'Date', render: (r) => fmtDashDate(r.date, '2-digit') },
-            ]}
-            rows={byWu}
-            emptyText="No work items logged for this project yet."
-          />
-        </Panel>
-      )}
-
-      {!areaOnly && (
-        <Panel title="Updates from QS dashboard" sub="Read-only: allocations and the latest QS team update for this project">
-          <DataTable
-            columns={[
-              { key: 'number', label: 'No.', render: (r) => r.number || '—' },
-              { key: 'stage', label: 'Stage', render: (r) => r.stage || '—' },
-              { key: 'status', label: 'Status', render: (r) => (r.status ? <StatusPill status={r.status}>{r.status}</StatusPill> : '—') },
-              { key: 'team', label: 'QS team', render: (r) => [r.qsHeadName, ...(r.qsTeam ?? [])].filter(Boolean).join(', ') || '—' },
-              { key: 'target', label: 'Target', render: (r) => fmtDashDate(r.targetSubmissionDate, '2-digit') },
-              {
-                key: 'last',
-                label: 'Last update',
-                render: (r) => (r.lastUpdate
-                  ? `${fmtDashDate(r.lastUpdate.at, '2-digit')}${r.lastUpdate.byName ? ` · ${r.lastUpdate.byName}` : ''}${r.lastUpdate.note ? ` — ${r.lastUpdate.note}` : ''}`
-                  : '—'),
-              },
-            ]}
-            rows={qsFeed?.items ?? []}
-            emptyText="No QS dashboard updates for this project yet."
-          />
-        </Panel>
-      )}
+      <Panel title="Updates from QS dashboard" sub="Read-only: allocations and the latest QS team update for this project">
+        <DataTable
+          columns={[
+            { key: 'number', label: 'No.', render: (r) => r.number || '—' },
+            { key: 'stage', label: 'Stage', render: (r) => r.stage || '—' },
+            { key: 'status', label: 'Status', render: (r) => (r.status ? <StatusPill status={r.status}>{r.status}</StatusPill> : '—') },
+            { key: 'team', label: 'QS team', render: (r) => [r.qsHeadName, ...(r.qsTeam ?? [])].filter(Boolean).join(', ') || '—' },
+            { key: 'target', label: 'Target', render: (r) => fmtDashDate(r.targetSubmissionDate, '2-digit') },
+            {
+              key: 'last',
+              label: 'Last update',
+              render: (r) => (r.lastUpdate
+                ? `${fmtDashDate(r.lastUpdate.at, '2-digit')}${r.lastUpdate.byName ? ` · ${r.lastUpdate.byName}` : ''}${r.lastUpdate.note ? ` — ${r.lastUpdate.note}` : ''}`
+                : '—'),
+            },
+          ]}
+          rows={qsFeed?.items ?? []}
+          emptyText="No QS dashboard updates for this project yet."
+        />
+      </Panel>
     </>
   );
 }

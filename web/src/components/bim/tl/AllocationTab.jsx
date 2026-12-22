@@ -50,7 +50,7 @@ function AllocateDialog({ meta, project, onClose }) {
   return (
     <Modal title={`Allocate ${project?.name ?? 'project'}`} onClose={onClose} wide>
       <form onSubmit={submit} noValidate>
-        <Dl items={[['Project', project?.name], ['Project ID', project?.code], ['Branch', project?.branch]]} />
+        <Dl items={[['Project', project?.name], ['Job number', project?.jobNumber || project?.code], ['Branch', project?.branch]]} />
         <div className="field-grid" style={{ marginTop: 10 }}>
           <Field label="Work order number">{(id) => <input id={id} className="form-input" value={form.workOrderNo} onChange={(e) => set('workOrderNo', e.target.value)} />}</Field>
           <Field label="Structural design stage *">{(id) => (
@@ -96,7 +96,7 @@ function AllocationDialog({ id, meta, onClose }) {
   return (
     <Modal title={`${a.number} · ${a.projectName}`} onClose={onClose} wide>
       <div className="bimtl-row" style={{ marginBottom: 8 }}><StatusTag status={a.derivedStatus} /><PriorityTag priority={a.priority} /><span className="bimtl-muted">Stage {a.stage}</span></div>
-      <Dl items={[['Project', a.projectName], ['Project ID / Work order', [a.projectCode, a.workOrderNo].filter(Boolean).join(' / ')], ['Branch', a.branch], ['Structural design stage', a.stage],
+      <Dl items={[['Project', a.projectName], ['Job number / Work order', [a.projectCode, a.workOrderNo].filter(Boolean).join(' / ')], ['Branch', a.branch], ['Structural design stage', a.stage],
         ['BIM Team Lead', personName(a.lead) || a.leadName], ['Target completion', fmt(a.targetDate)], ['Allocated by', a.allocatedByName], ['Allocated on', fmt(a.createdAt)]]} />
       <h4 className="bimtl-sub">Scope of BIM work</h4>
       <p style={{ whiteSpace: 'pre-wrap', fontSize: 13.5, marginTop: 0 }}>{a.scope}</p>
@@ -169,9 +169,9 @@ export default function AllocationTab({ filters, meta }) {
         {(poolQ.data?.items ?? []).length === 0 ? <Empty text={poolQ.isLoading ? 'Loading…' : 'No projects are waiting for BIM allocation.'} /> : (
           <div style={{ overflowX: 'auto' }}>
             <table className="data fu-stack">
-              <thead><tr><th>Project</th><th>Project ID / WO</th><th>Branch</th><th>Location</th><th /></tr></thead>
+              <thead><tr><th>Project</th><th>Job number / WO</th><th>Branch</th><th>Location</th><th /></tr></thead>
               <tbody>{poolQ.data.items.map((p) => (
-                <tr key={p._id}><td data-label="Project">{p.name}</td><td data-label="Project ID">{[p.code, p.workOrderNo].filter(Boolean).join(' / ')}</td><td data-label="Branch">{p.branch || '—'}</td><td data-label="Location">{p.location || '—'}</td>
+                <tr key={p._id}><td data-label="Project">{p.name}</td><td data-label="Job number">{[p.jobNumber || p.code, p.workOrderNo].filter(Boolean).join(' / ')}</td><td data-label="Branch">{p.branch || '—'}</td><td data-label="Location">{p.location || '—'}</td>
                   <td>{meta.canWrite && <button type="button" className="approve-btn" onClick={() => setAllocating(p)}>Allocate</button>}</td></tr>
               ))}</tbody>
             </table>

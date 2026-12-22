@@ -40,6 +40,7 @@ export async function myPortal(req, res, next) {
         id: p._id.toString(),
         name: p.name,
         code: p.code,
+        jobNumber: p.jobNumber,
         location: p.location?.label,
         projectType: p.projectType,
         startDate: p.startDate,
