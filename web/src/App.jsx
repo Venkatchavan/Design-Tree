@@ -53,6 +53,8 @@ import EscalationsPage from './pages/EscalationsPage.jsx'
 import QsAllocationPage from './pages/QsAllocationPage.jsx'
 import QaqcTlPage from './pages/QaqcTlPage.jsx'
 import QsHeadDashboardPage from './pages/QsHeadDashboardPage.jsx'
+import MyQsWorksPage from './pages/MyQsWorksPage.jsx'
+import ProjectAreaPage from './pages/ProjectAreaPage.jsx'
 import BimTlPage from './pages/BimTlPage.jsx'
 import BimEngineerPage from './pages/BimEngineerPage.jsx'
 const PeerReviewCommentsPage = lazy(() => import('./pages/PeerReviewCommentsPage.jsx'))
@@ -80,6 +82,8 @@ const VIEW_COMPONENTS = {
   'qs-allocation': QsAllocationPage,
   'qaqc-tl': QaqcTlPage,
   'qs-head-dashboard': QsHeadDashboardPage,
+  'my-qs-works': MyQsWorksPage,
+  'area-sft': ProjectAreaPage,
   'bim-tl': BimTlPage,
   'bim-engineer': BimEngineerPage,
   'peer-review-comments': PeerReviewCommentsPage,
@@ -135,6 +139,8 @@ const EXTRA_ROUTES = [
   // 21 Dec 2026: Peer Review allotters have no Dashboard item; their pages open from DT Peer Review.
   {key:'work-tracking',when:'dt-peer-review',parent:'dt-peer-review',peerAllot:true},
   {key:'project-detail',when:'dt-peer-review',parent:'dt-peer-review',peerAllot:true},
+  // 22 Dec 2026: the QS Head opens an engineer's My QS Works read-only.
+  { key: 'my-qs-works', when: 'qs-head-dashboard', parent: 'qs-head-dashboard' },
   { key: 'announcement-detail', when: 'announcements', parent: 'announcements' },
   { key: 'project-detail', when: 'dashboard', parent: 'dashboard' },
   { key: 'new-project', when: 'dashboard', parent: 'dashboard' },

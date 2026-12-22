@@ -79,7 +79,7 @@ test('QA/QC TL login (Arunagiri): qaqc-tl first, no Transmittal Log, lands on qa
   assert.ok(!views(boot).includes('qs-head-dashboard') && !views(boot).includes('bim-tl'));
 });
 
-test('QS Head login (Sumathi): qs-head-dashboard, no Transmittal Log, lands on it; QS members get the dashboard but keep their home', async () => {
+test('QS Head login (Sumathi): qs-head-dashboard, no Transmittal Log, lands on it; QS engineers get My QS Works instead (22 Dec 2026)', async () => {
   const head = await call('qshead', '/api/meta/bootstrap');
   assert.ok(views(head).includes('qs-head-dashboard'));
   assert.ok(!views(head).includes('transmittal-log'));
@@ -87,10 +87,12 @@ test('QS Head login (Sumathi): qs-head-dashboard, no Transmittal Log, lands on i
   assert.equal(head.body.home, 'qs-head-dashboard');
   assert.equal(head.body.views['qs-head-dashboard'].path, '/qs/head');
   const member = await call('qsengr', '/api/meta/bootstrap');
-  assert.ok(views(member).includes('qs-head-dashboard'));
-  assert.equal(member.body.home, 'work-tracking');
+  assert.ok(!views(member).includes('qs-head-dashboard'));
+  assert.ok(views(member).includes('my-qs-works'));
+  assert.equal(member.body.home, 'my-qs-works');
   const qsRole = await call('qs', '/api/meta/bootstrap');
-  assert.ok(views(qsRole).includes('qs-head-dashboard'));
+  assert.ok(views(qsRole).includes('my-qs-works'));
+  assert.ok(!views(head).includes('my-qs-works'));
 });
 
 test('BIM: leads land on bim-tl, bim role lands on bim-engineer', async () => {

@@ -120,7 +120,10 @@ export const VIEWS = {
   'work-tracking': { path: '/work-tracking', label: 'Work tracking', sub: 'Service work tracking', phase: 2 },
   // 15 Dec 2026: service-lead dashboards. Per login (see utils/serviceLeads.js); the API checks the flag.
   'qaqc-tl': { path: '/qaqc/team-lead', label: 'QA/QC TL dashboard', sub: 'Site visits, observations, follow-ups and team performance', phase: 4 },
-  'qs-head-dashboard': { path: '/qs/head', label: 'QS dashboard', sub: 'BOQ allocation, review and approval', phase: 4 },
+  'qs-head-dashboard': { path: '/qs/head', label: 'QS Head Dashboard', sub: 'BOQ requests, work allotment, checking and return to Structural Design', phase: 4 },
+  // 22 Dec 2026: QS engineers' own works; Project Area & SFT module. Per login, the APIs check access.
+  'my-qs-works': { path: '/qs/my-works', label: 'My QS Works', sub: 'The QS works allotted to me', phase: 4 },
+  'area-sft': { path: '/project-area', label: 'Project Area & SFT', sub: 'Concept, Tender, GFC and construction area in SFT, project-wise and service-wise', phase: 4 },
   'bim-tl': { path: '/bim/team-lead', label: 'BIM TL dashboard', sub: 'BIM allocation, tasks, review, issues and files', phase: 4 },
   'bim-engineer': { path: '/bim/my-dashboard', label: 'BIM dashboard', sub: 'My BIM projects, tasks, issues and documents', phase: 4 },
   'qs-allocation': { path: '/qs-allocation', label: 'QS Allocation', sub: 'Structural allocates projects to the QS Head with the stage and the work to be done', phase: 4 },
@@ -423,13 +426,21 @@ export const TRAVEL_WRITER_ROLES = ['receptionist'];
 
 // Nav with resolved labels/paths for a role. `traveller` adds the personal
 // Travel Booking entry for a non-manager who has saved bookings.
-export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false } = {}) {
+export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false } = {}) {
   let items = [...(NAV_BY_ROLE[role] ?? [])];
   // 15 Dec 2026: QA/QC TL, QS and BIM TL logins (per login, see utils/serviceLeads.js) get their
   // service dashboard first; the QA/QC TL and QS Head logins no longer list the Transmittal Log.
   if (qaqcLead || qsHead) items = items.filter((i) => i.view !== 'transmittal-log');
   if (qaqcLead && !items.some((i) => i.view === 'qaqc-tl')) items.unshift({ view: 'qaqc-tl' });
-  if ((qsHead || qsMember) && !items.some((i) => i.view === 'qs-head-dashboard')) items.unshift({ view: 'qs-head-dashboard' });
+  // 22 Dec 2026: the QS Head runs the QS Head Dashboard; QS engineers only have My QS Works.
+  // Management (FD / WD / ED / DMH) reads the QS Head Dashboard.
+  if (qsHead && !items.some((i) => i.view === 'qs-head-dashboard')) items.unshift({ view: 'qs-head-dashboard' });
+  if (qsMember && !qsHead) items.unshift({ view: 'my-qs-works' });
+  if (!qsHead && (isSuperRole(role) || designMgmtHead)) items.push({ view: 'qs-head-dashboard' });
+  if (areaSft) {
+    const at = items.findIndex((i) => ['work-progress', 'update-work-progress'].includes(i.view));
+    items.splice(at < 0 ? items.length : at + 1, 0, { view: 'area-sft' });
+  }
   if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });
   // 04 Dec 2026: Structural AD / TD / ATD / PTL / TL / Sr. TL and the QS department (per login).
   if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation' });
@@ -469,7 +480,7 @@ export function canAccess(role, view, { designMgmtHead = false } = {}) {
   // Per-login (Structural / QS department); the API checks the employee record.
   if (view === 'qs-allocation') return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   // 15 Dec 2026: per-login service dashboards; each API enforces its own flag.
-  if (['qaqc-tl', 'qs-head-dashboard', 'bim-tl', 'bim-engineer'].includes(view)) return INTERNAL_ROLES.includes(role) && role !== 'superuser';
+  if (['qaqc-tl', 'qs-head-dashboard', 'my-qs-works', 'area-sft', 'bim-tl', 'bim-engineer'].includes(view)) return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   if (view === 'travel-booking') return TRAVEL_MANAGER_ROLES.includes(role);
   if (view.startsWith('travel-booking-')) return TRAVEL_WRITER_ROLES.includes(role);
   // Retain the existing DMH workflow API while its menu moves under My Team.

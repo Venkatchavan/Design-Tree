@@ -142,7 +142,11 @@ function navIcon(view, label) {
     case 'escalations':
       return Siren;
     case 'qs-allocation':
+    case 'qs-head-dashboard':
+    case 'my-qs-works':
       return Calculator;
+    case 'area-sft':
+      return Building2;
     case 'my-coordination':
       return Handshake;
     case 'my-work':

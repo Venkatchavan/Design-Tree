@@ -3,6 +3,7 @@ import { designTeamAccess } from '../utils/designTeam.js';
 import { dtPrAccess } from '../controllers/dtPeerReview.controller.js';
 import { qsAllocationAccess } from '../controllers/qsAllocation.controller.js';
 import { serviceLeads } from '../utils/serviceLeads.js';
+import { areaAccess } from '../utils/areaAccess.js';
 import {
   ATTENDANCE_LATE_CUTOFF,
   ATTENDANCE_STANDARD_HOURS,
@@ -37,6 +38,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   const dtPr = await dtPrAccess(req.user);
   const qsAccess = await qsAllocationAccess(req.user);
   const leads = await serviceLeads(req.user);
+  const area = await areaAccess(req.user);
   // 19 Dec 2026: team leads only see and edit their own service's project tabs.
   const loginUser = await User.findById(req.user.id).select('employee').populate('employee', 'department headOfDepartments').lean();
   const emp = loginUser?.employee;
@@ -62,6 +64,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     qsHead: leads.qsHead,
     qsMember: leads.qsMember,
     bimLead: leads.bimLead,
+    areaSft: area.allowed,
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   // 15 Dec 2026: QA/QC TL, QS Head and BIM TL logins land on their service dashboard.
@@ -69,6 +72,8 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     // 19 Dec 2026: BNC (qaqc_head) is an approver via the email list but keeps his own home page.
     : leads.qaqcLead && role !== 'qaqc_head' ? 'qaqc-tl'
     : leads.qsHead ? 'qs-head-dashboard'
+    // 22 Dec 2026: QS engineers land on My QS Works.
+    : leads.qsMember ? 'my-qs-works'
     : leads.bimLead ? 'bim-tl'
     : homeView(role);
   res.status(200).json({

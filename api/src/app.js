@@ -52,6 +52,8 @@ import usersRoutes from './routes/users.routes.js';
 import workEntriesRoutes from './routes/workEntries.routes.js';
 import qaqcRoutes from './routes/qaqc.routes.js';
 import qsHeadRoutes from './routes/qsHead.routes.js';
+import qsWorksRoutes from './routes/qsWorks.routes.js';
+import areaRoutes from './routes/area.routes.js';
 import bimTlRoutes from './routes/bimTl.routes.js';
 import bimEngineerRoutes from './routes/bimEngineer.routes.js';
 
@@ -137,6 +139,8 @@ export function createApp() {
   app.use('/api/qs-allocations', qsAllocationRoutes);
   app.use('/api/qaqc', qaqcRoutes);
   app.use('/api/qs-head', qsHeadRoutes);
+  app.use('/api/qs-works', qsWorksRoutes);
+  app.use('/api/area', areaRoutes);
   app.use('/api/bim-tl', bimTlRoutes);
   app.use('/api/bim-engineer', bimEngineerRoutes);
   app.use('/api/push', pushRoutes);
