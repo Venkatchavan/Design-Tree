@@ -28,6 +28,8 @@ import { qsAllocationAccess } from './qsAllocation.controller.js';
 //  - Directors / DMH / TD / ATD / AD: read-only (escalation recipients).
 // Everything is written to the allocation's `log` (activity log + approval audit trail).
 const OID = /^[0-9a-fA-F]{24}$/;
+// 22 Dec 2026: QS works requests (flow 'works') live in the v1.0 dashboard (/api/qs-works).
+const WORKS_ONLY = 'This request is managed in the QS Head Dashboard.';
 const DAY_MS = 86400000;
 const DEVIATION_PCT = 5;
 const id = (v) => String(v?._id ?? v ?? '');
@@ -222,7 +224,7 @@ const CARD_TESTS = {
 };
 
 async function loadScoped(c, today = istDayKey()) {
-  const rows = await populate(QsAllocation.find(scopeFilter(c)).sort({ createdAt: -1 }).limit(2000)).lean();
+  const rows = await populate(QsAllocation.find({ ...scopeFilter(c), flow: { $ne: 'works' } }).sort({ createdAt: -1 }).limit(2000)).lean();
   const boqMap = await boqsFor(rows.map((a) => a._id));
   return rows.map((a) => ({ a, boqs: boqMap.get(id(a._id)) ?? [], row: buildRow(c, a, boqMap.get(id(a._id)) ?? [], today) }));
 }
@@ -359,6 +361,7 @@ async function loadAlloc(c, req, res, { lean = false } = {}) {
   const q = QsAllocation.findOne({ _id: req.params.id, ...scopeFilter(c) });
   const doc = lean ? await populate(q).lean() : await q;
   if (!doc) { res.status(404).json({ message: 'Allocation not found.' }); return null; }
+  if (doc.flow === 'works' && req.method !== 'GET') { res.status(409).json({ message: WORKS_ONLY }); return null; }
   return doc;
 }
 // Populated lean copy for responses.
@@ -586,6 +589,7 @@ async function loadBoq(c, req, res) {
   const b = await QsBoq.findById(req.params.boqId ?? req.params.id);
   const a = b ? await QsAllocation.findOne({ _id: b.allocation, ...scopeFilter(c) }) : null;
   if (!b || !a) { res.status(404).json({ message: 'BOQ not found.' }); return null; }
+  if (a.flow === 'works' && req.method !== 'GET') { res.status(409).json({ message: WORKS_ONLY }); return null; }
   return { b, a };
 }
 const hist = (b, c, action, extra = {}) => b.history.push({ by: c.user.id, byName: c.name, action, ...extra });

@@ -12,6 +12,8 @@ export const QS_STAGES = ['Preliminary concept', 'Concept', 'Schematic', 'Design
 export const QS_ALLOCATION_STATUSES = [
   'Allocated', 'Accepted', 'Not Started', 'In Progress', 'Submitted for Review', 'Under Review',
   'Revision Required', 'Resubmitted', 'Approved', 'On Hold', 'Completed', 'Cancelled',
+  // 22 Dec 2026: the other statuses of a QS works request (flow 'works').
+  'New – awaiting allotment', 'All Works Approved', 'Returned to Structural Design',
 ];
 export const QS_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 export const QS_ACTIVITY_STATUSES = ['Not Started', 'In Progress', 'Completed', 'Not Applicable'];
@@ -30,6 +32,7 @@ const logSchema = new mongoose.Schema(
     fromStatus: { type: String, trim: true },
     toStatus: { type: String, trim: true },
     note: { type: String, trim: true, maxlength: 2000 },
+    workNo: { type: String, trim: true },
   },
   { _id: true },
 );
@@ -37,7 +40,9 @@ const logSchema = new mongoose.Schema(
 const fileSchema = new mongoose.Schema(
   {
     name: { type: String, trim: true },
-    file: { type: String, required: true },
+    // 22 Dec 2026: QS works documents are links, not uploads.
+    file: { type: String, required() { return !this.link; } },
+    link: { type: String, trim: true, maxlength: 2000 },
     category: { type: String, trim: true },
     note: { type: String, trim: true, maxlength: 1000 },
     size: { type: Number },
@@ -85,6 +90,8 @@ const followUpSchema = new mongoose.Schema(
     createdByName: { type: String, trim: true },
     createdAt: { type: Date, default: Date.now },
     overdueNotifiedFor: { type: Date, default: null },
+    subject: { type: String, trim: true, maxlength: 300 },
+    workNo: { type: String, trim: true },
   },
   { _id: true },
 );
@@ -109,8 +116,14 @@ const escalationSchema = new mongoose.Schema(
 // Coordination with the Structural design team (missing drawings, clarifications, ...).
 const coordinationSchema = new mongoose.Schema(
   {
-    kind: { type: String, enum: QS_COORDINATION_KINDS, required: true },
-    subject: { type: String, trim: true, required: true, maxlength: 300 },
+    // 22 Dec 2026: QS works design queries use type / text instead of kind / subject.
+    kind: { type: String, enum: QS_COORDINATION_KINDS, required() { return this.ownerDocument?.()?.flow !== 'works'; } },
+    subject: { type: String, trim: true, required() { return this.ownerDocument?.()?.flow !== 'works'; }, maxlength: 300 },
+    type: { type: String, trim: true, maxlength: 100 },
+    text: { type: String, trim: true, maxlength: 2000 },
+    dueDate: { type: Date },
+    respondedByName: { type: String, trim: true },
+    respondedAt: { type: Date },
     details: { type: String, trim: true, maxlength: 2000 },
     status: { type: String, enum: ['Open', 'Resolved'], default: 'Open' },
     response: { type: String, trim: true, maxlength: 2000 },
@@ -160,9 +173,22 @@ const qsAllocationSchema = new mongoose.Schema(
     status: { type: String, enum: QS_ALLOCATION_STATUSES, default: 'Allocated', index: true },
     completedAt: { type: Date },
     log: [logSchema],
+    // 22 Dec 2026: QS works (QS Head Dashboard v1.0).
+    flow: { type: String, enum: ['works'] },
+    // The project id while the works request is open: one open request per project.
+    openWorksProject: { type: mongoose.Schema.Types.ObjectId },
+    approvedOn: { type: Date },
+    returnedOn: { type: Date },
+    returnNote: { type: String, trim: true, maxlength: 2000 },
+    returnedByName: { type: String, trim: true },
+    acknowledgedOn: { type: Date },
+    awaitingInput: { type: String, trim: true, maxlength: 200, default: '' },
+    workStatusBeforeHold: { type: String, trim: true },
   },
   { timestamps: true },
 );
+
+qsAllocationSchema.index({ openWorksProject: 1 }, { unique: true, sparse: true });
 
 export const QsAllocation =
   mongoose.models.QsAllocation ?? mongoose.model('QsAllocation', qsAllocationSchema);

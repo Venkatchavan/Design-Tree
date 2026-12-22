@@ -5,6 +5,7 @@ import { Employee } from '../models/Employee.js';
 import { allocatedToYou, notify, userIdsForEmployees } from '../models/Notification.js';
 import { Project } from '../models/Project.js';
 import { QS_ALLOCATION_STATUSES, QS_STAGES, QsAllocation } from '../models/QsAllocation.js';
+import { QsWorkItem } from '../models/QsWorkItem.js';
 import { User } from '../models/User.js';
 import { projectScopeIds } from '../utils/projectScope.js';
 
@@ -20,6 +21,10 @@ import { projectScopeIds } from '../utils/projectScope.js';
 const OID = /^[0-9a-fA-F]{24}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const QS_ALLOCATOR_ROLES = ['associate_director', 'technical_director', 'assoc_technical_director', 'team_lead'];
+// 22 Dec 2026: QS works requests (flow 'works') are only changed through /api/qs-works.
+// Messages between a QS engineer and the QS Head stay out of the lists other people read.
+const publicLog = (log) => (log ?? []).filter((l) => !l.action?.startsWith('Message to '));
+const WORKS_ONLY = 'This request is managed in the QS Head Dashboard.';
 const OVERSIGHT_ROLES = ['founding_director', 'working_director', 'executive_director', 'associate_director', 'technical_director', 'assoc_technical_director'];
 const id = (v) => String(v?._id ?? v ?? '');
 const issue = (err) => err.issues?.[0]?.message ?? 'Invalid request.';
@@ -94,15 +99,20 @@ function shape(doc, user, access) {
   const onTeam = (doc.qsTeam ?? []).some((m) => id(m) === myEmp) || (!!myEmp && id(doc.qsTeamLead) === myEmp);
   const isHead = access.qsHead && (id(doc.qsHead) === myEmp || user.role === 'qs_head' || isSuperRole(user.role));
   const open = !['Completed', 'Cancelled'].includes(doc.status);
+  // Works requests: the allocator may still withdraw one before anything is allotted.
+  const works = doc.flow === 'works';
   return {
     ...doc,
+    log: publicLog(doc.log),
     qsHeadName: (doc.qsHead?.firstName ? empName(doc.qsHead) : '') || doc.qsHeadName,
     qsTeam: (doc.qsTeam ?? []).map((m) => ({ _id: m._id, name: empName(m), designation: m.designation })),
     can: {
-      accept: isHead && doc.status === 'Allocated',
-      progress: open && doc.status !== 'Allocated' && (isHead || onTeam),
-      team: open && isHead,
-      cancel: open && (id(doc.allocatedBy) === id(user.id) || isSuperRole(user.role)),
+      accept: !works && isHead && doc.status === 'Allocated',
+      progress: !works && open && doc.status !== 'Allocated' && (isHead || onTeam),
+      team: !works && open && isHead,
+      cancel: open && (works
+        ? id(doc.allocatedBy) === id(user.id) && !(doc.qsTeam ?? []).length
+        : id(doc.allocatedBy) === id(user.id) || isSuperRole(user.role)),
     },
   };
 }
@@ -182,7 +192,7 @@ export async function byProject(req, res, next) {
       .populate('qsTeam', 'firstName middleName lastName empId')
       .lean();
     const items = rows.map((r) => {
-      const log = r.log ?? [];
+      const log = publicLog(r.log);
       const last = log[log.length - 1];
       return {
         number: r.number,
@@ -253,6 +263,7 @@ export async function setStatus(req, res, next) {
     const ctx = await loadVisible(req, res);
     if (!ctx) return undefined;
     const { doc, access } = ctx;
+    if (doc.flow === 'works') return res.status(409).json({ message: WORKS_ONLY });
     const can = shape(doc.toObject(), req.user, access).can;
     const { status, note } = parsed.data;
     const allowed = status === 'Accepted' ? can.accept : can.progress;
@@ -280,6 +291,7 @@ export async function setTeam(req, res, next) {
     const ctx = await loadVisible(req, res);
     if (!ctx) return undefined;
     const { doc, access } = ctx;
+    if (doc.flow === 'works') return res.status(409).json({ message: WORKS_ONLY });
     if (!shape(doc.toObject(), req.user, access).can.team) return res.status(403).json({ message: 'Only the QS Head picks the QS team.' });
     const wanted = [...new Set(parsed.data.members)];
     const people = await Employee.find({ _id: { $in: wanted }, status: { $ne: 'Exited' } }).select('firstName middleName lastName empId department designation').lean();
@@ -317,9 +329,12 @@ export async function cancel(req, res, next) {
     const ctx = await loadVisible(req, res);
     if (!ctx) return undefined;
     const { doc, access } = ctx;
+    const works = doc.flow === 'works';
+    if (works && (doc.qsTeam?.length || await QsWorkItem.exists({ request: doc._id, engineer: { $ne: null } }))) return res.status(409).json({ message: WORKS_ONLY });
     if (!shape(doc.toObject(), req.user, access).can.cancel) return res.status(403).json({ message: 'Only the person who allocated it can cancel it.' });
     const from = doc.status;
     doc.status = 'Cancelled';
+    doc.openWorksProject = undefined;
     doc.log.push({ by: req.user.id, byName: access.me?.name, action: 'Cancelled', fromStatus: from, toStatus: 'Cancelled', note: parsed.data.note });
     await doc.save();
     const users = await userIdsForEmployees([doc.qsHead, ...(doc.qsTeam ?? [])]);
@@ -342,6 +357,7 @@ export async function addNote(req, res, next) {
     const ctx = await loadVisible(req, res);
     if (!ctx) return undefined;
     const { doc, access } = ctx;
+    if (doc.flow === 'works') return res.status(409).json({ message: WORKS_ONLY });
     doc.log.push({ by: req.user.id, byName: access.me?.name, action: 'Comment', note: parsed.data.note });
     await doc.save();
     return respond(res, doc, req.user, access);
