@@ -423,6 +423,6 @@ test('Existing QS allocation page still works with the new statuses; no BBS anyw
   const root = resolve(import.meta.dirname, '..');
   for (const file of [
     'api/src/controllers/qsHead.controller.js', 'api/src/validation/qsHead.schema.js', 'api/src/models/QsBoq.js', 'api/src/routes/qsHead.routes.js',
-    'api/src/services/qsAlerts.js', 'web/src/pages/QsHeadDashboardPage.jsx', 'web/src/lib/qsHeadApi.js',
+    'api/src/services/qsAlerts.js', 'web/src/pages/QsHeadDashboardPage.jsx',
   ]) assert.doesNotMatch(readFileSync(resolve(root, file), 'utf8'), /\bbbs\b|bar bending/i, file);
 });

@@ -1,0 +1,23 @@
+/* 22 Dec 2026: My QS Works (every selector prefixed .mqw-; the shared .qsw- pieces come from QsWorks.css). */
+.mqw-page { min-width: 0; max-width: 100%; }
+.mqw-back { text-decoration: none; }
+.mqw-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.mqw-cards .kpi-card, .mqw-stats .kpi-card { min-width: 0; }
+.mqw-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.mqw-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.mqw-filters > * { flex: 1 1 160px; max-width: 260px; }
+.mqw-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.mqw-muted { color: var(--ink-muted); font-size: 12px; }
+.mqw-revise { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 10px; margin-bottom: 8px; border-left: 3px solid var(--rust); background: var(--rust-bg); border-radius: var(--radius); font-size: 13.5px; }
+.mqw-remark { color: var(--rust-dark); font-weight: 600; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mqw-remark-box { color: var(--rust-dark); background: var(--rust-bg); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 10px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mqw-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; margin: 10px 0; cursor: pointer; }
+.mqw-check input { width: 16px; height: 16px; margin-top: 2px; flex: 0 0 auto; }
+.mqw-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
+.mqw-project { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 14px; font-size: 13.5px; min-width: 0; }
+.mqw-project p { margin: 10px 0 4px; }
+.mqw-project-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.mqw-project-head h3 { font-size: 15px; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .mqw-filters > * { flex: 1 1 100%; max-width: none; }
+}

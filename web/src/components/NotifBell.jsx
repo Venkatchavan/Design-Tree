@@ -46,6 +46,15 @@ function pathForLink(link, role) {
       return ['team_lead', 'assoc_technical_director'].includes(role) ? '/my-team' : '/my-work';
     case 'my-team':
       return '/my-team';
+    // 22 Dec 2026: QS works and Project Area & SFT alerts.
+    case 'qs-head-dashboard':
+      return link.id ? `/qs/head?request=${link.id}` : '/qs/head';
+    case 'my-qs-works':
+      return link.id ? `/qs/my-works?item=${link.id}` : '/qs/my-works';
+    case 'qs-allocation':
+      return '/qs-allocation';
+    case 'area-sft':
+      return '/project-area';
     default:
       return null;
   }

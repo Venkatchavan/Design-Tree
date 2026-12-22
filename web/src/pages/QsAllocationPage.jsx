@@ -1,16 +1,23 @@
 import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { qsAllocationApi } from '../lib/qsAllocationApi.js';
+import { qsWorksApi } from '../lib/qsWorksApi.js';
+import { STATUS_TONE as WORKS_TONE } from '../lib/qsWorkRules.js';
 import Panel from '../components/Panel.jsx';
 import StatusPill from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
 import Tabs from '../components/Tabs.jsx';
+import QsAllocateForm from '../components/qsworks/QsAllocateForm.jsx';
+import QsAllocatorCard from '../components/qsworks/QsAllocatorCard.jsx';
+import '../components/qsworks/QsWorks.css';
 
 // 04 Dec 2026: Structural → QS allocation.
 // Structural AD / TD / ATD / PTL / TL / Sr. TL: "Allocate to QS" (project, stage
 // dropdown, QS Head, and the work QS has to do) and "Allocated projects".
 // QS Head (Sumathi) and the QS team: "Allocated to QS" and "Completed", with
 // accept / pick QS team / In Progress / Completed and comments.
+// 22 Dec 2026: allocating now creates a QS works request (spec 5.3); older allocations work as before.
 // 15 Dec 2026: the BOQ statuses the QS Head dashboard adds (Allocated reads "Yet to be assigned" there).
 const STATUS_TONE = {
   Allocated: 'violet', Accepted: 'teal', 'Not Started': 'neutral', 'In Progress': 'forest', 'Submitted for Review': 'amber', 'Under Review': 'amber',
@@ -21,75 +28,17 @@ const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit'
 const fmtAt = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const pname = (a) => a.project?.name || a.project?.code || '—';
 const ErrorLine = ({ error }) => (error ? <div className="login-error" role="alert" style={{ display: 'block' }}>{error.message ?? String(error)}</div> : null);
-const today = () => new Date().toISOString().slice(0, 10);
+const toneOf = (a) => (a.flow === 'works' ? WORKS_TONE[a.status] : STATUS_TONE[a.status]);
 
-function AllocateForm({ meta, onDone }) {
-  const projectsQ = useQuery({ queryKey: ['qs-allocation-projects'], queryFn: qsAllocationApi.projects });
-  const onlyHead = meta.qsHeads.length === 1 ? String(meta.qsHeads[0]._id) : '';
-  const blank = { project: '', stage: '', qsHead: onlyHead, requiredBy: '', scope: '' };
-  const [form, setForm] = useState(blank);
-  const [err, setErr] = useState('');
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const projects = projectsQ.data?.items ?? [];
-  const save = useMutation({
-    mutationFn: () => qsAllocationApi.create({ ...form, requiredBy: form.requiredBy || undefined }),
-    onSuccess: (r) => { setForm(blank); setErr(''); onDone(r.item); },
-    onError: (e) => setErr(e.message),
-  });
-  const submit = (e) => {
-    e.preventDefault();
-    const missing = [['project', 'Project'], ['stage', 'Stage'], ['qsHead', 'QS Head'], ['scope', 'Work to be done']]
-      .filter(([k]) => !String(form[k] ?? '').trim()).map(([, l]) => l);
-    if (missing.length) return setErr(`Fill in: ${missing.join(', ')}.`);
-    setErr('');
-    return save.mutate();
-  };
+function AllocateForm({ meta, preselect, onDone }) {
   return (
-    <Panel title="Allocate to QS" sub="Allocate a project to the QS Head so the QS department can start. Pick the stage and write exactly what QS has to do.">
-      {!meta.qsHeads.length && <ErrorLine error={{ message: 'No QS Head login is set up yet. Ask HR / Admin to link the QS Head (Principal Team Lead - QS) to a login.' }} />}
-      <form onSubmit={submit} noValidate>
-        <div className="field-grid">
-          <div className="form-row">
-            <label className="form-label" htmlFor="qsa-project">Project *</label>
-            <select id="qsa-project" className="filter-select" style={{ width: '100%' }} value={form.project} onChange={(e) => set('project', e.target.value)}>
-              <option value="">{projectsQ.isLoading ? 'Loading…' : 'Select project'}</option>
-              {projects.map((p) => <option key={p._id} value={p._id}>{p.name}{p.branch ? ` · ${p.branch}` : ''}</option>)}
-            </select>
-          </div>
-          <div className="form-row">
-            <label className="form-label" htmlFor="qsa-stage">Stage *</label>
-            <select id="qsa-stage" className="filter-select" style={{ width: '100%' }} value={form.stage} onChange={(e) => set('stage', e.target.value)}>
-              <option value="">Select stage</option>
-              {meta.stages.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </div>
-          <div className="form-row">
-            <label className="form-label" htmlFor="qsa-head">QS Head *</label>
-            <select id="qsa-head" className="filter-select" style={{ width: '100%' }} value={form.qsHead} onChange={(e) => set('qsHead', e.target.value)}>
-              <option value="">Select QS Head</option>
-              {meta.qsHeads.map((h) => <option key={h._id} value={h._id}>{h.name}{h.designation ? ` · ${h.designation}` : ''}{h.branch ? ` · ${h.branch}` : ''}</option>)}
-            </select>
-          </div>
-          <div className="form-row">
-            <label className="form-label" htmlFor="qsa-required">Required by</label>
-            <input id="qsa-required" type="date" className="form-input" min={today()} value={form.requiredBy} onChange={(e) => set('requiredBy', e.target.value)} />
-          </div>
-          <div className="form-row" style={{ gridColumn: '1 / -1' }}>
-            <label className="form-label" htmlFor="qsa-scope">Work to be done *</label>
-            <textarea id="qsa-scope" className="form-input" rows={6} maxLength={4000} value={form.scope}
-              placeholder="Write exactly what QS has to do, e.g. BOQ for substructure and superstructure as per the latest GFC set, BBS for the raft, quantity comparison with the previous stage…"
-              onChange={(e) => set('scope', e.target.value)} />
-            <small style={{ color: 'var(--ink-muted)' }}>{form.scope.length} / 4000</small>
-          </div>
-        </div>
-        {err && <div className="login-error" role="alert" style={{ display: 'block' }}>{err}</div>}
-        <button type="submit" className="btn-primary" disabled={save.isPending || !meta.qsHeads.length} style={{ marginTop: 8 }}>{save.isPending ? 'Allocating…' : 'Allocate to QS'}</button>
-      </form>
+    <Panel title="Allocate a DT-MIS project for BOQ" sub="Pick the project, the BOQ required-by date and your instructions. The QS Head is notified.">
+      <QsAllocateForm stages={meta.stages} preselect={preselect} onSent={onDone} />
     </Panel>
   );
 }
 
-function AllocationTable({ rows, onOpen, empty }) {
+function AllocationTable({ rows, onOpen, empty, works }) {
   if (!rows.length) return <p style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>{empty}</p>;
   return (
     <div style={{ overflowX: 'auto' }}>
@@ -105,7 +54,10 @@ function AllocationTable({ rows, onOpen, empty }) {
               <td data-label="Allocated by">{a.allocatedByName || a.allocatedBy?.name || '—'}<div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{fmt(a.createdAt)}</div></td>
               <td data-label="QS Head / team">{a.qsHeadName || '—'}{a.qsTeam?.length ? <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{a.qsTeam.map((m) => m.name).join(', ')}</div> : null}</td>
               <td data-label="Required by" style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{fmt(a.requiredBy)}</td>
-              <td data-label="Status"><StatusPill tone={STATUS_TONE[a.status]}>{a.status}</StatusPill></td>
+              <td data-label="Status">
+                <StatusPill tone={toneOf(a)}>{a.status}</StatusPill>
+                {works.has(a._id) && <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>Works approved {works.get(a._id).counts.approved}/{works.get(a._id).counts.applicable}</div>}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -197,12 +149,20 @@ function DetailDialog({ item, meta, onClose, onChanged }) {
         <button type="button" className="approve-btn" disabled={busy || !note.trim()} onClick={() => comment.mutate()}>Add comment</button>
         {a.can?.cancel && <button type="button" className="approve-btn" disabled={busy || !note.trim()} onClick={() => cancel.mutate()}>Cancel allocation</button>}
       </div>
+      <History log={a.log} />
+    </Modal>
+  );
+}
+
+function History({ log }) {
+  return (
+    <>
       <h4 style={{ margin: '12px 0 6px' }}>History</h4>
       <div style={{ overflowX: 'auto' }}>
         <table className="data fu-stack">
           <thead><tr><th>Date &amp; time</th><th>By</th><th>Action</th><th>Note</th></tr></thead>
           <tbody>
-            {[...(a.log ?? [])].reverse().map((h) => (
+            {[...(log ?? [])].reverse().map((h) => (
               <tr key={h._id}>
                 <td data-label="Date & time" style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>{fmtAt(h.at)}</td>
                 <td data-label="By">{h.byName || '—'}</td>
@@ -213,12 +173,32 @@ function DetailDialog({ item, meta, onClose, onChanged }) {
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
+
+// A works request is run from the QS dashboards, so none of the old buttons apply here.
+function WorksDialog({ a, row, queries, userId, dashboard, onClose }) {
+  const navigate = useNavigate();
+  return (
+    <Modal title={`${a.number} · ${pname(a)}`} onClose={onClose} wide>
+      {row
+        ? <QsAllocatorCard row={row} allocation={a} queries={queries} userId={userId} />
+        : <div style={{ marginBottom: 8 }}><StatusPill tone={toneOf(a)}>{a.status}</StatusPill></div>}
+      <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+        Allocated by {a.allocatedByName || a.allocatedBy?.name || '—'} on {fmt(a.createdAt ?? a.allocatedOn)}{a.qsHeadName ? ` · QS Head ${a.qsHeadName}` : ''}
+      </p>
+      <h4 style={{ margin: '12px 0 4px' }}>Work to be done</h4>
+      <p style={{ whiteSpace: 'pre-wrap', fontSize: 13.5, marginTop: 0 }}>{a.scope}</p>
+      {dashboard && <button type="button" className="btn-primary" onClick={() => navigate(dashboard.to)}>{dashboard.label}</button>}
+      <History log={a.log} />
     </Modal>
   );
 }
 
-export default function QsAllocationPage() {
+export default function QsAllocationPage({ bootstrap }) {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const metaQ = useQuery({ queryKey: ['qs-allocation-meta'], queryFn: qsAllocationApi.meta });
   const listQ = useQuery({ queryKey: ['qs-allocations'], queryFn: qsAllocationApi.list, refetchInterval: 60000 });
   const [tab, setTab] = useState(null);
@@ -228,6 +208,14 @@ export default function QsAllocationPage() {
   const [fStatus, setFStatus] = useState('');
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['qs-allocations'] });
   const meta = metaQ.data;
+
+  // Progress, queries and hand-back of works requests; engineers get these on My QS Works.
+  const hasWorks = !!listQ.data?.items?.some((a) => a.flow === 'works');
+  const worksMetaQ = useQuery({ queryKey: ['qs-works', 'meta'], queryFn: qsWorksApi.meta, enabled: hasWorks });
+  const worksMeta = worksMetaQ.data;
+  const screens = hasWorks && !!worksMeta && worksMeta.level !== 'engineer';
+  const worksQ = useQuery({ queryKey: ['qs-works', 'overview', {}], queryFn: () => qsWorksApi.overview(), enabled: screens });
+  const coordQ = useQuery({ queryKey: ['qs-works', 'coordination', {}], queryFn: () => qsWorksApi.coordination(), enabled: screens });
 
   if (metaQ.isLoading) return <p role="status">Loading…</p>;
   if (metaQ.isError) return <ErrorLine error={metaQ.error} />;
@@ -252,19 +240,29 @@ export default function QsAllocationPage() {
   };
   const listView = views[active];
 
+  const works = new Map((worksQ.data?.items ?? []).map((r) => [r._id, r]));
+  const queries = coordQ.data?.queries ?? [];
+  const cards = active === 'allocated' ? filtered.filter((a) => works.has(a._id)) : [];
+  const tableRows = listView ? listView[2].filter((a) => !cards.includes(a)) : [];
+  const dashboard = (a) => {
+    if (bootstrap?.nav?.some((n) => n.view === 'qs-head-dashboard')) return { to: `/qs/head?request=${a._id}`, label: 'Open in QS Head Dashboard' };
+    return meta.isQsMember ? { to: '/qs/my-works', label: 'Open My QS Works' } : null;
+  };
+  const opened = openItem?.flow === 'works' ? all.find((a) => a._id === openItem._id) ?? openItem : null;
+
   return (
     <>
       <div className="page-head">
         <div className="page-title">QS Allocation</div>
         <div className="page-sub">
           {meta.canAllocate
-            ? 'Allocate projects to the QS Head with the stage and exactly what QS has to do. QS can work on a project only after it is allocated here.'
+            ? 'Allocate DT-MIS projects to the QS team for BOQ. QS can work on a project only after it is allocated here.'
             : 'Projects Structural has allocated to QS, with the stage and the work to be done.'}
         </div>
       </div>
-      <ErrorLine error={listQ.error} />
+      <ErrorLine error={listQ.error || worksMetaQ.error || worksQ.error || coordQ.error} />
       <Tabs tabs={tabs.map(([key, label]) => ({ key, label }))} active={active} onChange={setTab} />
-      {active === 'allocate' && <AllocateForm meta={meta} onDone={(item) => { refresh(); setTab('allocated'); setOpenItem(item); }} />}
+      {active === 'allocate' && <AllocateForm meta={meta} preselect={searchParams.get('project') ?? ''} onDone={(item) => { refresh(); setTab('allocated'); setOpenItem(item); }} />}
       {active === 'updates' && (
         <Panel title="Updates from QS" sub="QS log entries that were not added by the allocator">
           <UpdatesTable rows={updates} onOpen={setOpenItem} empty={listQ.isLoading ? 'Loading…' : 'No updates here.'} />
@@ -283,10 +281,18 @@ export default function QsAllocationPage() {
               {meta.statuses.map((s) => <option key={s}>{s}</option>)}
             </select>
           </div>
-          <AllocationTable rows={listView[2]} onOpen={setOpenItem} empty={listQ.isLoading ? 'Loading…' : 'No allocations here.'} />
+          {cards.map((a) => (
+            <QsAllocatorCard key={a._id} row={works.get(a._id)} allocation={a} queries={queries} userId={worksMeta?._id}>
+              <button type="button" className="qsw-link" onClick={() => setOpenItem(a)}>Details and history</button>
+            </QsAllocatorCard>
+          ))}
+          {(tableRows.length > 0 || !cards.length) && (
+            <AllocationTable rows={tableRows} onOpen={setOpenItem} works={works} empty={listQ.isLoading ? 'Loading…' : 'No allocations here.'} />
+          )}
         </Panel>
       )}
-      {openItem && <DetailDialog key={openItem._id} item={openItem} meta={meta} onClose={() => setOpenItem(null)} onChanged={refresh} />}
+      {openItem && !opened && <DetailDialog key={openItem._id} item={openItem} meta={meta} onClose={() => setOpenItem(null)} onChanged={refresh} />}
+      {opened && <WorksDialog a={opened} row={works.get(opened._id)} queries={queries} userId={worksMeta?._id} dashboard={dashboard(opened)} onClose={() => setOpenItem(null)} />}
     </>
   );
 }

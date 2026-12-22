@@ -1,117 +1,145 @@
-import { useMemo, useState } from 'react';
+// 22 Dec 2026: QS Head Dashboard v1.0 (eight tabs, one filter bar, DT-MIS project detail).
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { qsHeadApi } from '../lib/qsHeadApi.js';
-import { exportXlsx } from '../lib/exportXlsx.js';
-import KpiCard from '../components/KpiCard.jsx';
-import Panel from '../components/Panel.jsx';
-import StatusPill from '../components/StatusPill.jsx';
+import { qsWorksApi } from '../lib/qsWorksApi.js';
+import { REQUEST_STATUSES } from '../lib/qsWorkRules.js';
 import Tabs from '../components/Tabs.jsx';
-import QsAuditPanel from '../components/qs/QsAuditPanel.jsx';
-import QsPendingPanel from '../components/qs/QsPendingPanel.jsx';
-import QsPerformancePanel from '../components/qs/QsPerformancePanel.jsx';
-import QsProjectDialog from '../components/qs/QsProjectDialog.jsx';
-import { PRIORITY_TONE, STATUS_TONE, fmt, statusLabel } from '../components/qs/qsUtil.js';
-import ErrorLine from '../components/qs/ErrorLine.jsx';
-import '../components/qs/QsHead.css';
+import { ErrorLine } from '../components/qsworks/QsWorksCommon.jsx';
+import QsOverviewTab from '../components/qsworks/QsOverviewTab.jsx';
+import QsBoqRequestsTab from '../components/qsworks/QsBoqRequestsTab.jsx';
+import QsWorkAllotmentTab from '../components/qsworks/QsWorkAllotmentTab.jsx';
+import QsWorkChecksTab from '../components/qsworks/QsWorkChecksTab.jsx';
+import QsPendingTab from '../components/qsworks/QsPendingTab.jsx';
+import QsPerformanceTab from '../components/qsworks/QsPerformanceTab.jsx';
+import QsCoordinationTab from '../components/qsworks/QsCoordinationTab.jsx';
+import QsNotificationsTab from '../components/qsworks/QsNotificationsTab.jsx';
+import QsWorksProjectDialog from '../components/qsworks/QsWorksProjectDialog.jsx';
+import { FLOW_STEPS, useDebounced, useQsList } from '../components/qsworks/qsWorksUtil.js';
+import '../components/qsworks/QsWorks.css';
 
-// 15 Dec 2026: QS Head dashboard (structural quantity surveying / BOQ only).
-// QS Head: every project and team. QS Team Lead: own team. QS Engineer: own projects.
-const ACCENT = { total: 'blueprint', yetToAllocate: 'violet', inProgress: 'forest', pendingReview: 'amber', pendingApproval: 'amber', revisionRequired: 'rust', approved: 'forest', overdue: 'rust', completed: 'blueprint' };
-const BLANK = { branch: '', project: '', tl: '', engineer: '', stage: '', status: '', from: '', to: '' };
+const BLANK = { branch: '', tl: '', engineer: '', stage: '', status: '', from: '', to: '', q: '' };
+const SUB = {
+  head: 'Receive BOQ requests, allot works, check and approve them, and return them to Structural Design.',
+  management: 'Read-only view of BOQ requests, work allotment, checks, performance and audit trail.',
+  tl: 'The BOQ requests you allocated, design-query replies and acknowledgement of returned works.',
+};
 
-export default function QsHeadDashboardPage({ bootstrap, viewKey = 'qs-head-dashboard' }) {
-  const def = bootstrap?.views?.[viewKey];
+function Field({ label, children }) {
+  return <label className="qsw-filter"><span className="qsw-filter-label">{label}</span>{children}</label>;
+}
+
+function Filters({ filters, meta, onChange, onClear, dirty }) {
+  const select = (key, label, options) => (
+    <Field label={label}>
+      <select className="filter-select" value={filters[key]} onChange={(e) => onChange(key, e.target.value)}>
+        <option value="">All</option>
+        {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </Field>
+  );
+  const plain = (list) => (list ?? []).map((x) => [x, x]);
+  const people = (list) => (list ?? []).map((p) => [p._id, p.name]);
+  return (
+    <div className="qsw-filters" role="search" aria-label="Filters">
+      {select('branch', 'Branch (project)', plain(meta.branches))}
+      {select('tl', 'Structural Design TL', people(meta.tls))}
+      {select('engineer', 'QS engineer', people(meta.engineers))}
+      {select('stage', 'Design stage', plain(meta.designStages))}
+      {select('status', 'Status', plain(REQUEST_STATUSES))}
+      <Field label="Required from"><input type="date" className="form-input" value={filters.from} max={filters.to || undefined} onChange={(e) => onChange('from', e.target.value)} /></Field>
+      <Field label="Required to"><input type="date" className="form-input" value={filters.to} min={filters.from || undefined} onChange={(e) => onChange('to', e.target.value)} /></Field>
+      <Field label="Search"><input type="search" className="form-input" placeholder="Project, code or WO" value={filters.q} onChange={(e) => onChange('q', e.target.value)} /></Field>
+      <button type="button" className="approve-btn" disabled={!dirty} onClick={onClear}>Clear</button>
+    </div>
+  );
+}
+
+function EngineerView({ engineers }) {
+  const navigate = useNavigate();
+  const [engineer, setEngineer] = useState('');
+  return (
+    <div className="qsw-row">
+      <select className="filter-select" aria-label="Engineer" value={engineer} onChange={(e) => setEngineer(e.target.value)}>
+        <option value="">Engineer…</option>
+        {engineers.map((e) => <option key={e._id} value={e._id}>{e.name}</option>)}
+      </select>
+      <button type="button" className="approve-btn" disabled={!engineer} onClick={() => navigate(`/qs/my-works?engineer=${engineer}`)}>Open engineer&apos;s works</button>
+    </div>
+  );
+}
+
+function Dashboard({ meta }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openId = searchParams.get('request') ?? '';
   const [filters, setFilters] = useState(BLANK);
   const [card, setCard] = useState('');
-  const [tab, setTab] = useState('projects');
-  const [open, setOpen] = useState(null);
-  const metaQ = useQuery({ queryKey: ['qs-head', 'meta'], queryFn: qsHeadApi.meta });
-  const params = useMemo(() => ({ ...filters, ...(card ? { card } : {}) }), [filters, card]);
-  const dashQ = useQuery({ queryKey: ['qs-head', 'dashboard', params], queryFn: () => qsHeadApi.dashboard(params), refetchInterval: 60000, placeholderData: (prev) => prev });
-  const set = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
+  const [tab, setTab] = useState('overview');
+  const [allotId, setAllotId] = useState('');
+  const q = useDebounced(filters.q);
+  const params = { ...filters, q: q.trim() };
+  const overview = useQsList('overview', params);
+  const awaiting = overview.data?.cards?.find((c) => c.key === 'awaitingCheck')?.count ?? 0;
 
-  const dash = dashQ.data;
-  const meta = metaQ.data && dash ? { ...metaQ.data, level: dash.level } : null;
-  const opts = dash?.filters;
-  const dirty = Object.values(filters).some(Boolean) || card;
-  const sub = dash?.level === 'head'
-    ? 'All branches and QS teams: allocate projects, track BOQ preparation and give the final approval.'
-    : dash?.level === 'tl'
-      ? 'The projects allocated to you and your team: review the engineers\' BOQs and forward them to the QS Head.'
-      : dash?.level === 'engineer' ? 'Your assigned projects and tasks: prepare, verify and submit the BOQ.' : 'Read-only view of the QS projects.';
+  const setRequest = (id) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (id) next.set('request', id);
+    else next.delete('request');
+    return next;
+  }, { replace: true });
+  const openRequest = (id) => { if (id) setRequest(id); };
+  const allot = (id) => { setAllotId(id); setTab('allotment'); };
+  // Return and Acknowledge take a note or a confirmation, so they open the project detail.
+  const onAction = (id, kind) => (kind === 'allot' ? allot(id) : openRequest(id));
 
-  const exportRows = () => exportXlsx((dash?.items ?? []).map((r) => ({
-    Number: r.number, Project: r.project.name, 'Work order no.': r.workOrderNo, Branch: r.branch, Stage: r.stage, 'QS Team Lead': r.teamLead?.name ?? '',
-    'QS Engineers': r.engineers.map((e) => e.name).join(', '), 'Target submission date': r.targetSubmissionDate ? r.targetSubmissionDate.slice(0, 10) : '',
-    Priority: r.priority, Status: statusLabel(r.status), 'Latest BOQ': r.latestBoq ? `v${r.latestBoq.version} ${r.latestBoq.status}` : '', 'Completion %': r.completion.pct,
-  })), 'qs-projects', { sheet: 'QS projects' });
+  const tabs = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'requests', label: 'BOQ Requests' },
+    { key: 'allotment', label: 'Work Allotment' },
+    { key: 'checks', label: <>Work & Checks{awaiting > 0 && <span className="qsw-badge">{awaiting}</span>}</> },
+    { key: 'pending', label: 'Pending & Follow-ups' },
+    { key: 'performance', label: 'Team Performance' },
+    { key: 'coordination', label: 'Coordination & Documents' },
+    { key: 'notifications', label: 'Notifications' },
+  ];
 
   return (
-    <div className="qsh">
-      <div className="page-head">
-        <div className="page-title">{def?.label ?? 'QS dashboard'}</div>
-        <div className="page-sub">{sub}</div>
+    <>
+      <ol className="qsw-strip" aria-label="Workflow">
+        {FLOW_STEPS.map((step) => <li key={step}>{step}</li>)}
+      </ol>
+      <Filters filters={filters} meta={meta} dirty={Object.values(filters).some(Boolean) || !!card}
+        onChange={(k, v) => setFilters((f) => ({ ...f, [k]: v }))}
+        onClear={() => { setFilters(BLANK); setCard(''); }} />
+      <div className="qsw-tabs"><Tabs tabs={tabs} active={tab} onChange={(key) => { setAllotId(''); setTab(key); }} label="QS Head Dashboard" /></div>
+      {tab === 'overview' && <QsOverviewTab params={params} card={card} onCard={setCard} onOpen={openRequest} onAction={onAction} />}
+      {tab === 'requests' && <QsBoqRequestsTab params={params} meta={meta} onOpen={openRequest} onAction={onAction} />}
+      {tab === 'allotment' && <QsWorkAllotmentTab params={params} meta={meta} initialId={allotId} onOpen={openRequest} />}
+      {tab === 'checks' && <QsWorkChecksTab params={params} meta={meta} onOpen={openRequest} onAllot={allot} />}
+      {tab === 'pending' && <QsPendingTab params={params} meta={meta} onOpen={openRequest} />}
+      {tab === 'performance' && <QsPerformanceTab params={params} />}
+      {tab === 'coordination' && <QsCoordinationTab params={params} meta={meta} onOpen={openRequest} />}
+      {tab === 'notifications' && <QsNotificationsTab params={params} onOpen={openRequest} />}
+      {openId && <QsWorksProjectDialog key={openId} id={openId} meta={meta} onClose={() => setRequest('')} />}
+    </>
+  );
+}
+
+export default function QsHeadDashboardPage({ bootstrap, viewKey = 'qs-head-dashboard' }) {
+  const metaQ = useQuery({ queryKey: ['qs-works', 'meta'], queryFn: qsWorksApi.meta });
+  const meta = metaQ.data;
+  return (
+    <div className="qsw-page">
+      <div className="qsw-head">
+        <div>
+          <div className="page-title">{bootstrap?.views?.[viewKey]?.label ?? 'QS Head Dashboard'}</div>
+          <div className="page-sub">{SUB[meta?.level]}</div>
+        </div>
+        {meta?.level === 'head' && !!meta.engineers?.length && <EngineerView engineers={meta.engineers} />}
       </div>
-      <ErrorLine error={metaQ.error || dashQ.error} />
-      {!dash && !dashQ.error && <p role="status">Loading…</p>}
-      {dash && meta && (
-        <>
-          <div className="qsh-cards" role="group" aria-label="Summary cards">
-            {dash.cards.map((c) => (
-              <KpiCard key={c.key} label={c.label} value={c.count} accent={ACCENT[c.key]} open={card === c.key}
-                onClick={() => { setCard(card === c.key ? '' : c.key); setTab('projects'); }} />
-            ))}
-          </div>
-          <div className="qsh-filters" role="search" aria-label="Filters">
-            <select className="filter-select" aria-label="Branch" value={filters.branch} onChange={(e) => set('branch', e.target.value)}><option value="">All branches</option>{opts.branches.map((b) => <option key={b}>{b}</option>)}</select>
-            <select className="filter-select" aria-label="Project" value={filters.project} onChange={(e) => set('project', e.target.value)}><option value="">All projects</option>{opts.projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>
-            <select className="filter-select" aria-label="Team Lead" value={filters.tl} onChange={(e) => set('tl', e.target.value)}><option value="">All Team Leads</option>{opts.tls.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>
-            <select className="filter-select" aria-label="Engineer" value={filters.engineer} onChange={(e) => set('engineer', e.target.value)}><option value="">All engineers</option>{opts.engineers.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>
-            <select className="filter-select" aria-label="Stage" value={filters.stage} onChange={(e) => set('stage', e.target.value)}><option value="">All stages</option>{opts.stages.map((s) => <option key={s}>{s}</option>)}</select>
-            <select className="filter-select" aria-label="Status" value={filters.status} onChange={(e) => set('status', e.target.value)}><option value="">All statuses</option>{opts.statuses.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}</select>
-            <input type="date" className="form-input qsh-date" aria-label="Target date from" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from', e.target.value)} />
-            <input type="date" className="form-input qsh-date" aria-label="Target date to" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to', e.target.value)} />
-            {dirty && <button type="button" className="approve-btn" onClick={() => { setFilters(BLANK); setCard(''); }}>Clear</button>}
-          </div>
-          <Tabs tabs={[{ key: 'projects', label: 'Projects' }, { key: 'pending', label: 'Pending & follow-ups' }, { key: 'performance', label: 'Team performance' }, { key: 'audit', label: 'Activity log' }]} active={tab} onChange={setTab} />
-          {tab === 'projects' && (
-            <Panel
-              title={card ? dash.cards.find((c) => c.key === card)?.label : 'Projects'}
-              sub={`${dash.items.length} project${dash.items.length === 1 ? '' : 's'}${card ? ' · click the card again to show all' : ''}`}
-              actions={dash.items.length ? <button type="button" className="approve-btn" onClick={exportRows}>Export to Excel</button> : null}
-            >
-              {dash.items.length ? (
-                <div className="qsh-scroll">
-                  <table className="data fu-stack">
-                    <thead><tr><th>Project</th><th>Branch</th><th>Stage</th><th>QS Team Lead</th><th>QS Engineers</th><th>Target date</th><th>Priority</th><th>Status</th><th>BOQ</th><th>Done</th><th /></tr></thead>
-                    <tbody>
-                      {dash.items.map((r) => (
-                        <tr key={r._id} className="row-click" onClick={() => setOpen({ id: r._id })}>
-                          <td data-label="Project">{r.project.name}<div className="qsh-sub">{r.number}{r.workOrderNo ? ` · WO ${r.workOrderNo}` : ''}</div></td>
-                          <td data-label="Branch">{r.branch || '-'}</td>
-                          <td data-label="Stage">{r.stage}</td>
-                          <td data-label="QS Team Lead">{r.teamLead?.name || <span className="qsh-muted">Not allocated</span>}</td>
-                          <td data-label="QS Engineers">{r.engineers.map((e) => e.name).join(', ') || '-'}</td>
-                          <td data-label="Target date" className="qsh-num" style={r.overdue ? { color: 'var(--accent-8)', fontWeight: 600 } : undefined}>{fmt(r.targetSubmissionDate)}</td>
-                          <td data-label="Priority"><StatusPill tone={PRIORITY_TONE[r.priority]}>{r.priority}</StatusPill></td>
-                          <td data-label="Status"><StatusPill tone={STATUS_TONE[r.status]}>{statusLabel(r.status)}</StatusPill>{r.escalated ? <div className="qsh-sub">Escalated</div> : null}</td>
-                          <td data-label="BOQ" className="qsh-num">{r.latestBoq ? `v${r.latestBoq.version}` : '-'}</td>
-                          <td data-label="Done"><div className="qsh-bar" title={`${r.completion.pct}%`}><span style={{ width: `${r.completion.pct}%` }} /></div></td>
-                          <td data-label="">{r.can.assign && <button type="button" className="approve-btn" onClick={(e) => { e.stopPropagation(); setOpen({ id: r._id, tab: 'allocation' }); }}>{r.teamLead ? 'Reassign' : 'Allocate'}</button>}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : <p className="qsh-muted">{dashQ.isFetching ? 'Loading…' : dash.level === 'head' ? 'No projects match. Projects appear here once Structural allocates them to QS.' : 'No projects are allocated to you yet.'}</p>}
-            </Panel>
-          )}
-          {tab === 'pending' && <Panel title="Pending & follow-ups" sub="What is waiting, with whom, and the follow-up log"><QsPendingPanel filters={filters} onOpen={(id, t) => setOpen({ id, tab: t })} /></Panel>}
-          {tab === 'performance' && <Panel title="Team performance & monitoring" sub="Branch, Team Lead and engineer view of allocation, delivery and turnaround"><QsPerformancePanel filters={filters} /></Panel>}
-          {tab === 'audit' && <Panel title="Activity log & approval audit trail" sub="Every allocation, BOQ submission, review, approval and escalation"><QsAuditPanel filters={filters} onOpen={(id, t) => setOpen({ id, tab: t })} /></Panel>}
-          {open && <QsProjectDialog key={`${open.id}-${open.tab ?? ''}`} id={open.id} meta={meta} startTab={open.tab} onClose={() => setOpen(null)} />}
-        </>
-      )}
+      <ErrorLine error={metaQ.error} />
+      {!meta && !metaQ.error && <p role="status">Loading…</p>}
+      {meta && <Dashboard meta={meta} />}
     </div>
   );
 }
