@@ -14,7 +14,7 @@ import { Project } from '../models/Project.js';
 import { Rfi } from '../models/Rfi.js';
 import { SiteVisit } from '../models/SiteVisit.js';
 import {
-  adminUserIds, approverUserIds, audit, CONFIG_DEFAULTS, departmentLeads, diff, loadRulesState, nextSeq, plain,
+  adminUserIds, approverUserIds, audit, CONFIG_DEFAULTS, departmentLeads, diff, leadNames, loadRulesState, nextSeq, plain,
   shapeConfig, shapeRecord, show, teamUserIds, tell,
 } from '../services/areaStore.js';
 import { areaAccess } from '../utils/areaAccess.js';
@@ -85,7 +85,7 @@ const lockedMessage = (service, stage, period) => `The ${service} ${stage === 'C
 
 // Other departments' figures needed for comparison: no names, remarks or references.
 const REFERENCE_KEYS = ['entryId', 'project', 'stage', 'service', 'period', 'reportDate', 'structure', 'level', 'levels', 'floors', 'category', 'subcategory', 'classification', 'includeInTotal', 'drawingNo', 'drawingRev', 'area', 'qcArea', 'status', 'archived', 'superseded'];
-const asReference = (e) => ({ reference: true, ...Object.fromEntries(REFERENCE_KEYS.map((k) => [k, e[k]])) });
+const asReference = (e) => ({ reference: true, ...Object.fromEntries(REFERENCE_KEYS.map((k) => [k, e[k]])), ...(e.exception && { exception: {} }) });
 function isReference(access, e) {
   if (!live(e)) return false;
   if (!['qs', 'qshead', 'qaqc', 'qaqchead'].includes(access.role)) return false;
@@ -111,6 +111,12 @@ export const state = handle(async (ctx) => {
     seesVisits ? SiteVisit.find(inIds).select('visitId date visitType project').sort({ date: -1 }).lean() : [],
   ]);
   const rows = entries.map(shapeRecord);
+  const [leads, discrepancies] = await Promise.all([
+    leadNames(ids, configs),
+    Discrepancy.find({ _id: { $in: rows.map((e) => e.discrepancy).filter(Boolean) } }).select('status').lean(),
+  ]);
+  const discStatus = new Map(discrepancies.map((d) => [sid(d), d.status]));
+  for (const e of rows) if (e.discrepancy) e.discrepancyStatus = discStatus.get(e.discrepancy) ?? '';
   const known = new Set(ids.map(String));
   const body = {
     today: today(),
@@ -122,6 +128,7 @@ export const state = handle(async (ctx) => {
     configs: Object.fromEntries(configs.filter((c) => known.has(sid(c.project))).map((c) => [sid(c.project), shapeConfig(c)])),
     entries: rows.filter((e) => access.services.includes(e.service)),
     references: rows.filter((e) => !access.services.includes(e.service) && isReference(access, e)).map(asReference),
+    leads: Object.fromEntries(Object.entries(leads).map(([p, row]) => [p, Object.fromEntries(Object.entries(row).filter(([s]) => access.services.includes(s)))])),
     submissions: submissions.map(shapeRecord),
     requests: requests.map(shapeRecord),
     variations: variations.map(shapeRecord).filter((v) => !hidesVariation(access, v)),

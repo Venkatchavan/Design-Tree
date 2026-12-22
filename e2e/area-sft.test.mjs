@@ -279,6 +279,8 @@ test('QA/QC entry raises a Structural discrepancy and RFI in the existing logs',
   assert.equal(made.item.siteVisitNo, 'SV-2026-900');
   const disc = await Discrepancy.findById(made.item.discrepancy).lean();
   assert.equal(disc.discId, made.item.discrepancyNo);
+  const seen = await call('qaeng', '/api/area/state');
+  assert.equal(seen.body.entries.find((e) => e._id === made.item._id).discrepancyStatus, 'Open');
   assert.deepEqual([String(disc.project), disc.discipline, disc.severity, disc.status, disc.qaqc], [f.project, 'Structural', 'High', 'Open', true]);
   const rfi = await Rfi.findById(made.item.rfi).lean();
   assert.equal(rfi.rfiNo, made.item.rfiNo);
@@ -306,7 +308,8 @@ test('State never hands another department its records', async () => {
   assert.ok(qa.references.every((r) => r.service === 'Structural' || (r.service === 'QS' && r.stage === 'Construction')));
   for (const r of [...qs.references, ...qa.references]) {
     assert.equal(r.reference, true);
-    for (const key of ['_id', 'enteredBy', 'enteredByName', 'modifiedByName', 'remarks', 'measRef', 'boqRef', 'variationReason', 'exception', 'discrepancy', 'detail']) assert.equal(r[key], undefined, key);
+    for (const key of ['_id', 'enteredBy', 'enteredByName', 'modifiedByName', 'remarks', 'measRef', 'boqRef', 'variationReason', 'discrepancy', 'detail']) assert.equal(r[key], undefined, key);
+    assert.deepEqual(r.exception ?? {}, {}, 'only that an exception exists, not who or why');
   }
   assert.doesNotMatch(JSON.stringify(str), /ELECTRICAL-ONLY|QS-ONLY/);
   assert.doesNotMatch(JSON.stringify(qs), /ELECTRICAL-ONLY/);

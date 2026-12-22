@@ -6,6 +6,7 @@ import { AreaEntry } from '../models/area/AreaEntry.js';
 import { AreaSubmission } from '../models/area/AreaSubmission.js';
 import { AreaVariation } from '../models/area/AreaVariation.js';
 import { Counter } from '../models/Counter.js';
+import { Employee } from '../models/Employee.js';
 import { notify, userIdsForEmployees } from '../models/Notification.js';
 import { Project } from '../models/Project.js';
 import { QaqcAllocation } from '../models/QaqcAllocation.js';
@@ -13,6 +14,7 @@ import { QsAllocation } from '../models/QsAllocation.js';
 import { Team } from '../models/Team.js';
 import { User } from '../models/User.js';
 import { expandServices } from '../config/services.js';
+import { DESIGN_SERVICES } from '../utils/areaRules.js';
 import { QAQC_SERVICE } from '../utils/qaqcScope.js';
 import { qaqcHeadUserIds, qaqcLeadUserIds } from './qaqcAlerts.js';
 
@@ -107,6 +109,31 @@ export async function departmentLeads(project, department) {
     if (t.employee && t.approvalStatus !== 'Proposed' && expandServices([t.service]).includes(department) && !map.has(sid(t.employee))) map.set(sid(t.employee), t.name ?? '');
   }
   return [...map].map(([employee, name]) => ({ employee, name }));
+}
+
+// Lead names per project and service, for the page: { [projectId]: { [service]: 'A, B' } }.
+export async function leadNames(projectIds, configs) {
+  const out = Object.fromEntries(projectIds.map((p) => [sid(p), {}]));
+  const add = (project, service, name) => {
+    const row = out[sid(project)];
+    if (row && name && !(row[service] ?? '').split(', ').includes(name)) row[service] = row[service] ? `${row[service]}, ${name}` : name;
+  };
+  const fullName = (e) => [e?.firstName, e?.lastName].filter(Boolean).join(' ') || e?.empId || '';
+  const [teams, projects, heads, qaqc] = await Promise.all([
+    Team.find({ projects: { $in: projectIds }, active: { $ne: false } }).select('service lead projects').populate('lead', 'firstName lastName empId').lean(),
+    Project.find({ _id: { $in: projectIds } }).select('principalTeamLeads').lean(),
+    qsHeadEmployees(),
+    Employee.find({ _id: { $in: configs.map((c) => c.qaqcLead).filter(Boolean) } }).select('firstName lastName empId').lean(),
+  ]);
+  for (const t of teams) for (const s of expandServices([t.service]).filter((x) => DESIGN_SERVICES.includes(x))) for (const p of t.projects ?? []) add(p, s, fullName(t.lead));
+  for (const p of projects) for (const t of p.principalTeamLeads ?? []) {
+    if (t.approvalStatus !== 'Proposed') for (const s of expandServices([t.service]).filter((x) => DESIGN_SERVICES.includes(x))) add(p._id, s, t.name);
+  }
+  for (const c of configs) {
+    for (const h of heads) add(c.project, 'QS', fullName(h));
+    add(c.project, 'QA/QC', fullName(qaqc.find((e) => sid(e) === sid(c.qaqcLead))));
+  }
+  return out;
 }
 
 // Lead and members of the QS or QA/QC teams that hold the project.

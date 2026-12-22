@@ -1,0 +1,130 @@
+/* 22 Dec 2026: Project Area & SFT. Every selector is prefixed .pas-. */
+.pas-root { min-width: 0; max-width: 100%; }
+.pas-root .panel { border-top: 3px solid var(--blueprint); }
+.pas-root .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+/* scope bar and filters */
+.pas-scope { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; margin-bottom: 16px; font-size: 12.5px; color: var(--ink-muted); }
+.pas-scope b { color: var(--ink); font-weight: 500; }
+.pas-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; margin-bottom: 16px; }
+.pas-filters label { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; font-size: 11px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; }
+.pas-filters .filter-select, .pas-filters .form-input { min-width: 130px; max-width: 260px; width: 100%; text-transform: none; letter-spacing: 0; }
+.pas-filters .pas-check-wrap { flex-direction: row; text-transform: none; letter-spacing: 0; }
+.pas-grow { flex: 1 1 auto; }
+
+/* summary counts */
+.pas-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 10px; margin-bottom: 18px; }
+.pas-kpis .kpi-card { display: flex; flex-direction: column; min-width: 0; padding: 14px 15px; text-align: left; font: inherit; color: inherit; }
+.pas-kpis .kpi-value { font-size: 22px; overflow-wrap: anywhere; }
+.pas-kpi-sub { font-size: 11.5px; color: var(--ink-faint); margin-top: 4px; }
+
+/* tabs, chips and tables */
+.pas-tabs { scroll-margin-top: 12px; }
+.pas-tabs > .tabs { margin-bottom: 18px; }
+.pas-badge { margin-left: 6px; }
+.pas-count { font-family: var(--font-mono); color: var(--ink-faint); }
+.pas-scroll { overflow-x: auto; max-width: 100%; }
+.pas-root table.data th, .pas-root table.data td { padding-left: 12px; padding-right: 12px; }
+.pas-root table.data th.num, .pas-root table.data td.num { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+.pas-root table.data tr.tot td { font-weight: 600; background: var(--surface-alt); }
+.pas-root table.data td.pas-code { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+.pas-root table.data td.pas-wrap { min-width: 180px; max-width: 280px; font-size: 12.5px; overflow-wrap: anywhere; }
+.pas-root table.data.pas-inputs td { vertical-align: middle; }
+.pas-root table.data.pas-inputs .form-input { min-width: 90px; }
+.pas-root table.data.pas-tight th, .pas-root table.data.pas-tight td { padding: 8px; }
+.pas-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+.pas-root .approve-btn.ok { color: var(--forest-dark); border-color: var(--forest); }
+.pas-root .approve-btn.danger { color: var(--rust-dark); border-color: var(--rust); }
+.pas-root .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+
+/* text */
+.pas-link { background: none; border: 0; padding: 0; font: inherit; color: var(--blueprint-dark); text-decoration: underline; cursor: pointer; text-align: left; }
+.pas-link.pas-plain { color: var(--ink); font-weight: 500; text-decoration: none; }
+.pas-link.pas-plain:hover { text-decoration: underline; }
+.pas-sub { display: block; font-family: var(--font-sans); font-size: 11.5px; color: var(--ink-faint); margin-top: 2px; }
+.pas-muted { color: var(--ink-muted); font-size: 13px; }
+.pas-faint { color: var(--ink-faint); }
+.pas-caution { color: var(--amber-dark); }
+.pas-root .pas-over, .pas-root table.data td.pas-over { color: var(--rust-dark); }
+.pas-para { margin: 0 0 10px; }
+.pas-gap { margin-top: 12px; }
+.pas-how { font-size: 12.5px; color: var(--ink-muted); line-height: 1.6; margin-top: 4px; }
+.pas-empty { padding: 26px 16px; text-align: center; color: var(--ink-faint); font-size: 13px; }
+.pas-root table.data td.pas-empty { text-align: center; }
+
+.pas-flag { display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; border-radius: 4px; padding: 1px 6px; margin: 2px 4px 0 0; }
+.pas-flag.dup, .pas-flag.inc { background: var(--amber-bg); color: var(--amber-dark); }
+.pas-flag.var { background: var(--rust-bg); color: var(--rust-dark); }
+.pas-flag.ok { background: var(--forest-bg); color: var(--forest-dark); }
+.pas-flag.memo { background: var(--surface-alt); color: var(--ink-muted); }
+.pas-flag.disc { background: var(--violet-bg); color: var(--violet-dark); }
+
+/* chart */
+.pas-plot { display: flex; gap: 8px; }
+.pas-axis { position: relative; flex: 0 0 52px; height: 200px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); }
+.pas-axis span { position: absolute; right: 0; transform: translateY(50%); white-space: nowrap; }
+.pas-chart { padding-top: 8px; }
+.pas-chart-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.pas-groups { display: flex; gap: 18px; min-width: min-content; }
+.pas-group { flex: 1 0 84px; max-width: 180px; display: flex; flex-direction: column; }
+.pas-bars { display: flex; justify-content: center; align-items: stretch; gap: 2px; height: 200px; border-bottom: 1px solid var(--border-strong); background: repeating-linear-gradient(to top, transparent 0 49px, var(--border) 49px 50px); }
+.pas-bar-hit { flex: 1 1 0; max-width: 24px; display: flex; flex-direction: column; justify-content: flex-end; border: 0; padding: 0; background: none; cursor: pointer; }
+.pas-bar-hit span { display: block; border-radius: 4px 4px 0 0; }
+.pas-bar-hit:hover span, .pas-bar-hit:focus-visible span { filter: brightness(1.15); outline: 1px solid var(--ink-muted); }
+.pas-group-label { margin-top: 6px; font-size: 11.5px; color: var(--ink-muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pas-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 12px; font-size: 11.5px; color: var(--ink-muted); }
+.pas-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.pas-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* dialogs and forms */
+.pas-sec { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin: 16px 0 10px; }
+.pas-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px 16px; align-items: start; }
+.pas-field { display: block; min-width: 0; margin-bottom: 0; }
+.pas-field .form-input { width: 100%; }
+.pas-form > .pas-field { margin-top: 12px; }
+.pas-wide { grid-column: 1 / -1; }
+.pas-req { color: var(--rust); }
+.pas-sys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-muted); background: var(--surface-alt); border-radius: 6px; padding: 8px 12px; }
+.pas-sys b { color: var(--ink); font-weight: 500; }
+.pas-calc { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-alt); border-radius: 6px; padding: 9px 12px; overflow-wrap: anywhere; }
+.pas-msg { border-radius: 6px; padding: 9px 12px; font-size: 12.5px; margin-top: 12px; }
+.pas-msg.info { background: var(--blueprint-bg); color: var(--blueprint-dark); }
+.pas-msg.warn { background: var(--amber-bg); color: var(--amber-dark); }
+.pas-form .login-error { margin: 12px 0 0; }
+.pas-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.pas-foot .approve-btn { align-self: center; padding: 8px 14px; font-size: 13px; }
+.pas-inline { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
+.pas-inline label, .pas-check-wrap { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-muted); }
+.pas-check-wrap { margin-bottom: 8px; }
+.pas-picker { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.pas-picker .form-label { margin: 0; }
+.pas-picker .filter-select { min-width: 0; max-width: 320px; }
+.pas-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 22px; }
+.pas-dl { display: flex; flex-direction: column; gap: 5px; margin: 0; font-size: 13px; }
+.pas-dl > div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; }
+.pas-dl dt { color: var(--ink-faint); }
+.pas-dl dd { margin: 0; overflow-wrap: anywhere; }
+.pas-tl { list-style: none; margin: 0 0 8px; padding: 0 0 0 12px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; overflow-wrap: anywhere; }
+.pas-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.pas-check li::before { content: "\2713  "; color: var(--forest-dark); font-weight: 700; }
+.pas-check li.no::before { content: "\2715  "; color: var(--rust-dark); }
+.pas-check li.wn::before { content: "!  "; color: var(--amber-dark); }
+
+.pas-toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 120; width: max-content; max-width: calc(100vw - 32px); background: var(--ink); color: var(--surface); padding: 9px 16px; border-radius: 8px; font-size: 13px; }
+
+@media (max-width: 720px) {
+  .pas-filters label:not(.pas-check-wrap) { flex: 1 1 100%; }
+  .pas-filters .filter-select, .pas-filters .form-input { max-width: 100%; }
+  .pas-kpis { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+  .pas-axis { flex-basis: 44px; }
+}
+/* stacked table rows (fu-stack) */
+@media (max-width: 640px) {
+  .pas-root table.data.fu-stack th, .pas-root table.data.fu-stack td { padding: 4px 0; }
+  .pas-root table.data.fu-stack tr { padding: 6px 10px; }
+  .pas-root table.data.fu-stack td.num { text-align: left; }
+  .pas-root table.data.fu-stack td.pas-wrap { min-width: 0; max-width: 100%; }
+  .pas-root table.data.fu-stack td.pas-code { white-space: normal; }
+  .pas-root table.data.fu-stack td.pas-blank { display: none; }
+  .pas-actions { flex-wrap: wrap; }
+}
