@@ -438,7 +438,7 @@ export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerRe
   if (qsMember && !qsHead) items.unshift({ view: 'my-qs-works' });
   if (!qsHead && (isSuperRole(role) || designMgmtHead)) items.push({ view: 'qs-head-dashboard' });
   if (areaSft) {
-    const at = items.findIndex((i) => ['work-progress', 'update-work-progress'].includes(i.view));
+    const at = items.findIndex((i) => ['work-progress', 'area-variance', 'update-work-progress'].includes(i.view));
     items.splice(at < 0 ? items.length : at + 1, 0, { view: 'area-sft' });
   }
   if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });
