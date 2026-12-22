@@ -29,7 +29,7 @@ export default function LogWorkDialog({ item, works, entry, onClose }) {
     remark: entry?.remark ?? '',
   });
   const [error, setError] = useState('');
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k, v) => { setError(''); setForm((f) => ({ ...f, [k]: v })); };
   const save = useQsAction(() => {
     const body = { date: form.date, hours: Number(form.hours), progress: Number(form.progress), remark: form.remark.trim() };
     return entry ? qsWorksApi.updateTimesheet(entry._id, body) : qsWorksApi.logWork(target._id, body);

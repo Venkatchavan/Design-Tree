@@ -184,7 +184,7 @@ function Sheet({ request, works, engineers, onOpen }) {
     <>
       <dl className="qsw-grid">
         <div><dt>Project <DtTag /></dt><dd>{request.project?.name}</dd></div>
-        <div><dt>Code / WO <DtTag /></dt><dd>{[request.project?.code, request.project?.workOrderNo].filter(Boolean).join(' · ') || '—'}</dd></div>
+        <div><dt>Code / WO <DtTag /></dt><dd>{[...new Set([request.project?.code, request.project?.workOrderNo])].filter(Boolean).join(' · ') || '—'}</dd></div>
         <div><dt>Branch · stage <DtTag /></dt><dd>{request.project?.branch || '—'} · {request.stage}</dd></div>
         <div><dt>From Str. TL</dt><dd>{request.allocatedBy?.name || '—'} · {fmt(request.allocatedOn)}</dd></div>
         <div><dt>BOQ required by</dt><dd className={request.overdue ? 'qsw-overdue' : undefined}>{fmt(request.requiredBy)}</dd></div>

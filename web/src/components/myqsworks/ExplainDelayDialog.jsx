@@ -16,7 +16,7 @@ export default function ExplainDelayDialog({ item, onClose }) {
     details: item.delay?.details ?? '',
   });
   const [error, setError] = useState('');
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k, v) => { setError(''); setForm((f) => ({ ...f, [k]: v })); };
   const save = useQsAction(
     () => qsWorksApi.reportDelay(item._id, { reason: form.reason, expected: form.expected, details: form.details.trim() }),
     { onDone: onClose },

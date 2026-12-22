@@ -65,7 +65,7 @@ export function RequestTable({ rows, onOpen, onAction, empty }) {
               <tr key={r._id} className="row-click" onClick={() => onOpen(r._id)}>
                 <td data-label="Project">
                   <button type="button" className="qsw-link" onClick={(e) => { e.stopPropagation(); onOpen(r._id); }}>{r.project?.name || r.number}</button>
-                  <div className="qsw-sub">{[r.project?.code, r.project?.workOrderNo].filter(Boolean).join(' · ')}</div>
+                  <div className="qsw-sub">{[...new Set([r.project?.code, r.project?.workOrderNo])].filter(Boolean).join(' · ')}</div>
                 </td>
                 <td data-label="Branch">{r.project?.branch || '—'}</td>
                 <td data-label="Stage">{r.stage || '—'}</td>

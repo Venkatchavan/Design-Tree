@@ -14,7 +14,7 @@ export default function SubmitDialog({ item, onClose }) {
   const [{ again, late }] = useState(() => ({ again: item.status === 'Revise', late: targetPassed(item) }));
   const [form, setForm] = useState({ text: '', outputLink: '', lateReason: '', selfChecked: false });
   const [error, setError] = useState('');
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k, v) => { setError(''); setForm((f) => ({ ...f, [k]: v })); };
   const save = useQsAction(() => {
     const body = {
       ...(form.outputLink.trim() ? { outputLink: form.outputLink.trim() } : {}),
