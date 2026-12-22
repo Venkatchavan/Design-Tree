@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectsApi } from '../lib/api.js';
-import { serviceDashboardApi } from '../lib/functionsApi.js';
+import { areaApi, serviceDashboardApi } from '../lib/functionsApi.js';
 import { areaVarianceText, fmtArea, hasArea } from '../lib/areaVariance.js';
 import { dateInput, fmtDashDate } from '../lib/dates.js';
 import { projectNo } from '../lib/projectNo.js';
@@ -83,6 +83,8 @@ export default function AreaVariancePage() {
   const [search, setSearch] = useState('');
   const projectsQ = useQuery({ queryKey: ['projects', 'area-variance'], queryFn: () => projectsApi.directory({}) });
   const dashQ = useQuery({ queryKey: ['service-dashboards', 'QS'], queryFn: () => serviceDashboardApi.list({ service: 'QS' }) });
+  // 22 Dec 2026: the areas QS records in its settlement register, read-only here.
+  const settleQ = useQuery({ queryKey: ['area-settlements', 'area-variance'], queryFn: () => areaApi.list({}) });
   const projects = useMemo(() => [...(projectsQ.data?.items ?? [])].sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''))), [projectsQ.data]);
   const byId = useMemo(() => new Map(projects.map((p) => [idOf(p), p])), [projects]);
   const dashboards = dashQ.data?.items ?? [];
@@ -91,6 +93,9 @@ export default function AreaVariancePage() {
   const rows = dashboards
     .filter(hasArea)
     .map((d) => ({ ...d, key: idOf(d), pid: idOf(d.project), p: byId.get(idOf(d.project)) }))
+    .filter((r) => r.p && (!needle || `${r.p.name} ${projectNo(r.p)}`.toLowerCase().includes(needle)));
+  const settlements = (settleQ.data?.items ?? [])
+    .map((s) => ({ ...s, key: idOf(s), p: s.project }))
     .filter((r) => r.p && (!needle || `${r.p.name} ${projectNo(r.p)}`.toLowerCase().includes(needle)));
   const pick = (id) => { setProject(id); setMessage(''); };
 
@@ -139,6 +144,23 @@ export default function AreaVariancePage() {
           ]}
           rows={rows}
           emptyText={dashQ.isLoading ? 'Loading…' : needle ? 'No projects match your search.' : 'No project areas entered yet.'}
+        />
+      </Panel>
+      <Panel title="Areas entered by QS" sub="From the QS area settlement register, by zone">
+        {settleQ.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{settleQ.error.message}</div>}
+        <DataTable
+          columns={[
+            { key: 'job', label: 'Job number', render: (r) => projectNo(r.p) || '—' },
+            { key: 'name', label: 'Project', render: (r) => r.p.name },
+            { key: 'zone', label: 'Zone', render: (r) => r.zone },
+            { key: 'initial', label: 'Initial area', render: (r) => fmtArea(r.initial) },
+            { key: 'revised', label: 'Revised area', render: (r) => fmtArea(r.revised) },
+            { key: 'variance', label: 'Variance', render: (r) => areaVarianceText({ workOrderQuotedArea: r.initial, revisedArea: r.revised }) },
+            { key: 'remarks', label: 'Remarks', render: (r) => r.remarks || '—' },
+            { key: 'updatedAt', label: 'Updated', render: (r) => fmtDashDate(r.updatedAt) },
+          ]}
+          rows={settlements}
+          emptyText={settleQ.isLoading ? 'Loading…' : needle ? 'No projects match your search.' : 'QS has not entered any areas yet.'}
         />
       </Panel>
     </>

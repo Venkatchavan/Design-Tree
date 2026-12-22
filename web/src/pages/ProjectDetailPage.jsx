@@ -282,6 +282,9 @@ export default function ProjectDetailPage({ bootstrap }) {
   const isSpoc = role === 'coordinator';
   const isTD = role === 'technical_director';
   const isDmh = !!bootstrap?.capabilities?.designMgmtHead;
+  // 22 Dec 2026: Structural leads (the QS Allocation menu, not QS or management logins) start a BOQ request here.
+  const navViews = (bootstrap?.nav ?? []).map((n) => n.view);
+  const canAllocateBoq = navViews.includes('qs-allocation') && !navViews.includes('qs-head-dashboard') && !navViews.includes('my-qs-works');
   const branchOptionsQ = useBranchOptions();
   const assignedProjectsQ = useQuery({
     queryKey: ['spoc-assigned-projects'],
@@ -577,6 +580,9 @@ export default function ProjectDetailPage({ bootstrap }) {
         <div className="page-sub">
           {[project.jobNumber || project.code, project.branch, project.clientName].filter(Boolean).join(' · ')}
         </div>
+        {canAllocateBoq && (
+          <button type="button" className="approve-btn" style={{ marginTop: 8 }} onClick={() => navigate(`/qs-allocation?project=${project._id}`)}>Allocate for BOQ</button>
+        )}
       </div>
 
       <Panel title="Project summary">
