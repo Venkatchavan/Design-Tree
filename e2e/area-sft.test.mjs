@@ -83,7 +83,7 @@ test('Only the listed roles open the module; directors are view only', async () 
   assert.match((await call('td', '/api/area/entries', { method: 'POST', body: {} })).body.message, /view only/);
 });
 
-test('Admin configures the project; nobody else; every change is recorded', async () => {
+test('Admin configures the project; QS and QA/QC do not; every change is recorded', async () => {
   const first = (await get('admin')).body;
   assert.ok(first.unconfigured.some((p) => p._id === f.project));
   assert.ok(first.employees.some((e) => e._id === f.cast.qaeng.employee));
@@ -94,7 +94,8 @@ test('Admin configures the project; nobody else; every change is recorded', asyn
     services: ['Structural', 'Electrical', 'QS', 'QA/QC'], qaqcLead: f.cast.qaeng.employee,
     deadlines: { TD: { Structural: '2026-01-10' }, CD: {}, GFC: {} }, constructionDueDay: 7,
   };
-  await write('tl', `/config/${f.project}`, config, 403, 'PUT');
+  // 24 Dec 2026: a Team Lead can open a project for area entry (see deck-20261222.test.mjs).
+  for (const who of ['qseng', 'qaeng']) await write(who, `/config/${f.project}`, config, 403, 'PUT');
   await write('admin', `/config/${f.project}`, { ...config, towers: [{ name: 'Basement', floors: 3 }] }, 400, 'PUT');
   await write('admin', `/config/${f.project}`, { ...config, qaqcLead: f.cast.qseng.employee }, 400, 'PUT');
   await write('admin', `/config/${f.project}`, { ...config, constructionDueDay: 31 }, 400, 'PUT');

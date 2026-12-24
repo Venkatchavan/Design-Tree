@@ -125,6 +125,18 @@ export const certRequests = makeCrud(CertRequest, {
   populate: [{ path: 'project', select: POP_PROJ }],
 });
 
+// 24 Dec 2026: clients have no DT-MIS login, so Admin keeps the request status.
+export async function setCertRequestStatus(req, res, next) {
+  try {
+    const status = req.body?.status;
+    if (!['Sent', 'Received'].includes(status) || !/^[0-9a-fA-F]{24}$/.test(req.params.id)) return res.status(400).json({ message: 'Choose "Request placed with client" or "Received from client".' });
+    const doc = await CertRequest.findByIdAndUpdate(req.params.id, status === 'Sent' ? { $set: { status }, $unset: { uploadedCertificate: 1 } } : { $set: { status } }, { returnDocument: 'after' })
+      .populate('project', POP_PROJ);
+    if (!doc) return res.status(404).json({ message: 'Request not found.' });
+    return res.json({ item: doc });
+  } catch (err) { return next(err); }
+}
+
 export async function createCertRequest(req, res, next) {
   const parsed = certRequestSchema.safeParse(req.body);
   if (!parsed.success) {

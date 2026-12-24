@@ -8,12 +8,14 @@ import { COUNT_FIELDS, DEADLINE_STAGES, MANDATORY_FIELDS, blankTower, configBody
 import { useAreaMutation } from './areaHooks.js';
 
 // 22 Dec 2026: Admin-only area configuration — towers, structures, services, deadlines and mandatory fields.
-function ConfigForm({ ctx, project, config }) {
+// lead: the short form a Team Lead uses to open a project (structure only).
+export function ConfigForm({ ctx, project, config, lead = false, onSaved }) {
   const [draft, setDraft] = useState(() => configDraft(config));
   const [problem, setProblem] = useState('');
   const save = useAreaMutation(
     (body) => areaApi.saveConfig(project, body),
     () => {
+      if (onSaved) { onSaved(); return; }
       ctx.notify('Area configuration saved; the tower and floor structure is regenerated.');
       ctx.setTab('settings');
     },
@@ -63,18 +65,19 @@ function ConfigForm({ ctx, project, config }) {
             {STAGES.map((s) => <option key={s} value={s}>{STAGE_NAME[s]}</option>)}
           </select>
         </Field>
-        <Field label="QA/QC lead">
+        {!lead && <Field label="QA/QC lead">
           <select className="form-input" value={draft.qaqcLead} onChange={(e) => set('qaqcLead', e.target.value)}>
             <option value="">Not set</option>
             {draft.qaqcLead && !employees.some((p) => p._id === draft.qaqcLead) && <option value={draft.qaqcLead}>Current lead (no longer in QA/QC)</option>}
             {employees.map((p) => <option key={p._id} value={p._id}>{p.name}{p.designation ? ` · ${p.designation}` : ''}</option>)}
           </select>
-        </Field>
+        </Field>}
         <Field label="Ancillary structures (comma-separated)" wide>
           <input className="form-input" value={draft.ancillary} onChange={(e) => set('ancillary', e.target.value)} />
         </Field>
       </div>
 
+      {!lead && <>
       <Section title="Services tracked" />
       <div className="pas-inline">
         {ALL_SERVICES.map((s) => (
@@ -117,10 +120,11 @@ function ConfigForm({ ctx, project, config }) {
           <label key={key}><input type="checkbox" checked={!!draft.mandatory[key]} onChange={(e) => set('mandatory', { ...draft.mandatory, [key]: e.target.checked })} /> {label}</label>
         ))}
       </div>
+      </>}
 
       <div className="pas-gap"><ErrorLine error={problem || save.error} /></div>
       <div className="pas-foot">
-        <button type="submit" className="btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save configuration'}</button>
+        <button type="submit" className="btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : lead ? 'Save and enter area' : 'Save configuration'}</button>
       </div>
     </form>
   );

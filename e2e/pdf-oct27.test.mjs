@@ -50,5 +50,6 @@ test('AD TD ATD lose only the requested QAQC sidebar entry',async()=>{
  const {NAV_BY_ROLE}=await import('../api/src/config/roles.js');
  // 29 October supersedes the separate Teams navigation for TD/ATD only.
  for(const role of ['associate_director','technical_director','assoc_technical_director']){assert(!NAV_BY_ROLE[role].some(n=>n.view==='qaqc-specs'));assert(NAV_BY_ROLE[role].some(n=>n.view==='my-team'));assert.equal(NAV_BY_ROLE[role].some(n=>n.view==='teams'),role!=='assoc_technical_director')}
- assert(NAV_BY_ROLE.qaqc_head.some(n=>n.view==='qaqc-specs'));
+ // 24 Dec 2026: removed for the QA/QC head too.
+ assert(!NAV_BY_ROLE.qaqc_head.some(n=>n.view==='qaqc-specs'));
 });

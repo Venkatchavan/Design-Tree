@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { reportsApi } from '../lib/phase4aApi.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
@@ -61,6 +61,13 @@ export default function DeptDashboardPage({ bootstrap, user, viewKey }) {
     !['issued', 'approved', 'completed', 'closed'].includes(String(g.status ?? '').toLowerCase()),
   );
 
+  // Each card lists the same records its number counts.
+  const card = (key, label, accent, list, what, empty) => ({
+    key, label, accent, empty, value: dept.isLoading ? '…' : list.length,
+    rows: dept.isLoading ? undefined : list.map((x, i) => ({ key: i, pid: x.project?._id ?? '', project: x.project?._id ? x.project : undefined, what: what(x) })),
+  });
+  const stageName = (s) => [s.service, s.stage].filter(Boolean).join(' · ') || 'Stage';
+
   return (
     <div id={`view-dept-${service.toLowerCase()}`}>
       <CoordinationPanel service={service}/>
@@ -95,12 +102,12 @@ export default function DeptDashboardPage({ bootstrap, user, viewKey }) {
         </div>
       ) : (
         <>
-          <div className="kpi-grid cols-4">
-            <KpiCard label="Active stages" value={dept.isLoading ? '…' : activeStages.length} accent="forest" />
-            <KpiCard label="On-time stages (derived)" value={dept.isLoading ? '…' : onTimeStages.length} accent="teal" />
-            <KpiCard label="Pending GFC drawings" value={dept.isLoading ? '…' : pendingGfc.length} accent="amber" />
-            <KpiCard label="Awaiting responses" value={dept.isLoading ? '…' : awaiting.length} accent="rust" />
-          </div>
+          <KpiDropGrid cards={[
+            card('active', 'Active stages', 'forest', activeStages, stageName, 'No stages'),
+            card('ontime', 'On-time stages (derived)', 'teal', onTimeStages, stageName, 'No stages'),
+            card('gfc', 'Pending GFC drawings', 'amber', pendingGfc, (g) => g.title ?? g.drawingNo ?? g.name ?? '—', 'No drawings'),
+            card('awaiting', 'Awaiting responses', 'rust', awaiting, (r) => r.subject ?? r.title ?? r.rfiNo ?? r.description ?? r.drawingNo ?? '—', 'Nothing awaiting'),
+          ]} />
           <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
             Derived: on-time counts stages whose timing/status mentions on-track, on-time or completed.
             {pendingGfc.length > 0 && (

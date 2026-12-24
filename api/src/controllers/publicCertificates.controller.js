@@ -6,6 +6,12 @@ import { removeFile, sendDownload, uploadSingle } from '../utils/storage.js';
 const hash = token => createHash('sha256').update(token).digest('hex');
 export const publicCertificateUpload = uploadSingle('file', 'certificates');
 
+// The address clients can open: the public site, not the office address Admin is working on.
+function publicOrigin() {
+  const domain = process.env.PUBLIC_DOMAIN;
+  return (domain && String(process.env.CLIENT_ORIGIN ?? '').split(',').map((o) => o.trim()).find((o) => o.startsWith('https://') && o.includes(domain))) || '';
+}
+
 export async function generateCertificateLink(req, res, next) {
   try {
     if (req.user.role !== 'admin_billing') return res.status(403).json({ message: 'Admin generates client certificate links.' });
@@ -13,7 +19,8 @@ export async function generateCertificateLink(req, res, next) {
     const days = Math.max(1, Number(process.env.CERTIFICATE_LINK_DAYS) || 30);
     const doc = await CertRequest.findByIdAndUpdate(req.params.id, { linkHash: hash(token), linkExpiresAt: new Date(Date.now() + days * 86400000) }, { returnDocument: 'after' });
     if (!doc) return res.status(404).json({ message: 'Request not found.' });
-    return res.json({ path: `/certificate-request/${token}`, expiresAt: doc.linkExpiresAt });
+    const path = `/certificate-request/${token}`;
+    return res.json({ path, url: publicOrigin() ? `${publicOrigin()}${path}` : '', expiresAt: doc.linkExpiresAt });
   } catch (err) { return next(err); }
 }
 
@@ -34,7 +41,7 @@ export async function publicCertificateRequest(req, res, next) {
     const r = req.certificateRequest;
     const template = await CertTemplate.exists({ category: r.category });
     const issued = await Certificate.exists({ project: r.project._id, certType: r.category, status: 'Issued', file: { $exists: true, $ne: '' } });
-    return res.json({ project: r.project.name, code: r.project.jobNumber || r.project.code, category: r.category, status: r.status, template: !!template, issued: !!issued });
+    return res.json({ project: r.project.name, code: r.project.jobNumber || r.project.code, category: r.category, stage: r.stage, scope: r.scope, status: r.status, template: !!template, issued: !!issued });
   } catch (err) { return next(err); }
 }
 

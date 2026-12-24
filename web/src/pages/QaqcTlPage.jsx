@@ -12,6 +12,7 @@ import TlObservations from '../components/qaqc/TlObservations.jsx';
 import { Performance, Reports } from '../components/qaqc/TlPerformance.jsx';
 import { Approvals, Inspections, SiteVisits } from '../components/qaqc/TlVisits.jsx';
 import VisitDetail from '../components/qaqc/VisitDetail.jsx';
+import HeadReviewPanels from '../components/qaqc/HeadReviewPanels.jsx';
 import '../components/qaqc/Qaqc.css';
 
 // 15 Dec 2026 (deck slide 8): QA/QC Team Lead dashboard. A central management and
@@ -129,10 +130,12 @@ export default function QaqcTlPage({ bootstrap, viewKey = 'qaqc-tl' }) {
   const metaQ = useQuery({ queryKey: ['qaqc', 'meta'], queryFn: qaqcApi.meta });
   const [tab, setTab] = useState('overview');
   const meta = metaQ.data;
+  // 24 Dec 2026: this dashboard is "My team" for the QA/QC Specifications Head.
+  const isHead = bootstrap?.role?.key === 'qaqc_head';
   return (
     <>
       <div className="page-head">
-        <div className="page-title">{def?.label ?? 'QA/QC TL dashboard'}</div>
+        <div className="page-title">{isHead ? 'My team' : def?.label ?? 'QA/QC TL dashboard'}</div>
         <div className="page-sub">Allocate projects, monitor site visits, approve inspection reports and close quality observations.</div>
       </div>
       {metaQ.isLoading && <p role="status">Loading…</p>}
@@ -141,7 +144,7 @@ export default function QaqcTlPage({ bootstrap, viewKey = 'qaqc-tl' }) {
       {meta?.isLead && (
         <>
           <Tabs label="QA/QC TL dashboard sections" tabs={TABS} active={tab} onChange={setTab} />
-          {tab === 'overview' && <Overview goTo={setTab} />}
+          {tab === 'overview' && <><Overview goTo={setTab} />{isHead && <HeadReviewPanels />}</>}
           {tab === 'allocation' && <TlAllocation meta={meta} />}
           {tab === 'visits' && <SiteVisits meta={meta} />}
           {tab === 'inspections' && <Inspections />}

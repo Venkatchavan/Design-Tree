@@ -362,6 +362,8 @@ function OtherProjectsTab({ myAllocs, activeProjects, activeLoading }) {
   );
 }
 
+// 24 Dec 2026: every service of the project page's picker can be allocated.
+const MORE_SERVICES = ['MEP', 'MEPF', 'SMEPF', 'STR BIM', 'MEP BIM', 'GBS', 'SHM', 'QMSE', 'Peer Review', 'STR Peer Review', 'MEP Peer Review'];
 const TEAM_SERVICES = [
   { key: 'Structural', role: 'Principal team lead — structural design and detailing' },
   { key: 'Electrical', role: 'Principal team lead — electrical layout and panel schedules' },
@@ -702,8 +704,9 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
             <label className="form-label">Service</label>
             <select className="filter-select" style={{ width: '100%' }} value={service} onChange={(e) => setService(e.target.value)}>
               <option value="">Select service</option>
-              {service && !TEAM_SERVICES.some((s) => s.key === service) && <option value={service}>{service}</option>}
+              {service && ![...TEAM_SERVICES.map((s) => s.key), ...MORE_SERVICES].includes(service) && <option value={service}>{service}</option>}
               {TEAM_SERVICES.map((s) => <option key={s.key} value={s.key}>{s.key}</option>)}
+              {MORE_SERVICES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div className="form-row">

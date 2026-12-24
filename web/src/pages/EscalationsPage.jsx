@@ -5,7 +5,7 @@ import Panel from '../components/Panel.jsx';
 import StatusPill from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
 import Tabs from '../components/Tabs.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 
 // 04 Dec 2026: DT-MIS Escalation Management Module.
 // SPOCs: Raise Escalation · My · Pending · Forwarded · Resolved.
@@ -308,18 +308,31 @@ function Breakdown({ title, rows, keyOf }) {
 function ManagementDashboard({ rows }) {
   const pending = rows.filter(open);
   const resolved = rows.filter((e) => !open(e));
-  const ackDays = rows.filter((e) => e.acknowledgedAt).map((e) => daysTo(e.createdAt, e.acknowledgedAt));
-  const resDays = rows.filter((e) => e.resolvedAt).map((e) => daysTo(e.createdAt, e.resolvedAt));
+  const acked = rows.filter((e) => e.acknowledgedAt);
+  const solved = rows.filter((e) => e.resolvedAt);
+  const ackDays = acked.map((e) => daysTo(e.createdAt, e.acknowledgedAt));
+  const resDays = solved.map((e) => daysTo(e.createdAt, e.resolvedAt));
+  const card = (key, label, accent, value, list, extra) => ({
+    key, label, accent, value, empty: 'No escalations',
+    rows: list.map((e) => ({
+      key: e._id, pid: e.project?._id ?? '', project: e.project?._id ? e.project : undefined,
+      what: [e.number, e.subject, extra?.(e)].filter(Boolean).join(' · '),
+    })),
+  });
+  const overdueRows = rows.filter((e) => e.overdue);
+  const awaitingRows = rows.filter((e) => AWAITING_ACK.includes(e.status));
   return (
     <>
       <div className="kpi-grid">
-        <KpiCard label="Total escalations" value={rows.length} accent="blueprint" />
-        <KpiCard label="Pending" value={pending.length} accent="amber" />
-        <KpiCard label="Overdue" value={rows.filter((e) => e.overdue).length} accent="rust" />
-        <KpiCard label="Awaiting acknowledgement" value={rows.filter((e) => AWAITING_ACK.includes(e.status)).length} accent="violet" />
-        <KpiCard label="Resolved / closed" value={resolved.length} accent="forest" />
-        <KpiCard label="Avg days to acknowledge" value={avg(ackDays)} accent="teal" />
-        <KpiCard label="Avg days to resolve" value={avg(resDays)} accent="teal" />
+        <KpiDropGrid inline cards={[
+          card('total', 'Total escalations', 'blueprint', rows.length, rows),
+          card('pending', 'Pending', 'amber', pending.length, pending),
+          card('overdue', 'Overdue', 'rust', overdueRows.length, overdueRows),
+          card('awaiting', 'Awaiting acknowledgement', 'violet', awaitingRows.length, awaitingRows),
+          card('resolved', 'Resolved / closed', 'forest', resolved.length, resolved),
+          card('ackdays', 'Avg days to acknowledge', 'teal', avg(ackDays), acked, (e) => `${daysTo(e.createdAt, e.acknowledgedAt).toFixed(1)} days`),
+          card('resdays', 'Avg days to resolve', 'teal', avg(resDays), solved, (e) => `${daysTo(e.createdAt, e.resolvedAt).toFixed(1)} days`),
+        ]} />
       </div>
       <div className="esc-breakdowns">
         <Breakdown title="Branch-wise" rows={rows} keyOf={(e) => e.project?.branch || e.branch} />

@@ -50,9 +50,16 @@ const certRequestSchema = new mongoose.Schema(
       index: true,
     },
     category: { type: String, required: true, trim: true },
+    clientName: { type: String, trim: true },
+    clientEmail: { type: String, trim: true, lowercase: true },
+    stage: { type: String, trim: true },
+    scope: { type: String, trim: true },
+    completionDate: { type: String, trim: true },
+    remarks: { type: String, trim: true },
     status: {
       type: String,
-      enum: ['Sent', 'Uploaded', 'Closed'],
+      // Sent = "Request placed with client"; Uploaded (by the link) and Received (marked by Admin) = "Received from client".
+      enum: ['Sent', 'Uploaded', 'Received', 'Closed'],
       default: 'Sent',
       index: true,
     },

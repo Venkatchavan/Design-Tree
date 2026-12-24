@@ -4,7 +4,7 @@ import { downloadCsv } from '../lib/phase3Api.js';
 import { allowanceApi } from '../lib/phase4bApi.js';
 import { fileUrl } from '../lib/docsApi.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -63,6 +63,13 @@ export default function TravelRequestLog({ canWrite }) {
   }, [items, search, typeFilter, statusFilter]);
 
   const count = (s) => items.filter((r) => r.status === s).length;
+  const card = (status, accent) => ({
+    key: status, label: status, accent, value: count(status), empty: 'No requests',
+    rows: items.filter((r) => r.status === status).map((r, i) => ({
+      key: i, pid: r.project?._id ?? '', project: r.project?._id ? r.project : undefined,
+      what: `${allowanceEmployee(r)} · ${REQ_TYPE_LABEL[r.reqType] ?? r.reqType ?? 'Request'} · ${fmtShort(r.date)} · ${money(r.amount)}`,
+    })),
+  });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['allowances-all'] });
 
@@ -150,12 +157,7 @@ export default function TravelRequestLog({ canWrite }) {
 
   return (
     <>
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Pending" value={count('Pending')} accent="amber" />
-        <KpiCard label="Approved" value={count('Approved')} accent="blueprint" />
-        <KpiCard label="Rejected" value={count('Rejected')} accent="rust" />
-        <KpiCard label="Completed" value={count('Completed')} accent="forest" />
-      </div>
+      <KpiDropGrid cards={[card('Pending', 'amber'), card('Approved', 'blueprint'), card('Rejected', 'rust'), card('Completed', 'forest')]} />
       <Panel title="Request log" sub="Every Local Allowance, Cab booking and other travel request, most recent first">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
           <input

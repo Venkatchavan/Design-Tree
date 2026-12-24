@@ -114,11 +114,10 @@ test('S11: salary slip notices go to HR only, other tickets still reach Admin', 
   assert.ok(hr.includes('Salary slip D21')); assert.ok(hr.includes('Query D21'));
 });
 
-test('S14/S15: only Admin gets the area and coordination menus, and can revise SPOC services', async () => {
+test('S14/S15: Admin has no Coordination or old area menu (24 Dec 2026) and can revise SPOC services', async () => {
   const nav = async (who) => (await call(who, '/api/meta/bootstrap')).data.nav.map((n) => n.view);
   const admin = await nav('admin');
-  assert.ok(admin.includes('area-variance') && admin.includes('my-coordination'));
-  for (const who of ['td', 'tl', 'spoc', 'hr']) assert.ok(!(await nav(who)).includes('area-variance'), who);
+  assert.ok(!admin.includes('area-variance') && !admin.includes('my-coordination') && admin.includes('area-sft'));
   const save = await call('admin', '/api/service-dashboards', 'PUT', { project: f.project, service: 'QS', workOrderQuotedArea: 1000, revisedArea: 1100, areaRevisions: [{ name: 'R01' }] });
   assert.equal(save.status, 200);
   assert.equal(areaVarianceText(save.data.item), '+100 sq.ft (+10.0%)');

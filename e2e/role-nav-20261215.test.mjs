@@ -58,13 +58,13 @@ test('qaqc: no Transmittal Log in the left nav', async () => {
   assert.ok(!views(boot).includes('qaqc-tl'), 'engineer is not a TL');
 });
 
-test('qaqc_head: Dashboard added, Update Work Progress removed, QA/QC Specifications kept', async () => {
+test('qaqc_head: Dashboard kept, no Update Work Progress; My team replaces QA/QC Specifications (24 Dec 2026)', async () => {
   const boot = await call('qaqchead', '/api/meta/bootstrap');
   const nav = views(boot);
   assert.ok(nav.includes('dashboard'));
-  assert.ok(nav.includes('qaqc-specs'));
+  assert.ok(!nav.includes('qaqc-specs'));
   assert.ok(!nav.includes('update-work-progress'));
-  assert.equal(boot.body.home, 'qaqc-specs');
+  assert.equal(boot.body.home, 'qaqc-tl');
   assert.equal(boot.body.nav.find((n) => n.view === 'dashboard').label, 'Dashboard');
 });
 

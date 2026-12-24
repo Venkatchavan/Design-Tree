@@ -1,5 +1,6 @@
 import { isSuperRole } from '../config/roles.js';
 import { expandServiceCodes } from '../config/services.js';
+import { AreaConfig } from '../models/area/AreaConfig.js';
 import { User } from '../models/User.js';
 import { projectScopeIds } from './projectScope.js';
 import { serviceLeads } from './serviceLeads.js';
@@ -31,7 +32,7 @@ export async function areaAccess(user) {
   const none = { allowed: false, role: null, services: [], approves: [], readOnly: true, projectIds: [] };
   if (!user?.id) return none;
   const [me, leads] = await Promise.all([
-    User.findById(user.id).select('name employee').populate('employee', 'department designation').lean(),
+    User.findById(user.id).select('name employee').populate('employee', 'department designation branch').lean(),
     serviceLeads(user),
   ]);
   const dept = expandServiceCodes([me?.employee?.department]).map((c) => DEPT[c]).find(Boolean) ?? null;
@@ -41,10 +42,15 @@ export async function areaAccess(user) {
     : role === 'ptl' ? [dept]
     : role.startsWith('qaqc') ? ['QA/QC'] : ['QS'];
   const approves = role === 'admin' ? AREA_SERVICES : role === 'qshead' ? ['QS'] : role === 'qaqchead' ? ['QA/QC'] : [];
+  // 24 Dec 2026: most Team Leads have no project allotted yet, so a Team Lead may also open a
+  // project of their own branch for area entry. Those projects join their list.
+  const own = ['admin', 'lead', 'qshead', 'qaqchead'].includes(role) ? null : await projectScopeIds(user);
+  const opened = role === 'ptl' && me?.employee?._id ? (await AreaConfig.find({ entryLeads: me.employee._id }).select('project').lean()).map((c) => String(c.project)) : [];
   return {
+    branch: me?.employee?.branch ?? '',
     allowed: true, role, label: LABEL[role], name: me?.name ?? '', employee: me?.employee?._id ?? null,
     dept: role === 'ptl' ? dept : null, services, approves, readOnly: role === 'lead',
     // Admin, leadership and the two heads work across projects; the others only on their own.
-    projectIds: ['admin', 'lead', 'qshead', 'qaqchead'].includes(role) ? null : (await projectScopeIds(user)),
+    projectIds: own && [...new Set([...own, ...opened])],
   };
 }

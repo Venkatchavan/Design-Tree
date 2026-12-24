@@ -5,6 +5,7 @@ import { bimApi } from '../../../lib/bimApi.js';
 import { exportXlsx } from '../../../lib/exportXlsx.js';
 import { toast } from '../../../lib/toast.js';
 import KpiCard from '../../KpiCard.jsx';
+import KpiDropGrid from '../../KpiDropGrid.jsx';
 import Panel from '../../Panel.jsx';
 import { Empty, ErrorLine, Progress } from './shared.jsx';
 import { CHART_COLORS, cleanFilters } from './bimUtil.js';
@@ -69,8 +70,16 @@ export default function PerformanceTab({ filters }) {
         <KpiCard label="Tasks completed" value={t.completed} accent="forest" />
         <KpiCard label="Pending tasks" value={t.pending} accent="amber" />
         <KpiCard label="Overdue tasks" value={t.overdue} accent="rust" />
-        <KpiCard label="Modelling completion" value={`${t.modellingPct}%`} />
-        <KpiCard label="Avg model preparation (days)" value={t.avgPrepDays} />
+        <KpiDropGrid inline cards={[
+          {
+            key: 'modelling', label: 'Modelling completion', value: `${t.modellingPct}%`, empty: 'No data for this filter',
+            rows: d.byProject.map((p, i) => ({ key: i, what: `${p.name} · ${p.modellingPct}%` })),
+          },
+          {
+            key: 'prep', label: 'Avg model preparation (days)', value: t.avgPrepDays, empty: 'No submissions yet',
+            rows: emp.filter((e) => e.avgPrepDays).map((e, i) => ({ key: i, what: `${e.employee.name} · ${e.avgPrepDays} days` })),
+          },
+        ]} />
         <KpiCard label="Revisions" value={t.revisions} />
         <KpiCard label="Unresolved coordination issues" value={t.unresolvedIssues} accent="rust" />
         <KpiCard label="On time / delayed" value={`${t.onTime} / ${t.delayed}`} />

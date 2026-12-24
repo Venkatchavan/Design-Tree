@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from '../lib/api.js';
 import Panel from './Panel.jsx';
-import KpiCard from './KpiCard.jsx';
+import KpiDropGrid from './KpiDropGrid.jsx';
 import StatusPill from './StatusPill.jsx';
 import EmptyState from './EmptyState.jsx';
 import Tabs from './Tabs.jsx';
@@ -147,6 +147,25 @@ function TeamPicker({ employees, value, onChange }) {
   );
 }
 
+// Summary cards of a package, each listing the checklist items, stages, comments or approvals behind it.
+function packageCards(item, s) {
+  const comments = (item.comments ?? []).map((c) => ({ ...c, state: s.commentStates?.[id(c)] ?? {} }));
+  const open = comments.filter((c) => c.state.open);
+  const text = (c) => [c.stage, c.reviewItem || c.topic || c.document].filter(Boolean).join(' · ') || 'Comment';
+  const card = (key, label, value, accent, list, what, empty) => ({
+    key, label, value, accent, empty, rows: list.map((x, i) => ({ key: i, what: what(x) })),
+  });
+  return [
+    card('checklist', 'Master checklist', `${s.checklist.pct}%`, 'blueprint', item.checklist ?? [], (i) => `${i.stage} · ${i.item} · ${i.status}`, 'No checklist items'),
+    card('stages', 'Stages signed off', `${s.signed} / ${s.stages.length}`, 'forest', s.stages, (st) => `${st.code} · ${st.name} · ${st.status}`, 'No stages'),
+    card('open', 'Open comments', s.comments.open, s.comments.open ? 'rust' : 'forest', open, text, 'No open comments'),
+    card('closure', 'Average closure time', s.comments.avgClosureDays == null ? '—' : `${s.comments.avgClosureDays} days`, 'teal',
+      comments.filter((c) => !c.state.open && Number.isFinite(c.state.closureDays)), (c) => `${text(c)} · ${Math.round(c.state.closureDays * 10) / 10} days`, 'No closed comments'),
+    card('overdue', 'Overdue comments', s.comments.overdue, s.comments.overdue ? 'rust' : 'forest', open.filter((c) => c.state.overdue), text, 'No overdue comments'),
+    card('approvals', 'Approvals', `${s.approvals.done} / ${s.approvals.total}`, 'amber', item.approvals ?? [], (a) => `${a.deliverable} · ${a.status}`, 'No approvals'),
+  ];
+}
+
 function Package({ data, meta, canEdit, canApprove, canAllot, canRate, busy, run }) {
   const { item, summary: s } = data;
   const [editing, setEditing] = useState(false);
@@ -173,14 +192,7 @@ function Package({ data, meta, canEdit, canApprove, canAllot, canRate, busy, run
           {s.released ? <span>Released by {stampText(s.released)}</span> : s.blockers.length > 0 && <ul>{s.blockers.map((b) => <li key={b}>{b}</li>)}</ul>}
           {canApprove && !s.blocked && !s.released && <button type="button" className="btn-primary" disabled={busy} onClick={() => run('/release')}>Mark Released for Issue</button>}
         </div>
-        <div className="kpi-grid cols-3">
-          <KpiCard label="Master checklist" value={`${s.checklist.pct}%`} accent="blueprint" />
-          <KpiCard label="Stages signed off" value={`${s.signed} / ${s.stages.length}`} accent="forest" />
-          <KpiCard label="Open comments" value={s.comments.open} accent={s.comments.open ? 'rust' : 'forest'} />
-          <KpiCard label="Average closure time" value={s.comments.avgClosureDays == null ? '—' : `${s.comments.avgClosureDays} days`} accent="teal" />
-          <KpiCard label="Overdue comments" value={s.comments.overdue} accent={s.comments.overdue ? 'rust' : 'forest'} />
-          <KpiCard label="Approvals" value={`${s.approvals.done} / ${s.approvals.total}`} accent="amber" />
-        </div>
+        <KpiDropGrid cols={3} cards={packageCards(item, s)} />
         <p className="dtpr-note">
           {s.checklist.closed} of {s.checklist.total} checklist items closed · Current: {s.current} · {s.comments.total} raised, {s.comments.closed} closed
           {s.comments.closed ? ` · closure average across ${s.comments.closed} closed comment${s.comments.closed === 1 ? '' : 's'}` : ''} · overdue = no reply within {meta.responseTargetDays ?? 7} days · approvals count Approved or N.A.

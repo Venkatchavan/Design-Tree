@@ -253,7 +253,7 @@ export default function QsAllocationPage({ bootstrap }) {
   return (
     <>
       <div className="page-head">
-        <div className="page-title">QS Allocation</div>
+        <div className="page-title">{bootstrap?.nav?.find((n) => n.view === 'qs-allocation')?.label ?? 'QS Allocation'}</div>
         <div className="page-sub">
           {meta.canAllocate
             ? 'Allocate DT-MIS projects to the QS team for BOQ. QS can work on a project only after it is allocated here.'

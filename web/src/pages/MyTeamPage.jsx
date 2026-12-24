@@ -40,6 +40,7 @@ import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import ReportingTeamPanel from '../components/ReportingTeamPanel.jsx';
 import TeamStageHoursPanel from '../components/TeamStageHoursPanel.jsx';
 import RevisionNotified from '../components/RevisionNotified.jsx';
@@ -309,12 +310,21 @@ export default function MyTeamPage(props) {
   return <MyTeamBody {...props}/>;
 }
 
+const MEP_CODES = ['ELE', 'HVAC', 'PHE', 'FIRE'];
+const isMepDirector = (bootstrap) => {
+  const own = bootstrap?.capabilities?.ownServices ?? [];
+  return own.length > 0 && own.every((c) => MEP_CODES.includes(c));
+};
+
 function MyTeamBody(props) {
   const standalone = !props.projectId && !props.projectWorkspace;
   const role=props.bootstrap?.role?.key;
   // 04 Dec 2026 (Due Date Tracking): the Design Management Head monitors every SPOC's follow-ups, read-only.
   const followUps = standalone && role === 'design_mgmt_head' && <SpocFollowUpPanel title="SPOC Pending & Follow-ups" />;
   if (props.bootstrap?.capabilities?.designTeam) return <><DesignTeamPage />{standalone && <ExtraHoursApprovals/>}{followUps}</>;
+  // 24 Dec 2026: Technical Directors of the MEP services get the same My team as their ATDs;
+  // the directory they had is its People tab.
+  if (standalone && role === 'technical_director' && isMepDirector(props.bootstrap)) return <WorkingTeamPage {...props} mepDirector />;
   if (['associate_director','technical_director'].includes(role)) return <><DirectorTeamsPage/>{standalone && <TeamStageHoursPanel/>}{standalone && <ExtraHoursApprovals/>}</>;
   // ATDs, the ED and department heads also get their saved reporting team (only
   // rendered when that chain has people). 06 Nov 2026: PTL / TL / Sr. TL no longer
@@ -325,7 +335,7 @@ function MyTeamBody(props) {
   return <><WorkingTeamPage {...props}/>{!props.projectId && !props.projectWorkspace && !['team_lead', 'assoc_technical_director'].includes(role) && <DirectorTeamsPage embedded/>}{followUps}</>;
 }
 
-function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace = false }) {
+function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace = false, mepDirector = false }) {
   const bootstrap = useBootstrapProp(bootstrapProp);
   const role = bootstrap?.role?.key ?? '';
   const navigate = useNavigate();
@@ -337,7 +347,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   const canRecruitStatus = canRecruitStatusRole(role);
 
   const [revisionTab,setRevisionTab]=useState('log');
-  const [tab, setTab] = useState(projectWorkspace || ['team_lead', 'assoc_technical_director'].includes(role) ? 'overview' : 'assign');
+  const [tab, setTab] = useState(projectWorkspace || mepDirector || ['team_lead', 'assoc_technical_director'].includes(role) ? 'overview' : 'assign');
   const [selId, setSelId] = useState('');
   const [allocOpen, setAllocOpen] = useState(false);
   const [decideEntry, setDecideEntry] = useState(null);
@@ -386,7 +396,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   }, [teams, selId]);
   const selectedId = selectedTeam ? String(selectedTeam._id ?? selectedTeam.id) : '';
   const selectedKey = selectedTeam ? String(selectedTeam.scopeKey ?? selectedTeam._id ?? selectedTeam.id) : '';
-  const scopedProjectId = projectId || (role === 'assoc_technical_director' ? idOf(selectedTeam?.projects?.[0]) : undefined);
+  const scopedProjectId = projectId || (mepDirector || role === 'assoc_technical_director' ? idOf(selectedTeam?.projects?.[0]) : undefined);
   const teamProjects = (selectedTeam?.projects ?? []).filter(p => !projectId || idOf(p) === String(projectId));
   const teamProjectIds = useMemo(
     () => new Set(teamProjects.map((p) => String(p._id ?? p.id))),
@@ -395,14 +405,14 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   const members = selectedTeam?.members ?? [];
   // 02 Nov 2026: TLs / Sr TLs / ATDs also see the team saved for them from the
   // company employee list (reporting links), not only project allocations.
-  const reportingTeamQ = useReportingTeam(['team_lead', 'assoc_technical_director'].includes(role) && !projectWorkspace);
+  const reportingTeamQ = useReportingTeam((mepDirector || ['team_lead', 'assoc_technical_director'].includes(role)) && !projectWorkspace);
   // 13 Nov 2026: a TL's saved reporting chain can reach people of another service
   // (e.g. F&LS under a Structure TL); a TL sees only their own service's people.
   // 27 Nov 2026: TL, PTL and ATD alike see only their own service's people,
   // work items and drawings.
   const myServices = useMemo(
-    () => (['team_lead', 'assoc_technical_director'].includes(role) ? serviceNames([selfEmployee?.department]) : []),
-    [role, selfEmployee?.department],
+    () => (mepDirector || ['team_lead', 'assoc_technical_director'].includes(role) ? serviceNames([selfEmployee?.department]) : []),
+    [role, mepDirector, selfEmployee?.department],
   );
   const reportingPeople = useMemo(() => {
     const all = reportingTeamQ.data?.employees ?? [];
@@ -608,7 +618,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   });
 
   const isTL = role === 'team_lead';
-  const isATD = role === 'assoc_technical_director';
+  const isATD = role === 'assoc_technical_director' || mepDirector;
   // 27 Nov 2026: ATD, PTL and TL get the same dashboard features and permissions.
   const isLeadView = isTL || isATD;
   const emailRows = teamRevisions.flatMap((r) => (r.emailLog ?? []).map((line, i) => ({
@@ -861,7 +871,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
             <>
               {/* 03 Dec 2026: the TL (not the SPOC) picks who works on each allocated project. */}
               {['team_lead', 'assoc_technical_director'].includes(role) && <LeadTeamMembersPanel teams={teams} myEmpId={myEmpId} people={reportingPeople} />}
-              {['team_lead', 'assoc_technical_director'].includes(role) && !projectWorkspace && <ReportingTeamPanel query={reportingTeamQ} self={selfEmployee} people={reportingPeople} />}
+              {(mepDirector || ['team_lead', 'assoc_technical_director'].includes(role)) && !projectWorkspace && <ReportingTeamPanel query={reportingTeamQ} self={selfEmployee} people={reportingPeople} />}
               <Panel
                 title="Project team"
                 sub={pickedTeamProject ? `${pickedTeamProject.jobNumber ? pickedTeamProject.jobNumber + ' · ' : ''}${pickedTeamProject.name || pickedTeamProject.code || 'Project'}` : undefined}
@@ -1032,7 +1042,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
 
           {tab === 'drawings' && (
             <>
-              {isLeadView&&<DrawingEntryPanel teamProjects={teamProjects} revisionValues={teamDrawings.map(d=>d.rev||d.revNo).filter(Boolean)} existingDrawings={teamDrawings}/>}
+              {isLeadView && !mepDirector && <DrawingEntryPanel teamProjects={teamProjects} revisionValues={teamDrawings.map(d=>d.rev||d.revNo).filter(Boolean)} existingDrawings={teamDrawings}/>}
               <Panel title="Drawing register" sub="Uploaded by design engineers and drafters, across my projects">
               <DataTable
                 columns={[
@@ -1442,6 +1452,17 @@ function TransmittalStatusPanel({ teamProjects, teamDrawings, teamTransmittals, 
   const inPrep = teamTransmittals.filter((x) => ['Pending', 'Prepared'].includes(x.status)).length;
   const sentAwaiting = teamTransmittals.filter((x) => x.status === 'Sent').length;
   const acked = teamTransmittals.filter((x) => x.status === 'Acknowledged').length;
+  // Dropdown cards: the drawings or transmittal entries behind each number.
+  const card = (key, label, accent, value, list) => ({
+    key, label, accent, value, empty: 'Nothing to show',
+    rows: list.map((x, i) => {
+      const d = x.drawing ?? x;
+      const pid = idOf(d.project);
+      const project = teamProjects.find((p) => idOf(p) === pid) ?? (d.project?.name ? d.project : undefined);
+      return { key: i, pid, project, what: [d.drawingNo, d.title, x.status].filter(Boolean).join(' · ') || 'Drawing' };
+    }),
+  });
+  const byStatus = (...statuses) => teamTransmittals.filter((x) => statuses.includes(x.status));
   const projectRows = teamProjects.map((p) => {
     const pid = String(p._id ?? p.id ?? '');
     const drawings = teamDrawings.filter((d) => idOf(d.project) === pid);
@@ -1459,13 +1480,13 @@ function TransmittalStatusPanel({ teamProjects, teamDrawings, teamTransmittals, 
     String(b.sentAt ?? b.createdAt ?? '').localeCompare(String(a.sentAt ?? a.createdAt ?? ''))).slice(0, 50);
   return (
     <>
-      <div className="kpi-grid cols-5">
-        <KpiCard label="Transmittal entries" value={teamTransmittals.length} accent="blueprint" />
-        <KpiCard label="Drawings awaiting transmittal" value={awaiting} accent="amber" />
-        <KpiCard label="In preparation" value={inPrep} accent="blueprint" />
-        <KpiCard label="Sent, awaiting acknowledgement" value={sentAwaiting} accent="teal" />
-        <KpiCard label="Acknowledged" value={acked} accent="forest" />
-      </div>
+      <KpiDropGrid cards={[
+        card('entries', 'Transmittal entries', 'blueprint', teamTransmittals.length, teamTransmittals),
+        card('awaiting', 'Drawings awaiting transmittal', 'amber', awaiting, teamDrawings.filter((d) => !transmittedDrawingIds.has(drawingIdOf(d)))),
+        card('prep', 'In preparation', 'blueprint', inPrep, byStatus('Pending', 'Prepared')),
+        card('sent', 'Sent, awaiting acknowledgement', 'teal', sentAwaiting, byStatus('Sent')),
+        card('acked', 'Acknowledged', 'forest', acked, byStatus('Acknowledged')),
+      ]} />
       <Panel title="Transmittal progress by project" sub="Share of each project's GFC drawings that have been transmitted and acknowledged">
         {projectRows.length === 0 ? (
           <EmptyState text="No projects linked to this team." />
@@ -2271,7 +2292,7 @@ const REVISION_RAISED_BY = ['Internal', 'Client', 'Architect', 'PMC'];
 const REVISION_SERVICES = ['STR', 'ELE', 'HVAC', 'PHE', 'FIRE', 'BIM', 'GBS'];
 
 
-function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate, hideService = false, defaultService }) {
+export function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate, hideService = false, defaultService }) {
   const queryClient = useQueryClient();
   const [project, setProject] = useState('');
   const [stage, setStage] = useState('');

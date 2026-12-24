@@ -19,6 +19,7 @@ export default function PublicCertificatePage() {
     <h1>Completion certificate</h1>
     {q.isLoading ? <p>Loading request…</p> : q.isError ? <p role="alert">{q.error.message}</p> : <>
       <h2>{q.data.project}</h2><p>{q.data.code} · {q.data.category}</p>
+      {(q.data.stage || q.data.scope) && <p>{[q.data.stage && `Stage: ${q.data.stage}`, q.data.scope && `Scope: ${q.data.scope}`].filter(Boolean).join(' · ')}</p>}
       {q.data.template && <p><a href={`${API_BASE}${base}/template`} download>Download template</a></p>}
       {q.data.status === 'Sent' ? <form onSubmit={e => { e.preventDefault(); upload.mutate(); }}>
         <label>Completed certificate <input type="file" required onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>

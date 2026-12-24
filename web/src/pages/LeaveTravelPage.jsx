@@ -5,7 +5,7 @@ import { allowanceApi, holidaysApi, leaveApi, travelApi } from '../lib/phase4bAp
 import { docsApi, fileUrl } from '../lib/docsApi.js';
 import { employeesApi } from '../lib/api.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
@@ -34,6 +34,25 @@ function isPending(s) {
 function isEditableRow(r) {
   return !(r?.stages?.tl?.status || r?.stages?.hr?.status || r?.stages?.finance?.status)
     && isPending(r?.status);
+}
+
+// One line for a leave, travel or allowance request in the card dropdowns.
+function requestText(r) {
+  const what = r.leaveType ?? r.reqType ?? ([r.fromCity, r.toCity].filter(Boolean).join(' → ') || r.purpose || 'Request');
+  return `${what} · ${fmtDate(r.from ?? r.departureDate ?? r.date ?? r.createdAt)}`;
+}
+
+// The holidays added and the approved leave taken off that make up the leave balance.
+function balanceRows(holidays, leave) {
+  const today = new Date().toISOString().slice(0, 10);
+  const year = String(new Date().getFullYear());
+  const added = holidays
+    .filter((h) => { const d = String(h.date ?? '').slice(0, 10); return d && d.slice(0, 4) === year && d >= today; })
+    .map((h, i) => ({ key: `h-${i}`, what: `Holiday · ${h.name ?? h.title ?? 'Holiday'} · ${fmtDate(h.date)} · +1` }));
+  const taken = leave
+    .filter((r) => String(r.status ?? '').toLowerCase() === 'approved' && new Date(r.from ?? r.createdAt).getFullYear() === Number(year))
+    .map((r, i) => ({ key: `l-${i}`, what: `Leave taken · ${fmtDate(r.from ?? r.createdAt)} · −${Number(r.days) || 0}` }));
+  return [...added, ...taken];
 }
 
 const LEAVE_TYPES = ['Casual leave', 'Sick leave', 'Earned leave', 'Unpaid leave', 'Other'];
@@ -102,10 +121,11 @@ export default function LeaveTravelPage({ bootstrap, user, viewKey }) {
 
   // Any request still moving through the chain counts as pending for me —
   // "Pending", "Pending HR" and "Pending Finance" are all in flight.
-  const myPending = useMemo(
-    () => [...leaveMine, ...travelMine, ...allowMine].filter((r) => isPending(r.status)).length,
+  const myPendingRows = useMemo(
+    () => [...leaveMine, ...travelMine, ...allowMine].filter((r) => isPending(r.status)),
     [leaveMine, travelMine, allowMine],
   );
+  const myPending = myPendingRows.length;
   // Balance = upcoming holidays on this year's HR calendar minus approved
   // personal leave taken this year (floored at 0). No quota anywhere.
   const leaveBalance = useMemo(() => {
@@ -120,15 +140,16 @@ export default function LeaveTravelPage({ bootstrap, user, viewKey }) {
       .reduce((s, r) => s + (Number(r.days) || 0), 0);
     return Math.max(0, upcomingHolidays - used);
   }, [holidaysQ.data, leaveMine]);
-  const travelQuarter = useMemo(() => {
+  const travelQuarterRows = useMemo(() => {
     const qs = quarterStart();
     return travelMine.filter((t) => {
       const d = t.departureDate ?? t.fromDate ?? t.date ?? t.createdAt;
       if (!d) return false;
       const dt = new Date(d);
       return !Number.isNaN(dt.getTime()) && dt >= qs;
-    }).length;
+    });
   }, [travelMine]);
+  const travelQuarter = travelQuarterRows.length;
 
   function invalidateAll() {
     queryClient.invalidateQueries({ queryKey: ['leave-mine'] });
@@ -143,18 +164,27 @@ export default function LeaveTravelPage({ bootstrap, user, viewKey }) {
         <div className="page-title">Leave & Travel</div>
         <div className="page-sub">Submit and track your own leave and travel requests</div>
       </div>
-      <div className={`kpi-grid cols-${isTeamLead ? 4 : 3}`}>
-        <KpiCard label="My leave balance" value={`${leaveBalance} days`} accent="forest" />
-        <KpiCard label="My pending requests" value={leaveMineQ.isLoading ? '…' : myPending} accent="amber" />
-        <KpiCard label="Travel this quarter" value={travelMineQ.isLoading ? '…' : `${travelQuarter} trips`} accent="blueprint" />
-        {isTeamLead && (
-          <KpiCard
-            label="Awaiting my approval"
-            value={queueQ.isLoading ? '…' : filteredQueue.leave.length + filteredQueue.travel.length + filteredQueue.allowance.length}
-            accent="rust"
-          />
-        )}
-      </div>
+      <KpiDropGrid cards={[
+        {
+          key: 'balance', label: 'My leave balance', value: `${leaveBalance} days`, accent: 'forest', empty: 'No holidays or leave',
+          rows: holidaysQ.isLoading || leaveMineQ.isLoading ? undefined : balanceRows(holidaysQ.data?.items ?? [], leaveMine),
+        },
+        {
+          key: 'pending', label: 'My pending requests', value: leaveMineQ.isLoading ? '…' : myPending, accent: 'amber', empty: 'No pending requests',
+          rows: leaveMineQ.isLoading ? undefined : myPendingRows.map((r, i) => ({ key: i, what: `${requestText(r)} · ${r.status}` })),
+        },
+        {
+          key: 'travel', label: 'Travel this quarter', value: travelMineQ.isLoading ? '…' : `${travelQuarter} trips`, accent: 'blueprint', empty: 'No trips',
+          rows: travelMineQ.isLoading ? undefined : travelQuarterRows.map((r, i) => ({ key: i, what: requestText(r) })),
+        },
+        ...(isTeamLead ? [{
+          key: 'queue', label: 'Awaiting my approval', accent: 'rust', empty: 'Nothing to approve',
+          value: queueQ.isLoading ? '…' : filteredQueue.leave.length + filteredQueue.travel.length + filteredQueue.allowance.length,
+          rows: queueQ.isLoading ? undefined : [...filteredQueue.leave, ...filteredQueue.travel, ...filteredQueue.allowance].map((r, i) => ({
+            key: i, what: `${[r.employee?.firstName, r.employee?.lastName].filter(Boolean).join(' ') || 'Employee'} · ${requestText(r)}`,
+          })),
+        }] : []),
+      ]} />
       <Tabs
         tabs={[
           { key: 'leave', label: 'Leave request' },

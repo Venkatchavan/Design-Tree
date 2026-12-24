@@ -93,6 +93,27 @@ function useTeamLog(projectIds, serviceLabel, enabled) {
   });
 }
 
+// Dropdown card listing exactly the records its number counts.
+function listCard(key, label, accent, list, what, projectOf = (x) => x.project) {
+  return {
+    key, label, accent, value: list.length, empty: 'Nothing to show',
+    rows: list.map((x, i) => {
+      const p = projectOf(x);
+      return { key: i, pid: p?._id ?? '', project: p?._id ? p : undefined, what: what(x) };
+    }),
+  };
+}
+const fullName = (e) => (e ? `${e.firstName ?? ''} ${e.lastName ?? ''}`.trim() : '');
+const visitText = (v) => `${fmtDate(v.visitDate ?? v.date ?? v.createdAt)} · ${v.status ?? 'No status'}`;
+const discText = (d) => d.title ?? d.description ?? 'Discrepancy';
+const orderText = (b) => b.title ?? b.subject ?? 'Work order';
+const logText = (e) => [e.taskActivity ?? e.task ?? e.title ?? e.description ?? e.category ?? 'Entry', fullName(e.employee), fmtDate(e.date ?? e.createdAt)].filter(Boolean).join(' · ');
+const reviewText = (p) => p.title ?? p.subject ?? p.submission ?? 'Peer review';
+const commentText = (c) => c.text ?? c.comment ?? c.remark ?? c.review;
+const areaText = (a) => `Area settlement · ${a.status ?? a.reviewStatus ?? '—'}`;
+const boqText = (b) => [b.itemNo, b.description].filter(Boolean).join(' · ') || 'BOQ item';
+const leaveText = (l) => `${fullName(l.employee) || 'Employee'} · ${fmtDate(l.from ?? l.startDate)} → ${fmtDate(l.to ?? l.endDate)}`;
+
 export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
   void user;
   const role = bootstrap?.role?.key ?? '';
@@ -112,6 +133,8 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
   const projectRows = arr(projects.data);
   const projectName = (id) =>
     projectRows.find((p) => String(p._id) === String(id))?.name ?? '—';
+  // A record's project, whether the API sent it populated or as an id.
+  const projectOf = (x) => (x.project?._id ? x.project : projectRows.find((p) => String(p._id) === String(x.project)));
   // Projects for KPI dropdowns, picked by id from the loaded list.
   const projectsById = (ids) => {
     const want = new Set([...ids].map(String).filter(Boolean));
@@ -326,8 +349,9 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
       <div id={`view-${active}`}><CoordinationPanel service={({'qaqc-specs':'QA/QC','bim-head':'BIM','gbs-head':'GBS','peer-review-head':'Peer Review','qs-head':'QS'})[active]}/>
         <DirectorBimView
           orders={bimRows}
-          teamLogCount={bimLog.data?.length ?? 0}
-          scopeCount={bimScopeIds.length}
+          teamLog={bimLog.data ?? []}
+          projectOf={projectOf}
+          scope={projectsById(bimScopeIds)}
           loading={bimOrders.isLoading}
           loadError={bimOrders.error?.message ?? bimLog.error?.message}
         />
@@ -340,7 +364,8 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
       <div id={`view-${active}`}><CoordinationPanel service={({'qaqc-specs':'QA/QC','bim-head':'BIM','gbs-head':'GBS','peer-review-head':'Peer Review','qs-head':'QS'})[active]}/>
         <DirectorGbsView
           items={gbs.data ?? []}
-          teamLogCount={gbsLog.data?.length ?? 0}
+          teamLog={gbsLog.data ?? []}
+          projectOf={projectOf}
           loading={gbs.isLoading}
           loadError={gbs.error?.message}
         />
@@ -355,6 +380,7 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
           <DirectorPeerView
             reviews={peerRows}
             openComments={openPeerComments}
+            projectOf={projectOf}
           /></>} />
       </div>
     );
@@ -364,7 +390,8 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
     return (
       <div id={`view-${active}`}><CoordinationPanel service={({'qaqc-specs':'QA/QC','bim-head':'BIM','gbs-head':'GBS','peer-review-head':'Peer Review','qs-head':'QS'})[active]}/>
         <DirectorQsView
-          teamLogCount={qsLog.data?.length ?? 0}
+          teamLog={qsLog.data ?? []}
+          projectOf={projectOf}
           areas={areaRows}
           leaves={qsLeaveRows}
           loading={areas.isLoading || qsLeave.isLoading}
@@ -397,11 +424,11 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
         <>
           {role === 'qaqc_head' && <HeadForwarded />}
           <KpiDropGrid cards={[
-            { key: 'visits', label: 'Site visits', value: visitRows.length, accent: 'blueprint' },
-            { key: 'disc', label: 'Open discrepancies', value: discRows.filter((d) => !['closed', 'resolved', 'completed'].includes(String(d.status ?? '').toLowerCase())).length, accent: 'rust' },
+            listCard('visits', 'Site visits', 'blueprint', visitRows, visitText, projectOf),
+            listCard('disc', 'Open discrepancies', 'rust', discRows.filter((d) => !['closed', 'resolved', 'completed'].includes(String(d.status ?? '').toLowerCase())), discText, projectOf),
             { key: 'visited', label: 'Projects visited', value: visitsByProject.length, accent: 'forest',
               rows: projectDropRows(projectsById(visitRows.map((v) => v.project?._id ?? v.project))) },
-            { key: 'pending', label: 'Pending visit approval', value: visitRows.filter((v) => ['pending', 'submitted', 'open'].includes(String(v.status ?? '').toLowerCase())).length, accent: 'amber' },
+            listCard('pending', 'Pending visit approval', 'amber', visitRows.filter((v) => ['pending', 'submitted', 'open'].includes(String(v.status ?? '').toLowerCase())), visitText, projectOf),
           ]} />
           <Panel title="Project-wise visit summary">
             <DataTable
@@ -494,10 +521,12 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
       {active === 'bim-head' && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiCard label="BIM work orders" value={bimRows.length} accent="blueprint" />
-            <KpiCard label="Open orders" value={bimRows.filter((b) => !['completed', 'closed', 'done'].includes(String(b.status ?? '').toLowerCase())).length} accent="amber" />
-            <KpiDropGrid inline cards={[{ key: 'bim-scope', label: 'BIM-scope projects', value: bimScopeIds.length, accent: 'forest', rows: projectDropRows(projectsById(bimScopeIds)) }]} />
-            <KpiCard label="Team log entries (derived)" value={bimLog.data?.length ?? 0} accent="teal" />
+            <KpiDropGrid inline cards={[
+              listCard('bim-orders', 'BIM work orders', 'blueprint', bimRows, orderText, projectOf),
+              listCard('bim-open', 'Open orders', 'amber', bimRows.filter((b) => !['completed', 'closed', 'done'].includes(String(b.status ?? '').toLowerCase())), orderText, projectOf),
+              { key: 'bim-scope', label: 'BIM-scope projects', value: bimScopeIds.length, accent: 'forest', rows: projectDropRows(projectsById(bimScopeIds)) },
+              listCard('bim-log', 'Team log entries (derived)', 'teal', bimLog.data ?? [], logText, projectOf),
+            ]} />
           </div>
           <Panel title="BIM work-order register">
             <DataTable
@@ -533,9 +562,11 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
       {active === 'gbs-head' && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiDropGrid inline cards={[{ key: 'gbs-checked', label: 'Projects checked', value: gbs.data?.length ?? 0, accent: 'blueprint', rows: projectDropRows(projectsById((gbs.data ?? []).map((g) => g.projectId))) }]} />
-            <KpiCard label="Team log entries (derived)" value={gbsLog.data?.length ?? 0} accent="teal" />
-            <KpiDropGrid inline cards={[{ key: 'gbs-active', label: 'Active projects', value: activeProjects.length, accent: 'forest', rows: projectDropRows(activeProjects) }]} />
+            <KpiDropGrid inline cards={[
+              { key: 'gbs-checked', label: 'Projects checked', value: gbs.data?.length ?? 0, accent: 'blueprint', rows: projectDropRows(projectsById((gbs.data ?? []).map((g) => g.projectId))) },
+              listCard('gbs-log', 'Team log entries (derived)', 'teal', gbsLog.data ?? [], logText, projectOf),
+              { key: 'gbs-active', label: 'Active projects', value: activeProjects.length, accent: 'forest', rows: projectDropRows(activeProjects) },
+            ]} />
             <KpiCard label="Scope note" value="First 10 active" accent="neutral" />
           </div>
           <Panel title="GBS certification workflows (first 10 active projects)">
@@ -580,12 +611,12 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
 
       {active === 'peer-review-head' && (
         <>
-          <div className="kpi-grid cols-4">
-            <KpiCard label="Total reviews" value={peerRows.length} accent="blueprint" />
-            <KpiCard label="In progress" value={peerRows.filter((p) => ['in progress', 'inprogress', 'ongoing', 'open'].includes(String(p.status ?? '').toLowerCase())).length} accent="amber" />
-            <KpiCard label="Open comments" value={openPeerComments.length} accent="rust" />
-            <KpiCard label="Finalised" value={peerRows.filter((p) => ['final', 'finalised', 'finalized', 'completed', 'approved'].includes(String(p.status ?? '').toLowerCase())).length} accent="forest" />
-          </div>
+          <KpiDropGrid cards={[
+            listCard('reviews', 'Total reviews', 'blueprint', peerRows, reviewText, projectOf),
+            listCard('progress', 'In progress', 'amber', peerRows.filter((p) => ['in progress', 'inprogress', 'ongoing', 'open'].includes(String(p.status ?? '').toLowerCase())), reviewText, projectOf),
+            listCard('comments', 'Open comments', 'rust', openPeerComments, commentText, () => undefined),
+            listCard('final', 'Finalised', 'forest', peerRows.filter((p) => ['final', 'finalised', 'finalized', 'completed', 'approved'].includes(String(p.status ?? '').toLowerCase())), reviewText, projectOf),
+          ]} />
           <Panel title="Peer reviews">
             <DataTable
               columns={[
@@ -628,11 +659,16 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
       {active === 'qs-head' && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiCard label="QS / BOQ — Area settlements" value={areaRows.length} accent="blueprint" />
-            <KpiCard label="QS / BOQ — BOQ items" value={boqRows.length} accent="forest" />
-            <KpiCard label="Pending review" value={areaRows.filter((a) => ['pending', 'submitted', 'open'].includes(String(a.status ?? a.reviewStatus ?? '').toLowerCase())).length + boqRows.filter((b) => String(b.status ?? '').toLowerCase() !== 'approved').length} accent="amber" />
-            <KpiCard label="QS leave requests" value={qsLeaveRows.length} accent="teal" />
-            <KpiCard label="Team log entries (derived)" value={qsLog.data?.length ?? 0} accent="violet" />
+            <KpiDropGrid inline cards={[
+              listCard('areas', 'QS / BOQ — Area settlements', 'blueprint', areaRows, areaText, projectOf),
+              listCard('boq', 'QS / BOQ — BOQ items', 'forest', boqRows, boqText, projectOf),
+              listCard('review', 'Pending review', 'amber', [
+                ...areaRows.filter((a) => ['pending', 'submitted', 'open'].includes(String(a.status ?? a.reviewStatus ?? '').toLowerCase())).map((a) => ({ project: a.project, text: areaText(a) })),
+                ...boqRows.filter((b) => String(b.status ?? '').toLowerCase() !== 'approved').map((b) => ({ project: b.project, text: boqText(b) })),
+              ], (x) => x.text, projectOf),
+              listCard('leave', 'QS leave requests', 'teal', qsLeaveRows, leaveText, () => undefined),
+              listCard('qs-log', 'Team log entries (derived)', 'violet', qsLog.data ?? [], logText, projectOf),
+            ]} />
           </div>
           <Panel title="QS / BOQ — Area settlements">
             <DataTable
@@ -736,7 +772,7 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
   );
 }
 
-function DirectorBimView({ orders, teamLogCount, scopeCount, loading, loadError }) {
+function DirectorBimView({ orders, teamLog, projectOf, scope, loading, loadError }) {
   const activeOrders = orders.filter(
     (b) => !['completed', 'closed', 'done'].includes(String(b.status ?? '').toLowerCase()),
   );
@@ -747,9 +783,11 @@ function DirectorBimView({ orders, teamLogCount, scopeCount, loading, loadError 
         <div className="page-sub">Team overview, BIM work orders and submitted work across every project</div>
       </div>
       <div className="kpi-grid cols-3">
-        <KpiCard label="Active BIM work orders" value={activeOrders.length} accent="blueprint" />
-        <KpiCard label="Team submissions (log)" value={teamLogCount} accent="teal" />
-        <KpiCard label="Projects covered" value={scopeCount} accent="forest" />
+        <KpiDropGrid inline cards={[
+          listCard('orders', 'Active BIM work orders', 'blueprint', activeOrders, orderText, projectOf),
+          listCard('log', 'Team submissions (log)', 'teal', teamLog, logText, projectOf),
+          { key: 'scope', label: 'Projects covered', value: scope.length, accent: 'forest', rows: projectDropRows(scope) },
+        ]} />
       </div>
       {loadError && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{loadError}</div>
@@ -769,23 +807,24 @@ function gbsPhases(item) {
   return Array.isArray(phases) ? phases : [];
 }
 
-function DirectorGbsView({ items, teamLogCount, loading, loadError }) {
+function DirectorGbsView({ items, teamLog, projectOf, loading, loadError }) {
   const withPhases = items.map((r) => ({ ...r, phases: gbsPhases(r) }));
   const isComplete = (p) =>
     ['completed', 'approved', 'done', 'certified', 'issued'].includes(String(p.status ?? '').toLowerCase());
   const inProgress = withPhases.filter((r) => r.phases.length === 0 || r.phases.some((p) => !isComplete(p)));
-  const phasesDone = withPhases.reduce((s, r) => s + r.phases.filter(isComplete).length, 0);
+  const phasesDone = withPhases.flatMap((r) => r.phases.filter(isComplete).map((p) => ({ ...r, phase: p.name ?? p.phase ?? 'Phase' })));
+  const gbsProject = (r) => ({ _id: r.projectId, name: r.project });
   return (
     <>
       <div className="page-head">
         <div className="page-title">GBS</div>
         <div className="page-sub">Green building certification progress across every project pursuing certification</div>
       </div>
-      <div className="kpi-grid cols-3">
-        <KpiCard label="Projects in progress" value={inProgress.length} accent="blueprint" />
-        <KpiCard label="Phases completed" value={phasesDone} accent="forest" />
-        <KpiCard label="Team submissions (log)" value={teamLogCount} accent="teal" />
-      </div>
+      <KpiDropGrid cards={[
+        listCard('progress', 'Projects in progress', 'blueprint', inProgress, (r) => r.project, gbsProject),
+        listCard('phases', 'Phases completed', 'forest', phasesDone, (r) => r.phase, gbsProject),
+        listCard('log', 'Team submissions (log)', 'teal', teamLog, logText, projectOf),
+      ]} />
       {loadError && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{loadError}</div>
       )}
@@ -814,7 +853,7 @@ function PeerReviewTabs({ overview, canSeeDt }) {
   );
 }
 
-function DirectorPeerView({ reviews, openComments }) {
+function DirectorPeerView({ reviews, openComments, projectOf }) {
   const norm = (v) => String(v ?? '').toLowerCase();
   const inProgress = reviews.filter((p) =>
     ['in progress', 'inprogress', 'ongoing', 'open'].includes(norm(p.status)),
@@ -829,11 +868,11 @@ function DirectorPeerView({ reviews, openComments }) {
         <div className="page-title">Peer Review</div>
         <div className="page-sub">Overview of every peer review submission, checklist progress and open comments</div>
       </div>
-      <div className="kpi-grid cols-3">
-        <KpiCard label="Reviews in progress" value={inProgress.length} accent="blueprint" />
-        <KpiCard label="Pending approval" value={pendingApproval.length} accent="amber" />
-        <KpiCard label="Open comments" value={openComments.length} accent="rust" />
-      </div>
+      <KpiDropGrid cards={[
+        listCard('progress', 'Reviews in progress', 'blueprint', inProgress, reviewText, projectOf),
+        listCard('approval', 'Pending approval', 'amber', pendingApproval, reviewText, projectOf),
+        listCard('comments', 'Open comments', 'rust', openComments, commentText, () => undefined),
+      ]} />
       <Panel title="Peer review summary">
         <EmptyState text="Showing summary KPIs for Peer Review above. The full review log is available in the Peer Review Head's own workspace." />
       </Panel>
@@ -841,7 +880,7 @@ function DirectorPeerView({ reviews, openComments }) {
   );
 }
 
-function DirectorQsView({ teamLogCount, areas, leaves, loading, loadError }) {
+function DirectorQsView({ teamLog, projectOf, areas, leaves, loading, loadError }) {
   const pendingAreas = areas.filter((a) =>
     ['pending', 'submitted', 'open'].includes(String(a.status ?? a.reviewStatus ?? '').toLowerCase()),
   );
@@ -852,11 +891,11 @@ function DirectorQsView({ teamLogCount, areas, leaves, loading, loadError }) {
         <div className="page-title">QS</div>
         <div className="page-sub">BOQ-related work across the QS team, area settlements, and leave approvals for the QS department</div>
       </div>
-      <div className="kpi-grid cols-3">
-        <KpiCard label="Team submissions (log)" value={teamLogCount} accent="blueprint" />
-        <KpiCard label="Area settlements needing review" value={pendingAreas.length} accent="amber" />
-        <KpiCard label="Pending leave approvals" value={pendingLeaves.length} accent="teal" />
-      </div>
+      <KpiDropGrid cards={[
+        listCard('log', 'Team submissions (log)', 'blueprint', teamLog, logText, projectOf),
+        listCard('areas', 'Area settlements needing review', 'amber', pendingAreas, areaText, projectOf),
+        listCard('leave', 'Pending leave approvals', 'teal', pendingLeaves, leaveText, () => undefined),
+      ]} />
       {loadError && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{loadError}</div>
       )}
@@ -872,6 +911,7 @@ function DirectorQsView({ teamLogCount, areas, leaves, loading, loadError }) {
 function DirectorQaqcView({ visits, discs, projects, loadError }) {
   const [fProject, setFProject] = useState('');
   const pidOf = (p) => String(p?._id ?? p ?? '');
+  const projectOf = (x) => (x.project?._id ? x.project : projects.find((p) => String(p._id) === pidOf(x.project)));
   const isOpenDisc = (d) => String(d.status ?? 'Open').toLowerCase() !== 'closed';
   const fVisits = visits.filter((v) => !fProject || pidOf(v.project) === fProject);
   const fDiscs = discs.filter((d) => !fProject || pidOf(d.project) === fProject);
@@ -888,12 +928,12 @@ function DirectorQaqcView({ visits, discs, projects, loadError }) {
         <div className="page-title">QA/QC Specifications</div>
         <div className="page-sub">Overview and approval of site visits and weekly reports submitted by the QA/QC team</div>
       </div>
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Total site visits" value={fVisits.length} accent="blueprint" />
-        <KpiCard label="Pending report approval" value={pending.length} accent="amber" />
-        <KpiCard label="Drawing issues flagged" value={openDiscs.length} accent="rust" />
-        <KpiCard label="Additional visits" value={additional.length} accent="teal" />
-      </div>
+      <KpiDropGrid cards={[
+        listCard('visits', 'Total site visits', 'blueprint', fVisits, visitText, projectOf),
+        listCard('pending', 'Pending report approval', 'amber', pending, visitText, projectOf),
+        listCard('issues', 'Drawing issues flagged', 'rust', openDiscs, discText, projectOf),
+        listCard('additional', 'Additional visits', 'teal', additional, visitText, projectOf),
+      ]} />
       {loadError && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{loadError}</div>
       )}
@@ -907,11 +947,11 @@ function DirectorQaqcView({ visits, discs, projects, loadError }) {
             {projects.map((p) => <option key={p._id} value={String(p._id)}>{p.name}</option>)}
           </select>
         </div>
-        <div className="kpi-grid cols-3">
-          <KpiCard label="Site visits" value={fVisits.length} accent="blueprint" />
-          <KpiCard label="Discrepancies during construction" value={openDiscs.length} accent="rust" />
-          <KpiCard label="Drawing discrepancies — Structural" value={structural.length} accent="amber" />
-        </div>
+        <KpiDropGrid cards={[
+          listCard('visits', 'Site visits', 'blueprint', fVisits, visitText, projectOf),
+          listCard('construction', 'Discrepancies during construction', 'rust', openDiscs, discText, projectOf),
+          listCard('structural', 'Drawing discrepancies — Structural', 'amber', structural, discText, projectOf),
+        ]} />
         <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
           Drawing discrepancy tracking applies to the Structural department only — Mechanical,
           Electrical, PHE and Fire are not tracked here.

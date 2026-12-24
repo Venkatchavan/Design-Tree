@@ -10,7 +10,7 @@ import { meetingsApi } from '../lib/phase4bApi.js';
 import { ResponseBox, empName, fmtDate, projLabel } from '../components/MeetingsCommon.jsx';
 import Panel from '../components/Panel.jsx';
 import Tabs from '../components/Tabs.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -48,6 +48,14 @@ function overdueDays(a) {
   if (Number.isNaN(d.getTime())) return 0;
   return Math.max(0, Math.ceil((Date.now() - d.getTime()) / 86400000));
 }
+
+// Summary-card dropdown: one row per counted meeting or action item.
+const dropCard = (key, label, accent, list, row, loading) => ({
+  key, label, accent, value: loading ? '…' : list.length, empty: 'Nothing to show',
+  rows: loading ? undefined : list.map((x, i) => ({ key: i, ...row(x) })),
+});
+const meetingText = (m) => ({ pid: m.project?._id ?? '', project: m.project?._id ? m.project : undefined, what: `${m.title ?? 'Meeting'} · ${fmtDate(m.date)}` });
+const actionText = (a) => ({ what: [a.text ?? 'Action item', a._meetingTitle, a._project].filter((v) => v && v !== '—').join(' · ') });
 
 const hasMom = momRecorded;
 const logStatus = displayStatus;
@@ -254,13 +262,14 @@ function EmployeeMeetings({ embedded = false }) {
 
       {tab === 'overview' && (
         <>
-          <div className="kpi-grid cols-6">
-            <KpiCard label="Today's meetings" value={listQ.isLoading ? '…' : todayList.length} accent="blueprint" />
-            <KpiCard label="Upcoming meetings" value={listQ.isLoading ? '…' : upcomingRest.length} accent="teal" />
-            <KpiCard label="Pending responses" value={listQ.isLoading ? '…' : pendingInvites.length} accent="amber" />
-            <KpiCard label="Open action items" value={listQ.isLoading ? '…' : openActions.length} accent="violet" />
-            <KpiCard label="Overdue action items" value={listQ.isLoading ? '…' : overdueActions.length} accent="rust" />
-            <KpiCard label="Meetings attended" value={listQ.isLoading ? '…' : attended.length} accent="forest" />          </div>
+          <KpiDropGrid cards={[
+            dropCard('today', "Today's meetings", 'blueprint', todayList, meetingText, listQ.isLoading),
+            dropCard('upcoming', 'Upcoming meetings', 'teal', upcomingRest, meetingText, listQ.isLoading),
+            dropCard('responses', 'Pending responses', 'amber', pendingInvites, meetingText, listQ.isLoading),
+            dropCard('open', 'Open action items', 'violet', openActions, actionText, listQ.isLoading),
+            dropCard('overdue', 'Overdue action items', 'rust', overdueActions, actionText, listQ.isLoading),
+            dropCard('attended', 'Meetings attended', 'forest', attended, meetingText, listQ.isLoading),
+          ]} />
           <Panel title="Today's meetings" sub={fmtDayLong(new Date())}>
             {listQ.isLoading ? <EmptyState text="Loading…" /> : todayList.length === 0 ? (
               <EmptyState text="No meetings today." />

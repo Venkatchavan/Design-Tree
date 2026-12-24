@@ -30,7 +30,7 @@ import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
@@ -131,6 +131,20 @@ function empToForm(emp = {}) {
   };
 }
 
+// Dropdown card: `list` holds the records behind `value`; without a list the card stays plain.
+function dropCard(key, label, accent, value, list, what, empty = 'Nobody') {
+  return {
+    key, label, accent, value, empty,
+    rows: list?.map((x, i) => ({ key: i, pid: x.project?._id ?? '', project: x.project?._id ? x.project : undefined, what: what(x) })),
+  };
+}
+const personName = (e) => [e?.firstName, e?.lastName].filter(Boolean).join(' ') || e?.empId || '—';
+const empText = (e) => [personName(e), e.empId, e.designation].filter(Boolean).join(' · ');
+const leaveText = (r) => `${personName(r.employee)} · ${fmtTripDate(r.from)} → ${fmtTripDate(r.to)}`;
+const tripText = (r) => [personName(r.employee), fmtTripDate(r.departureDate), r.purpose].filter(Boolean).join(' · ');
+const spendText = (r) => `${tripText(r)} · ₹${spendOf(r).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const dayText = (r) => `${personName(r.employee)} · ${fmtTripDate(r.date)}`;
+
 function OverviewTab() {
   const today = new Date().toISOString().slice(0, 10);
   const dir = useQuery({ queryKey: ['employees-dir'], queryFn: () => employeesApi.list({}) });
@@ -150,7 +164,8 @@ function OverviewTab() {
     return from <= today && today <= to;
   });
   const attendanceRows = todayAttendance.data?.items ?? [];
-  const present = new Set(attendanceRows.map((r) => String(r.employee?._id ?? r.employee ?? '')).filter(Boolean)).size;
+  const presentRows = [...new Map(attendanceRows.map((r) => [String(r.employee?._id ?? r.employee ?? ''), r]).filter(([id]) => id)).values()];
+  const present = presentRows.length;
   const travelWeek = (travels.data?.items ?? []).filter((r) => {
     if (r.status !== 'Approved') return false;
     const departure = String(r.departureDate ?? '').slice(0, 10);
@@ -182,12 +197,12 @@ function OverviewTab() {
 
   return (
     <>
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Total employees" value={dir.isLoading ? '…' : total} accent="blueprint" />
-        <KpiCard label="Present today" value={todayAttendance.isLoading ? '…' : present} accent="forest" />
-        <KpiCard label="On leave today" value={leaves.isLoading ? '…' : onLeave.length} accent="amber" />
-        <KpiCard label="Travel this week" value={travels.isLoading ? '…' : travelWeek.length} accent="violet" />
-      </div>
+      <KpiDropGrid cards={[
+        dropCard('total', 'Total employees', 'blueprint', dir.isLoading ? '…' : total, !dir.isLoading && items.length === total ? items : undefined, empText),
+        dropCard('present', 'Present today', 'forest', todayAttendance.isLoading ? '…' : present, todayAttendance.isLoading ? undefined : presentRows, (r) => personName(r.employee)),
+        dropCard('leave', 'On leave today', 'amber', leaves.isLoading ? '…' : onLeave.length, leaves.isLoading ? undefined : onLeave, leaveText),
+        dropCard('travel', 'Travel this week', 'violet', travels.isLoading ? '…' : travelWeek.length, travels.isLoading ? undefined : travelWeek, tripText),
+      ]} />
       <Panel title="Attendance today" sub={`${present} of ${total} present (${pct}%)`}>
         <div className="deliv-bar" style={{ height: 8 }}>
           <div className="deliv-fill" style={{ width: `${pct}%` }} />
@@ -319,11 +334,13 @@ function SignInOutPanel() {
       sub="Late sign-ins (after 9:45 IST), early sign-outs (under 8 hours), and extra hours (beyond 8 hours, or any work on a Sunday / holiday) with the reasons given and the TL / PTL decision. Sundays and holidays are exempt from the late and early-out rules."
     >
       <div className="kpi-grid cols-5" style={{ marginBottom: 12 }}>
-        <KpiCard label="Signed in" value={q.isLoading ? '…' : signedIn.length} accent="blueprint" />
-        <KpiCard label="Late with reason" value={q.isLoading ? '…' : lateCount} accent="amber" />
-        <KpiCard label="Early out with reason" value={q.isLoading ? '…' : earlyCount} accent="rust" />
-        <KpiCard label={day?.off ? 'Holiday work' : 'Extra / holiday work'} value={q.isLoading ? '…' : `${extraRows.length}${pendingExtra ? ` (${pendingExtra} pending)` : ''}`} accent="teal" />
-        <KpiCard label="Missing reasons" value={q.isLoading ? '…' : missing} accent="violet" />
+        <KpiDropGrid inline cards={[
+          dropCard('signed', 'Signed in', 'blueprint', q.isLoading ? '…' : signedIn.length, q.isLoading ? undefined : signedIn, dayText),
+          dropCard('late', 'Late with reason', 'amber', q.isLoading ? '…' : lateCount, q.isLoading ? undefined : rows.filter((r) => r.lateReason), (r) => `${dayText(r)} · ${r.lateReason}`),
+          dropCard('early', 'Early out with reason', 'rust', q.isLoading ? '…' : earlyCount, q.isLoading ? undefined : rows.filter((r) => r.earlyLogoutReason), (r) => `${dayText(r)} · ${r.earlyLogoutReason}`),
+          dropCard('extra', day?.off ? 'Holiday work' : 'Extra / holiday work', 'teal', q.isLoading ? '…' : `${extraRows.length}${pendingExtra ? ` (${pendingExtra} pending)` : ''}`, q.isLoading ? undefined : extraRows, (r) => `${dayText(r)}${r.extraHoursStatus === 'pending' ? ' · pending' : ''}`),
+          dropCard('missing', 'Missing reasons', 'violet', q.isLoading ? '…' : missing, q.isLoading ? undefined : rows.filter((r) => missingReasons(r, holidays).length), (r) => `${dayText(r)} · ${missingReasons(r, holidays).join(', ')}`),
+        ]} />
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <DateRange from={range.from} to={range.to} onChange={setRange} />
@@ -438,6 +455,8 @@ function DirectorOverviewTab() {
   });
   const present = Math.max(0, total - onLeave.length);
   const pct = total > 0 ? Math.round((present / total) * 100) : 0;
+  const leaveIds = new Set(onLeave.map((r) => String(r.employee?._id ?? r.employee ?? '')));
+  const presentRows = items.filter((e) => !leaveIds.has(String(e._id ?? e.id)));
   const travelWeek = (travels.data?.items ?? []).filter((r) => {
     if (r.status !== 'Approved') return false;
     const dep = String(r.departureDate ?? '').slice(0, 10);
@@ -448,12 +467,12 @@ function DirectorOverviewTab() {
   }
   return (
     <>
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Total employees" value={total} accent="blueprint" />
-        <KpiCard label="Present today" value={present} accent="forest" />
-        <KpiCard label="On leave today" value={onLeave.length} accent="amber" />
-        <KpiCard label="Travel this week" value={travelWeek.length} accent="violet" />
-      </div>
+      <KpiDropGrid cards={[
+        dropCard('total', 'Total employees', 'blueprint', total, !dir.isLoading && items.length === total ? items : undefined, empText),
+        dropCard('present', 'Present today', 'forest', present, !dir.isLoading && !leaves.isLoading && presentRows.length === present ? presentRows : undefined, empText),
+        dropCard('leave', 'On leave today', 'amber', onLeave.length, leaves.isLoading ? undefined : onLeave, leaveText),
+        dropCard('travel', 'Travel this week', 'violet', travelWeek.length, travels.isLoading ? undefined : travelWeek, tripText),
+      ]} />
       <Panel title="Attendance today" sub={`${present} of ${total} present (${pct}%)`}>
         <div style={{ display: 'flex', gap: 24, marginBottom: 12 }}>
           <span>On leave <b className="mono">{onLeave.length}</b></span>
@@ -605,12 +624,12 @@ function DirectorTravelLogTab({ showBookings = true }) {
           {TRAVEL_PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select>
       </div>
-      <div className="kpi-grid cols-4">
-        <KpiCard label={`Records ${periodLabel}`} value={quarterTrips.length} accent="blueprint" />
-        <KpiCard label="Upcoming" value={upcoming.length} accent="teal" />
-        <KpiCard label={`Travel spend (${periodLabel})`} value={fmtSpend(spendQtr)} accent="copper" />
-        <KpiCard label="Avg. cost / trip" value={fmtSpend(avgCost)} accent="violet" />
-      </div>
+      <KpiDropGrid cards={[
+        dropCard('records', `Records ${periodLabel}`, 'blueprint', quarterTrips.length, q.isLoading ? undefined : quarterTrips, tripText, 'No trips'),
+        dropCard('upcoming', 'Upcoming', 'teal', upcoming.length, q.isLoading ? undefined : upcoming, tripText, 'No trips'),
+        dropCard('spend', `Travel spend (${periodLabel})`, 'copper', fmtSpend(spendQtr), q.isLoading ? undefined : quarterTrips.filter((r) => spendOf(r) !== 0), spendText, 'No spend'),
+        dropCard('avg', 'Avg. cost / trip', 'violet', fmtSpend(avgCost), q.isLoading ? undefined : quarterTrips, spendText, 'No trips'),
+      ]} />
       {showBookings && <TravelBookingLog readOnly embedded />}
       <Panel>
         {q.isLoading ? (
@@ -2190,16 +2209,18 @@ function HrReportsTab() {
     .map((e) => (e.dateOfJoining ? (now - new Date(e.dateOfJoining).getTime()) / (365.25 * 86400000) : null))
     .filter((t) => t != null && !Number.isNaN(t) && t >= 0);
   const avgTenure = tenures.length > 0 ? tenures.reduce((s, t) => s + t, 0) / tenures.length : 0;
-  const exitedYtd = items.filter((e) => {
+  const exitedRows = items.filter((e) => {
     const s = String(e.status ?? '').toLowerCase();
     if (!['exited', 'relieved', 'resigned', 'terminated', 'inactive'].includes(s)) return false;
     const lv = e.leavingDate ? new Date(e.leavingDate).getFullYear() : null;
     return lv == null || lv === year;
-  }).length;
+  });
+  const exitedYtd = exitedRows.length;
   const attrition = total > 0 ? (exitedYtd / total) * 100 : 0;
-  const openPositions = (recruits.data?.items ?? [])
-    .filter((r) => ['Submitted', 'Under Review'].includes(r.status))
-    .reduce((s, r) => s + (Number(r.headcount) || 0), 0);
+  const openRequests = (recruits.data?.items ?? [])
+    .filter((r) => ['Submitted', 'Under Review'].includes(r.status));
+  const openPositions = openRequests.reduce((s, r) => s + (Number(r.headcount) || 0), 0);
+  const tenureOf = (e) => (e.dateOfJoining ? (now - new Date(e.dateOfJoining).getTime()) / (365.25 * 86400000) : -1);
 
   const byBranch = useMemo(() => {
     const m = new Map();
@@ -2260,11 +2281,11 @@ function HrReportsTab() {
   }
   return (
     <>
-      <div className="kpi-grid cols-3">
-        <KpiCard label="Average tenure" value={dir.isLoading ? '…' : `${avgTenure.toFixed(1)} yrs`} accent="blueprint" />
-        <KpiCard label="Attrition (ytd)" value={dir.isLoading ? '…' : `${attrition.toFixed(1)}%`} accent="amber" />
-        <KpiCard label="Open positions" value={recruits.isLoading ? '…' : openPositions} accent="violet" />
-      </div>
+      <KpiDropGrid cards={[
+        dropCard('tenure', 'Average tenure', 'blueprint', dir.isLoading ? '…' : `${avgTenure.toFixed(1)} yrs`, dir.isLoading ? undefined : items.filter((e) => tenureOf(e) >= 0), (e) => `${personName(e)} · ${tenureOf(e).toFixed(1)} yrs`),
+        dropCard('attrition', 'Attrition (ytd)', 'amber', dir.isLoading ? '…' : `${attrition.toFixed(1)}%`, dir.isLoading ? undefined : exitedRows, empText, 'No exits this year'),
+        dropCard('positions', 'Open positions', 'violet', recruits.isLoading ? '…' : openPositions, recruits.isLoading ? undefined : openRequests, (r) => `${r.position ?? 'Position'} · ${r.department ?? '—'} · ${Number(r.headcount) || 0}`, 'No open positions'),
+      ]} />
       <Panel title="Headcount by branch">
         {dir.isLoading ? <EmptyState text="Loading…" /> : byBranch.length === 0 ? (
           <EmptyState text="No branch breakdown yet." />

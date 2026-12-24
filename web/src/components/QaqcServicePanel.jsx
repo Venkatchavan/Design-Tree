@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Panel from './Panel.jsx';
 import Tabs from './Tabs.jsx';
 import DataTable from './DataTable.jsx';
-import KpiCard from './KpiCard.jsx';
+import KpiDropGrid from './KpiDropGrid.jsx';
 import Field from './Field.jsx';
 import StatusPill from './StatusPill.jsx';
 import { discApi, serviceDashboardApi } from '../lib/functionsApi.js';
@@ -76,6 +76,11 @@ export default function QaqcServicePanel({ projectId, codes, dashboard, principa
   const additionalCount = visits.filter((v) => v.additionalVisit).length;
   const issueCount = visits.filter((v) => v.discrepancyFound).length;
   const visitById = new Map(visits.map((v) => [String(v._id), v]));
+  // Site visits are this project's own, so the dropdown rows do not link anywhere.
+  const visitCard = (key, label, accent, value, list) => ({
+    key, label, accent, value, empty: 'No visits',
+    rows: list.map((v, i) => ({ key: i, what: [v.visitId ?? 'Visit', v.visitType, fmtDashDate(v.date ?? v.createdAt, '2-digit')].filter(Boolean).join(' · ') })),
+  });
 
   const alerts = discrepancies
     .filter((x) => x.kind === 'Drawing' && x.siteVisit)
@@ -173,9 +178,13 @@ export default function QaqcServicePanel({ projectId, codes, dashboard, principa
         <>
           {/* 19 Dec 2026: the SPOC sees only the drawing-issues count. */}
           <div className={`kpi-grid ${role === 'coordinator' ? 'cols-1' : 'cols-3'}`} style={role === 'coordinator' ? { gridTemplateColumns: '1fr' } : undefined}>
-            {role !== 'coordinator' && <KpiCard label="No. of visits" value={visits.length} accent="blueprint" />}
-            {role !== 'coordinator' && <KpiCard label="Additional visits" value={additionalCount} accent="teal" />}
-            <KpiCard label="Drawing issues found" value={issueCount} accent="rust" />
+            <KpiDropGrid inline cards={[
+              ...(role !== 'coordinator' ? [
+                visitCard('visits', 'No. of visits', 'blueprint', visits.length, visitList),
+                visitCard('additional', 'Additional visits', 'teal', additionalCount, visitList.filter((v) => v.additionalVisit)),
+              ] : []),
+              visitCard('issues', 'Drawing issues found', 'rust', issueCount, visitList.filter((v) => v.discrepancyFound)),
+            ]} />
           </div>
           <Panel title="Recent site visits">
             <DataTable

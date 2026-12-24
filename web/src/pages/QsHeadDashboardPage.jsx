@@ -98,7 +98,8 @@ function Dashboard({ meta }) {
     { key: 'allotment', label: 'Work Allotment' },
     { key: 'checks', label: <>Work & Checks{awaiting > 0 && <span className="qsw-badge">{awaiting}</span>}</> },
     { key: 'pending', label: 'Pending & Follow-ups' },
-    { key: 'performance', label: 'Team Performance' },
+    // 24 Dec 2026: removed from the QS Head's own login; management still has it.
+    ...(meta.level === 'head' ? [] : [{ key: 'performance', label: 'Team Performance' }]),
     { key: 'coordination', label: 'Coordination & Documents' },
     { key: 'notifications', label: 'Notifications' },
   ];

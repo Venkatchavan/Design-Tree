@@ -5,7 +5,7 @@ import { designApi } from '../lib/phase4aApi.js';
 import { deliverablesApi, revisionsApi } from '../lib/workApi.js';
 import { rfiApi } from '../lib/functionsApi.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
@@ -65,7 +65,6 @@ function DirectorDesignView() {
   const openRfis = rfiRows.filter((r) => normStatus(r.status) === 'open');
   const closedRfis = rfiRows.filter((r) => normStatus(r.status) === 'closed');
   const submittedDels = delRows.filter((d) => normStatus(d.status) === 'submitted');
-  const pendingTd = submittedDels.length + openRfis.length;
   const periodStart = new Date(new Date().toISOString().slice(0, 10));
   periodStart.setDate(periodStart.getDate() - 30);
   const inPeriod = (v) => {
@@ -73,11 +72,6 @@ function DirectorDesignView() {
     const d = new Date(v);
     return !Number.isNaN(d.getTime()) && d >= periodStart;
   };
-  const closedPeriod =
-    rfiRows.filter((r) => normStatus(r.status) === 'closed' && inPeriod(r.updatedAt)).length +
-    revRows.filter((r) => normStatus(r.status) === 'cleared' && inPeriod(r.clearedAt ?? r.updatedAt)).length +
-    delRows.filter((d) => normStatus(d.status) === 'approved' && inPeriod(d.updatedAt)).length;
-
   const delPct = delRows.length > 0 ? Math.round((onTrackDels.length / delRows.length) * 100) : 0;
   const rfiPct = rfiRows.length > 0 ? Math.round((closedRfis.length / rfiRows.length) * 100) : 0;
 
@@ -91,24 +85,37 @@ function DirectorDesignView() {
     (r) => matchProject(projIdOf(r.project)) && (!fStage || String(r.stage ?? '').trim().toUpperCase() === fStage),
   );
 
-  const pendingItems = meetF.reduce((s, m) => {
-    const actions = Array.isArray(m.actions) ? m.actions : [];
-    return s + actions.filter((a) => !['completed', 'closed'].includes(normStatus(a.status))).length;
-  }, 0);
-  const rfiOpenF = rfiF.filter((r) => normStatus(r.status) === 'open').length;
-  const rfiClosedF = rfiF.filter((r) => normStatus(r.status) === 'closed').length;
-  const meetOnlineF = meetF.filter((m) => normStatus(m.mode) === 'online').length;
-  const meetOfflineF = meetF.length - meetOnlineF;
   const stageIdx = (s) => STAGE_ORDER[String(s ?? '').trim().toUpperCase()];
-  const revWithinF = revF.filter((r) => {
+  const withinStage = (r) => {
     const ri = stageIdx(r.stage);
     const pi = stageIdx(projectStageOf.get(projIdOf(r.project)));
     if (ri == null || pi == null) return true;
     return ri <= pi;
-  }).length;
-  const revAfterF = revF.length - revWithinF;
+  };
 
   const loadError = delsQ.error?.message ?? rfisQ.error?.message ?? revsQ.error?.message ?? meetsQ.error?.message ?? projectsQ.error?.message;
+
+  // Dropdown rows: the same records each number counts.
+  const card = (key, label, accent, list, what) => ({
+    key, label, accent, value: list.length, empty: 'Nothing to show',
+    rows: list.map((x, i) => ({ key: i, pid: x.project?._id ?? '', project: x.project?._id ? x.project : undefined, what: what(x) })),
+  });
+  const delName = (d) => [d.deliverable, d.stage].filter(Boolean).join(' · ') || 'Deliverable';
+  const rfiName = (r) => r.subject || r.description || r.rfiNo || 'RFI';
+  const revName = (r) => [r.drawing, r.revNo, r.details].filter(Boolean).join(' · ') || 'Revision';
+  const meetName = (m) => m.title || 'Meeting';
+  const closedList = [
+    ...rfiRows.filter((r) => normStatus(r.status) === 'closed' && inPeriod(r.updatedAt)).map((r) => ({ project: r.project, what: rfiName(r) })),
+    ...revRows.filter((r) => normStatus(r.status) === 'cleared' && inPeriod(r.clearedAt ?? r.updatedAt)).map((r) => ({ project: r.project, what: revName(r) })),
+    ...delRows.filter((d) => normStatus(d.status) === 'approved' && inPeriod(d.updatedAt)).map((d) => ({ project: d.project, what: delName(d) })),
+  ];
+  const tdList = [
+    ...submittedDels.map((d) => ({ project: d.project, what: delName(d) })),
+    ...openRfis.map((r) => ({ project: r.project, what: rfiName(r) })),
+  ];
+  const pendingActions = meetF.flatMap((m) => (Array.isArray(m.actions) ? m.actions : [])
+    .filter((a) => !['completed', 'closed'].includes(normStatus(a.status)))
+    .map((a) => ({ project: m.project, what: a.text || m.title || 'Action item' })));
 
   return (
     <div id="view-design-mgmt">
@@ -124,13 +131,13 @@ function DirectorDesignView() {
           they can be closed.
         </p>
       </Panel>
-      <div className="kpi-grid cols-5">
-        <KpiCard label="Deliverables tracked" value={delRows.length} accent="blueprint" />
-        <KpiCard label="On track / submitted" value={onTrackDels.length} accent="forest" />
-        <KpiCard label="RFIs / queries open" value={openRfis.length} accent="amber" />
-        <KpiCard label="Pending Technical Director action" value={pendingTd} accent="rust" />
-        <KpiCard label="Closed this period" value={closedPeriod} accent="teal" />
-      </div>
+      <KpiDropGrid cards={[
+        card('tracked', 'Deliverables tracked', 'blueprint', delRows, delName),
+        card('ontrack', 'On track / submitted', 'forest', onTrackDels, delName),
+        card('open', 'RFIs / queries open', 'amber', openRfis, rfiName),
+        card('td', 'Pending Technical Director action', 'rust', tdList, (x) => x.what),
+        card('closed', 'Closed this period', 'teal', closedList, (x) => x.what),
+      ]} />
       {loadError && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{loadError}</div>
       )}
@@ -160,13 +167,15 @@ function DirectorDesignView() {
           </select>
         </div>
         <div className="kpi-grid">
-          <KpiCard label="Pending items & follow-ups" value={pendingItems} accent="rust" />
-          <KpiCard label="RFIs open" value={rfiOpenF} accent="amber" />
-          <KpiCard label="RFIs closed" value={rfiClosedF} accent="forest" />
-          <KpiCard label="Meetings — online" value={meetOnlineF} accent="teal" />
-          <KpiCard label="Meetings — offline" value={meetOfflineF} accent="blueprint" />
-          <KpiCard label="Revisions — within stage" value={revWithinF} accent="forest" />
-          <KpiCard label="Revisions — after stage completion" value={revAfterF} accent="rust" />
+          <KpiDropGrid inline cards={[
+            card('pending', 'Pending items & follow-ups', 'rust', pendingActions, (x) => x.what),
+            card('rfi-open', 'RFIs open', 'amber', rfiF.filter((r) => normStatus(r.status) === 'open'), rfiName),
+            card('rfi-closed', 'RFIs closed', 'forest', rfiF.filter((r) => normStatus(r.status) === 'closed'), rfiName),
+            card('online', 'Meetings — online', 'teal', meetF.filter((m) => normStatus(m.mode) === 'online'), meetName),
+            card('offline', 'Meetings — offline', 'blueprint', meetF.filter((m) => normStatus(m.mode) !== 'online'), meetName),
+            card('within', 'Revisions — within stage', 'forest', revF.filter(withinStage), revName),
+            card('after', 'Revisions — after stage completion', 'rust', revF.filter((r) => !withinStage(r)), revName),
+          ]} />
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
           Filters apply where records carry that field: deliverables carry project and stage only;

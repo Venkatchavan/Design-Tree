@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { qaqcApi, qaqcFileUrl } from '../../lib/qaqcApi.js';
 import DataTable from '../DataTable.jsx';
 import KpiCard from '../KpiCard.jsx';
+import KpiDropGrid from '../KpiDropGrid.jsx';
 import Modal from '../Modal.jsx';
 import Panel from '../Panel.jsx';
 import Tabs from '../Tabs.jsx';
@@ -411,7 +412,11 @@ export default function QaqcLogWork() {
     <>
       <div className="kpi-grid cols-4">
         <KpiCard label="Visits logged" value={visits.length} accent="blueprint" onClick={() => setTab('visits')} />
-        <KpiCard label="Hours this month" value={Math.round(monthHours * 100) / 100} accent="teal" />
+        <KpiDropGrid inline cards={[{
+          key: 'hours', label: 'Hours this month', value: Math.round(monthHours * 100) / 100, accent: 'teal', empty: 'No hours logged this month',
+          rows: visits.filter((v) => dayValue(v.date).startsWith(month) && v.hoursSpent)
+            .map((v, i) => ({ key: i, what: `${v.visitId ?? 'Visit'} · ${dayValue(v.date)} · ${v.hoursSpent} h` })),
+        }]} />
         <KpiCard label="Returned for correction" value={visits.filter((v) => ['Returned', 'Info Requested'].includes(v.approvalStatus)).length} accent="rust" onClick={() => setTab('visits')} />
         <KpiCard label="Overdue follow-ups" value={counts.Overdue ?? 0} accent="amber" onClick={() => setTab('followups')} />
       </div>

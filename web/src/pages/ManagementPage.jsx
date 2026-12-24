@@ -14,7 +14,6 @@ import { bimApi, discApi, peerApi, rfiApi, visitsApi } from '../lib/functionsApi
 import { allowanceApi, travelApi } from '../lib/phase4bApi.js';
 import { revisionsApi } from '../lib/workApi.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
 import KpiDropGrid, { projectDropRows } from '../components/KpiDropGrid.jsx';
 import { RUNNING_PROJECT_STATUSES } from '../lib/projectSearch.js';
 import Tabs from '../components/Tabs.jsx';
@@ -25,6 +24,22 @@ import EmptyState from '../components/EmptyState.jsx';
 const money = (v) => `₹${Number(v ?? 0).toLocaleString('en-IN')}`;
 const arr = (v) => (Array.isArray(v) ? v : (v?.items ?? []));
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString() : '—');
+// Dropdown card: `list` holds the records behind `value`; without a list the card stays plain.
+function dropCard(key, label, accent, value, list, what, projectOf = (x) => x.project) {
+  return {
+    key, label, accent, value, empty: 'Nothing to show',
+    rows: list?.map((x, i) => {
+      const p = projectOf(x);
+      const pid = p?._id ?? p?.id;
+      return { key: i, pid: pid ?? '', project: pid ? p : undefined, what: what(x) };
+    }),
+  };
+}
+const personName = (e) => [e?.firstName, e?.lastName].filter(Boolean).join(' ') || e?.empId || 'Not recorded';
+const stageText = (r) => [r.service, r.stage].filter(Boolean).join(' · ') || 'Stage';
+const certText = (r) => `${r.category ?? 'Certificate'} · ${r.status ?? 'Requested'}`;
+const peerText = (r) => [r.discipline, r.status].filter(Boolean).join(' · ') || 'Peer review';
+const discText = (d) => d.issue ?? d.description ?? d.title ?? 'Discrepancy';
 
 export default function ManagementPage({ bootstrap, user, viewKey }) {
   void user;
@@ -662,6 +677,18 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
 
   const filterError = projects.error?.message ?? management.error?.message;
 
+  // ---- Rows behind the summary cards (dropdowns) ----
+  const projectOf = (x) => (x.project?._id ? x.project : projectById(String(x.project ?? '')));
+  const amountRows = (pick) => revRows.map((row) => ({ row, amount: pick(row) })).filter((x) => x.amount !== 0);
+  const amountText = (x) => `${x.row.name} · ${money(x.amount)}`;
+  const hrPeople = new Map([...hrAttendance, ...hrTravels].map((r) => r.employee).concat(hrEmployees).filter((e) => e?._id).map((e) => [String(e._id), e]));
+  const hrName = (id) => personName(hrPeople.get(id));
+  const hrAway = new Set([...hrPresent, ...hrOnTravel]);
+  const hrAbsentIds = hrEmployees.map((e) => String(e._id ?? e.id)).filter((id) => !hrAway.has(id));
+  const leaveOf = (status) => hrLeaves.filter((r) => String(r.status ?? '').toLowerCase() === status);
+  const leaveText = (r) => `${personName(r.employee)} · ${fmtDate(r.from)} – ${fmtDate(r.to)}`;
+  const visitText = (v) => [v.visitType ?? 'Visit', fmtDate(v.date ?? v.visitDate ?? v.createdAt), v.status].filter(Boolean).join(' · ');
+
   return (
     <div id="view-management">
       <ExtraHoursApprovals />
@@ -775,7 +802,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
               </select>
             </div>
             <div className="kpi-grid cols-4" style={{ marginBottom: 12 }}>
-              <KpiCard label="Revisions (filtered)" value={revFiltered.length} accent="teal" />
+              <KpiDropGrid inline cards={[dropCard('revisions', 'Revisions (filtered)', 'teal', revFiltered.length, revFiltered, (r) => `${r.item} · ${r.status}`, (r) => ({ _id: r.projectId, name: r.project }))]} />
             </div>
             {revisions.isLoading ? <EmptyState text="Loading revisions…" /> : revisions.isError ? (
               <div className="login-error" role="alert" style={{ display: 'block' }}>{revisions.error.message}</div>
@@ -862,9 +889,11 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'admin' && (
         <>
           <div className="kpi-grid cols-3">
-            <KpiCard label="Ready for billing" value={readyStages.length} accent="forest" />
-            <KpiCard label="Billing pending" value={revenue.isError ? '—' : money(totalContract - totalInvoiced)} accent="amber" />
-            <KpiCard label="Invoice raised" value={revenue.isError ? '—' : money(totalInvoiced)} accent="copper" />
+            <KpiDropGrid inline cards={[
+              dropCard('ready', 'Ready for billing', 'forest', readyStages.length, readyStages, stageText, projectOf),
+              dropCard('pending', 'Billing pending', 'amber', revenue.isError ? '—' : money(totalContract - totalInvoiced), revenue.isError ? undefined : amountRows((r) => Number(r.contract ?? 0) - Number(r.invoiced ?? 0)), amountText, (x) => x.row),
+              dropCard('raised', 'Invoice raised', 'copper', revenue.isError ? '—' : money(totalInvoiced), revenue.isError ? undefined : amountRows((r) => Number(r.invoiced ?? 0)), amountText, (x) => x.row),
+            ]} />
           </div>
           {revenue.isError && (
             <div className="login-error" role="alert" style={{ display: 'block' }}>
@@ -890,8 +919,10 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
           </Panel>
           <Panel title="Completion certificates">
             <div className="kpi-grid cols-2" style={{ marginBottom: 12 }}>
-              <KpiCard label="Received" value={certReceived.length} accent="forest" />
-              <KpiCard label="Requested" value={certRequested.length} accent="amber" />
+              <KpiDropGrid inline cards={[
+                dropCard('received', 'Received', 'forest', certReceived.length, certReceived, certText, projectOf),
+                dropCard('requested', 'Requested', 'amber', certRequested.length, certRequested, certText, projectOf),
+              ]} />
             </div>
             {certsQ.isLoading || certReqsQ.isLoading ? <EmptyState text="Loading…" /> : (certsQ.isError || certReqsQ.isError) ? (
               <div className="login-error" role="alert" style={{ display: 'block' }}>{(certsQ.error ?? certReqsQ.error)?.message}</div>
@@ -929,9 +960,11 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
         <>
           <div className="kpi-grid cols-4">
             <KpiDropGrid inline cards={[{ key: 'fin-total', label: 'Total projects', value: revRows.length, accent: 'blueprint', rows: projectDropRows(revRows) }]} />
-            <KpiCard label="Total contract value" value={money(totalContract)} accent="teal" />
-            <KpiCard label="Revenue till date" value={money(totalReceived)} accent="forest" />
-            <KpiCard label="Outstanding" value={money(totalContract - totalReceived)} accent="amber" />
+            <KpiDropGrid inline cards={[
+              dropCard('contract', 'Total contract value', 'teal', money(totalContract), amountRows((r) => Number(r.contract ?? 0)), amountText, (x) => x.row),
+              dropCard('received', 'Revenue till date', 'forest', money(totalReceived), amountRows((r) => Number(r.received ?? 0)), amountText, (x) => x.row),
+              dropCard('outstanding', 'Outstanding', 'amber', money(totalContract - totalReceived), amountRows((r) => Number(r.contract ?? 0) - Number(r.received ?? 0)), amountText, (x) => x.row),
+            ]} />
           </div>
           <Panel title="Branch-wise financial overview">
             <DataTable
@@ -1024,13 +1057,15 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'hr' && (
         <>
           <div className="kpi-grid cols-3">
-            <KpiCard label="Employees present today" value={hrPresent.length} accent="forest" />
-            <KpiCard label="Employees absent" value={hrAbsent} accent="amber" />
-            <KpiCard label="On travel" value={hrOnTravel.length} accent="teal" />
+            <KpiDropGrid inline cards={[
+              dropCard('present', 'Employees present today', 'forest', hrPresent.length, hrPresent, hrName),
+              dropCard('absent', 'Employees absent', 'amber', hrAbsent, hrAbsentIds.length === hrAbsent ? hrAbsentIds : undefined, hrName),
+              dropCard('travel', 'On travel', 'teal', hrOnTravel.length, hrOnTravel, hrName),
+            ]} />
           </div>
           <Panel title="Login hours" sub={`Saved work hours - ${from || 'all dates'} to ${to || 'latest saved date'} (IST) - Branch / Service / Stage filters apply`}><WorkReportStatus query={workEntries} />
             <div className="kpi-grid cols-2" style={{ marginBottom: 12 }}>
-              <KpiCard label="Total hours (filtered)" value={workEntries.isError || workEntries.isLoading ? '—' : hrHoursTotal} accent="blueprint" />
+              <KpiDropGrid inline cards={[dropCard('hours', 'Total hours (filtered)', 'blueprint', workEntries.isError || workEntries.isLoading ? '—' : hrHoursTotal, workEntries.isError || workEntries.isLoading ? undefined : hrHoursByEmployee, (r) => `${r.name} · ${hoursText(r.hours)}`)]} />
             </div>
             <DataTable
               columns={[
@@ -1056,9 +1091,11 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
           </Panel>
           <Panel title="Leave status">
             <div className="kpi-grid cols-3" style={{ marginBottom: 12 }}>
-              <KpiCard label="Approved" value={hrLeaveApproved} accent="forest" />
-              <KpiCard label="Pending" value={hrLeavePending} accent="amber" />
-              <KpiCard label="Rejected" value={hrLeaveRejected} accent="rust" />
+              <KpiDropGrid inline cards={[
+                dropCard('approved', 'Approved', 'forest', hrLeaveApproved, leaveOf('approved'), leaveText),
+                dropCard('pending', 'Pending', 'amber', hrLeavePending, leaveOf('pending'), leaveText),
+                dropCard('rejected', 'Rejected', 'rust', hrLeaveRejected, leaveOf('rejected'), leaveText),
+              ]} />
             </div>
             {leave.isLoading ? <EmptyState text="Loading…" /> : leave.isError ? (
               <div className="login-error" role="alert" style={{ display: 'block' }}>{leave.error.message}</div>
@@ -1095,10 +1132,12 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'travel' && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiCard label="People travelling" value={travelPeople} accent="blueprint" />
-            <KpiCard label="Advance taken" value={money(travelAdvanceTaken)} accent="teal" />
-            <KpiCard label="Bills claimed" value={money(travelBillsClaimed)} accent="copper" />
-            <KpiCard label="Local allowance" value={money(travelLocalAllowance)} accent="violet" />
+            <KpiDropGrid inline cards={[
+              dropCard('people', 'People travelling', 'blueprint', travelPeople, [...new Map(travelSummaryRows.map((r) => [String(r.employee?._id ?? r.employee ?? ''), r])).values()], (r) => personName(r.employee)),
+              dropCard('advance', 'Advance taken', 'teal', money(travelAdvanceTaken), travelSummaryRows.filter((r) => Number(r.advanceReceived ?? r.advanceRequested ?? 0) !== 0), (r) => `${personName(r.employee)} · ${fmtTripDates(r)} · ${money(r.advanceReceived ?? r.advanceRequested)}`),
+              dropCard('bills', 'Bills claimed', 'copper', money(travelBillsClaimed), travelSummaryRows.filter((r) => Number(r.actualExpense ?? 0) !== 0), (r) => `${personName(r.employee)} · ${fmtTripDates(r)} · ${money(r.actualExpense)}`),
+              dropCard('la', 'Local allowance', 'violet', money(travelLocalAllowance), arr(allowsQ.data?.items ?? allowsQ.data).filter((r) => String(r.reqType ?? '') === 'LA'), (r) => `${personName(r.employee)} · ${money(r.amount)}`),
+            ]} />
           </div>
           {(travel.isError && travel.error.status !== 403) && (
             <div className="login-error" role="alert" style={{ display: 'block' }}>{travel.error.message} <button onClick={() => travel.refetch()}>Retry travel requests</button></div>
@@ -1155,7 +1194,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
         <>
           <div className="kpi-grid cols-2" style={{ marginBottom: 12 }}>
             <KpiDropGrid inline cards={[{ key: 'ptl-roster', label: 'Roster projects', value: ptlHoursFiltered.length, accent: 'blueprint', rows: projectDropRows(projectsById(ptlHoursFiltered.map((r) => r.pid))) }]} />
-            <KpiCard label="Hours logged" value={addHours(...ptlHoursFiltered.map(r => r.hours))} accent="teal" />
+            <KpiDropGrid inline cards={[dropCard('ptl-hours', 'Hours logged', 'teal', addHours(...ptlHoursFiltered.map(r => r.hours)), ptlHoursFiltered.filter((r) => Number(r.hours)), (r) => `${hoursText(r.hours)} logged`, (r) => ({ _id: r.pid, name: r.name }))]} />
           </div>
           <Panel title="Hours spent on each project" sub="Saved project roster, including projects without work logs. Use the filters above.">
             <WorkReportStatus query={workEntries} />
@@ -1215,7 +1254,7 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
         <>
           <div className="kpi-grid cols-2" style={{ marginBottom: 12 }}>
             <KpiDropGrid inline cards={[{ key: 'bim-assigned', label: 'Assigned projects', value: bimScopeIds.length, accent: 'blueprint', rows: projectDropRows(projectsById(bimScopeIds)) }]} />
-            <KpiCard label="Hours logged" value={bimHoursTotal} accent="teal" />
+            <KpiDropGrid inline cards={[dropCard('bim-hours', 'Hours logged', 'teal', bimHoursTotal, bimHoursFiltered.filter((r) => r.hours), (r) => `${hoursText(r.hours)} logged`, (r) => ({ _id: r.pid, name: r.name }))]} />
           </div>
           <Panel title="Hours spent on each project" sub="Saved project roster, including projects without work logs. Use the filters above.">
             <WorkReportStatus query={workEntries} />
@@ -1296,9 +1335,11 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
         <>
           <div className="kpi-grid cols-4">
             <KpiDropGrid inline cards={[{ key: 'peer-total', label: 'Total projects', value: peerProjectCount, accent: 'blueprint', rows: projectDropRows(projectsById(peerRows.map((r) => r.project?._id ?? r.project))) }]} />
-            <KpiCard label="Reviewed" value={peerReviewed} accent="forest" />
-            <KpiCard label="Approvals given" value={peerApprovalsGiven} accent="teal" />
-            <KpiCard label="Pending reviews" value={peerPendingCount} accent="amber" />
+            <KpiDropGrid inline cards={[
+              dropCard('reviewed', 'Reviewed', 'forest', peerReviewed, peerRows.filter((r) => r.finalApproved || r.finalVerified || String(r.status ?? '') === 'Approved for Issue'), peerText, projectOf),
+              dropCard('approvals', 'Approvals given', 'teal', peerApprovalsGiven, peerRows.flatMap((r) => (Array.isArray(r.comments) ? r.comments : []).filter((c) => String(c.closureStatus ?? '') === 'Closed').map((c) => ({ project: r.project, text: c.text ?? c.comment ?? peerText(r) }))), (x) => x.text, projectOf),
+              dropCard('pending', 'Pending reviews', 'amber', peerPendingCount, peerRows.filter((r) => ['pending', 'overdue'].includes(String(r.status ?? '').toLowerCase())), peerText, projectOf),
+            ]} />
           </div>
           <Panel title="Client-wise project overview">
             {peers.isLoading ? <EmptyState text="Loading…" /> : peers.isError ? (
@@ -1324,10 +1365,15 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
       {tab === 'qaqc' && (
         <>
           <div className="kpi-grid cols-4">
-            <KpiCard label="Site visits" value={arr(visits.data).length} accent="blueprint" />
-            <KpiCard label="Open discrepancies" value={qaOpenDiscs.length} accent="rust" />
-            <KpiCard label="Closed discrepancies" value={qaClosedDiscs.length} accent="forest" />
-            <KpiCard label="Pending QA/QC actions" value={qaPendingActions} accent="amber" />
+            <KpiDropGrid inline cards={[
+              dropCard('visits', 'Site visits', 'blueprint', arr(visits.data).length, arr(visits.data), visitText, projectOf),
+              dropCard('open', 'Open discrepancies', 'rust', qaOpenDiscs.length, qaOpenDiscs, discText, projectOf),
+              dropCard('closed', 'Closed discrepancies', 'forest', qaClosedDiscs.length, qaClosedDiscs, discText, projectOf),
+              dropCard('actions', 'Pending QA/QC actions', 'amber', qaPendingActions, [
+                ...qaOpenDiscs.map((d) => ({ project: d.project, text: discText(d) })),
+                ...arr(visits.data?.items ?? visits.data).filter((v) => String(v.status ?? '') !== 'Approved').map((v) => ({ project: v.project, text: visitText(v) })),
+              ], (x) => x.text, projectOf),
+            ]} />
           </div>
           <Panel title="Site visits" sub="Use the Branch filter above">
             {visits.isLoading ? <EmptyState text="Loading…" /> : visits.isError ? (
@@ -1349,8 +1395,10 @@ export default function ManagementPage({ bootstrap, user, viewKey }) {
           </Panel>
           <Panel title="Discrepancies found">
             <div className="kpi-grid cols-2" style={{ marginBottom: 12 }}>
-              <KpiCard label="Construction-wise" value={qaOpenDiscs.filter((d) => String(d.kind ?? 'Construction') === 'Construction').length} accent="amber" />
-              <KpiCard label="Drawing-wise" value={qaOpenDiscs.filter((d) => String(d.kind ?? '') === 'Drawing').length} accent="rust" />
+              <KpiDropGrid inline cards={[
+                dropCard('construction', 'Construction-wise', 'amber', qaOpenDiscs.filter((d) => String(d.kind ?? 'Construction') === 'Construction').length, qaOpenDiscs.filter((d) => String(d.kind ?? 'Construction') === 'Construction'), discText, projectOf),
+                dropCard('drawing', 'Drawing-wise', 'rust', qaOpenDiscs.filter((d) => String(d.kind ?? '') === 'Drawing').length, qaOpenDiscs.filter((d) => String(d.kind ?? '') === 'Drawing'), discText, projectOf),
+              ]} />
             </div>
             {discs.isLoading ? <EmptyState text="Loading…" /> : discs.isError ? (
               <div className="login-error" role="alert" style={{ display: 'block' }}>{discs.error.message}</div>

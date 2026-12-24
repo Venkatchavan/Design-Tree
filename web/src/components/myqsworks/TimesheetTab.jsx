@@ -1,6 +1,6 @@
 // 22 Dec 2026: Timesheet tab (spec 4.6).
 import Panel from '../Panel.jsx';
-import KpiCard from '../KpiCard.jsx';
+import KpiDropGrid from '../KpiDropGrid.jsx';
 import { Bar, Loading } from '../qsworks/QsWorksCommon.jsx';
 import { addDays, fmt, todayKey, useQsList } from '../qsworks/qsWorksUtil.js';
 
@@ -18,6 +18,14 @@ function Bars({ rows }) {
   ));
 }
 
+// Entries behind an hours card, offered only when they add up to the card's figure.
+function hoursCard(key, label, hours, entries) {
+  return {
+    key, label, value: `${hours} h`, empty: 'No entries',
+    rows: total(entries) === hours ? entries.map((e) => ({ key: e._id, what: `${weekday(e.date)} · ${e.workNo} ${e.name} · ${e.hours} h` })) : undefined,
+  };
+}
+
 export default function TimesheetTab({ params, readOnly, onLog, onEdit }) {
   const q = useQsList('myTimesheet', params);
   const d = q.data;
@@ -30,10 +38,17 @@ export default function TimesheetTab({ params, readOnly, onLog, onEdit }) {
       {d && (
         <>
           <div className="mqw-stats">
-            <KpiCard label="Today" value={`${total(d.days.filter((x) => x.date === today))} h`} />
-            <KpiCard label="Last 7 days" value={`${total(d.days.slice(-7))} h`} />
-            <KpiCard label="Last 30 days" value={`${total(d.byProject)} h`} />
-            <KpiCard label="Works logged on (30 days)" value={new Set(d.entries.filter((e) => e.date >= since).map((e) => e.itemId)).size} />
+            <KpiDropGrid inline cards={[
+              hoursCard('today', 'Today', total(d.days.filter((x) => x.date === today)), d.entries.filter((e) => e.date === today)),
+              hoursCard('week', 'Last 7 days', total(d.days.slice(-7)), d.entries.filter((e) => e.date >= addDays(today, -6) && e.date <= today)),
+              hoursCard('month', 'Last 30 days', total(d.byProject), d.entries.filter((e) => e.date >= since)),
+              {
+                key: 'works', label: 'Works logged on (30 days)', empty: 'No entries',
+                value: new Set(d.entries.filter((e) => e.date >= since).map((e) => e.itemId)).size,
+                rows: [...new Map(d.entries.filter((e) => e.date >= since).map((e) => [e.itemId, e])).values()]
+                  .map((e) => ({ key: e.itemId, what: `${e.workNo} ${e.name} · ${e.project}` })),
+              },
+            ]} />
           </div>
           <div className="qsw-two-col">
             <section>

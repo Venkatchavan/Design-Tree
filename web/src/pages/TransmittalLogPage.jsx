@@ -8,7 +8,7 @@ import { employeesApi, meApi, projectsApi } from '../lib/api.js';
 import { teamsMineApi } from '../lib/workApi.js';
 import { spocApi } from '../lib/spocApi.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+
 import KpiDropGrid, { uniqueProjectRows } from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
@@ -133,6 +133,24 @@ function monthYearOf(items) {
   return d.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
 }
 
+// Dropdown rows for the summary cards: one per register entry.
+function entryRows(list, extra) {
+  return list.map((r, i) => ({
+    key: i, pid: r.project?._id ?? '', project: r.project?._id ? r.project : { name: r.project?.name ?? r.projectName },
+    what: [r.trNo, r.docType, fmtRegisterDate(r.date), extra?.(r)].filter(Boolean).join(' · '),
+  }));
+}
+const sheetRows = (list) => entryRows(list.filter((r) => Number(r.total ?? 0) !== 0), (r) => `${r.total} sheets`);
+function registerCards(rows, sheets, revisions, projects) {
+  const revised = rows.filter((r) => /^R[1-9]/.test(String(r.rev ?? '')));
+  return [
+    { key: 'transmittals', label: 'Transmittals', value: rows.length, accent: 'blueprint', empty: 'No entries', rows: entryRows(rows) },
+    { key: 'sheets', label: 'Sheets issued', value: sheets, accent: 'copper', empty: 'No entries', rows: sheetRows(rows) },
+    { key: 'projects', label: 'Projects', value: projects, accent: 'forest', rows: uniqueProjectRows(rows) },
+    { key: 'revisions', label: 'Revisions issued (R1+)', value: revisions, accent: 'violet', empty: 'No revisions', rows: entryRows(revised) },
+  ];
+}
+
 export default function TransmittalLogPage({ bootstrap }) {
   const roleKey = bootstrap?.role?.key ?? '';
   const isDirector = DIRECTOR_ROLES.has(roleKey);
@@ -194,12 +212,12 @@ export default function TransmittalLogPage({ bootstrap }) {
         <div className="page-title">Transmittal Log</div>
         <div className="page-sub">Company-wide historical register of printed and issued drawing transmittals.</div>
       </div>
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Transmittals" value={summary.transmittals ?? 0} accent="blueprint" />
-        <KpiCard label="Sheets issued" value={summary.sheets ?? 0} accent="copper" />
-        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: summary.projects ?? 0, accent: 'forest', rows: uniqueProjectRows(items) }]} />
-        <KpiCard label="Revisions issued" value={rows.filter((r) => /^R\s*\d+/i.test(r.rev ?? '')).length} accent="violet" />
-      </div>
+      <KpiDropGrid cards={[
+        { key: 'transmittals', label: 'Transmittals', value: summary.transmittals ?? 0, accent: 'blueprint', empty: 'No entries', rows: items.length === (summary.transmittals ?? 0) ? entryRows(items) : undefined },
+        { key: 'sheets', label: 'Sheets issued', value: summary.sheets ?? 0, accent: 'copper', empty: 'No entries', rows: items.reduce((s, r) => s + Number(r.total ?? 0), 0) === (summary.sheets ?? 0) ? sheetRows(items) : undefined },
+        { key: 'projects', label: 'Projects', value: summary.projects ?? 0, accent: 'forest', rows: uniqueProjectRows(items) },
+        { key: 'revisions', label: 'Revisions issued', value: rows.filter((r) => /^R\s*\d+/i.test(r.rev ?? '')).length, accent: 'violet', empty: 'No revisions', rows: entryRows(rows.filter((r) => /^R\s*\d+/i.test(r.rev ?? ''))) },
+      ]} />
       <Tabs tabs={REG_TABS} active={tab} onChange={setTab} />
       {tab === 'register' ? (
         <>
@@ -393,12 +411,7 @@ function AssignedRegisterView({ roleKey }) {
         Showing transmittals for your assigned projects only. Founding/Working Directors, the Executive Director, Admin/Billing and Associate/Technical Directors can see the complete company register.
       </p>
       <DrillNote drill={drill} onClear={() => setDrill(null)} />
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Transmittals" value={rows.length} accent="blueprint" />
-        <KpiCard label="Sheets issued" value={sheets} accent="copper" />
-        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: projectCount, accent: 'forest', rows: uniqueProjectRows(rows) }]} />
-        <KpiCard label="Revisions issued (R1+)" value={revisions} accent="violet" />
-      </div>
+      <KpiDropGrid cards={registerCards(rows, sheets, revisions, projectCount)} />
       <Panel title="Transmittal Log">
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--ink-muted)', marginBottom: 12, paddingLeft: 4 }}>
           <span>Date</span> · <span>Project</span> · <span>Dept</span> · <span>Print</span> · <span>Document Type</span> · <span>Service</span> · <span>Team</span> · <span>TR No.</span> · <span>Drawing</span> · <span>Sheets</span> · <span>Revision</span>
@@ -509,12 +522,7 @@ function DirectorRegisterView({ scoped = false, canLog = false, roleKey = '' }) 
           Showing transmittals for your assigned projects only. Founding/Working Directors, the Executive Director, Admin/Billing and Associate/Technical Directors can see the complete company register.
         </p>
       )}
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Transmittals" value={rows.length} accent="blueprint" />
-        <KpiCard label="Sheets issued" value={sheets} accent="copper" />
-        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: projects.size, accent: 'forest', rows: uniqueProjectRows(rows) }]} />
-        <KpiCard label="Revisions issued (R1+)" value={revisions} accent="violet" />
-      </div>
+      <KpiDropGrid cards={registerCards(rows, sheets, revisions, projects.size)} />
       <Panel title="Transmittal Log">
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--ink-muted)', marginBottom: 12, paddingLeft: 4 }}>
           <span>Date</span> · <span>Project</span> · <span>Dept</span> · <span>Print</span> · <span>Document Type</span> · <span>Service</span> · <span>Team</span> · <span>TR No.</span> · <span>Drawing</span> · <span>Sheets</span> · <span>Revision</span>
@@ -625,12 +633,7 @@ function HrTransmittalView() {
         <div className="page-title">Transmittal Log</div>
         <div className="page-sub">{`Your assigned projects · ${registerLabel} · ${projectCount} projects`}</div>
       </div>
-      <div className="kpi-grid cols-4">
-        <KpiCard label="Transmittals" value={rows.length} accent="blueprint" />
-        <KpiCard label="Sheets issued" value={sheets} accent="copper" />
-        <KpiDropGrid inline cards={[{ key: 'projects', label: 'Projects', value: projectCount, accent: 'forest', rows: uniqueProjectRows(rows) }]} />
-        <KpiCard label="Revisions issued (R1+)" value={revisions} accent="violet" />
-      </div>
+      <KpiDropGrid cards={registerCards(rows, sheets, revisions, projectCount)} />
       <Tabs tabs={HR_TABS} active={tab} onChange={setTab} />
       {tab === 'register' && (
       <Panel title={`${registerLabel} register`}>

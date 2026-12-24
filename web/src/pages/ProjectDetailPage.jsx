@@ -18,6 +18,8 @@ import Panel from '../components/Panel.jsx';
 import ClientRfiPanel from '../components/ClientRfiPanel.jsx';
 import DbrWorkflowPanel from '../components/DbrWorkflowPanel.jsx';
 import ProjectDirectoryPanel from '../components/ProjectDirectoryPanel.jsx';
+import CurrentProjectName from '../components/CurrentProjectName.jsx';
+import ProjectServicesPanel from '../components/ProjectServicesPanel.jsx';
 import { TeamAllocationPanel } from './MyCoordinationPage.jsx';
 import PeerReviewComments from '../components/PeerReviewComments.jsx';
 import AreaVarianceLog from '../components/AreaVarianceLog.jsx';
@@ -28,6 +30,7 @@ import ProjectDeliverables from '../components/ProjectDeliverables.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import ProjectServiceWorkspace, { SERVICE_TABS, empName, fmtDate, idOf } from '../components/ProjectServiceWorkspace.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
@@ -454,6 +457,13 @@ export default function ProjectDetailPage({ bootstrap }) {
     rows: revisions.filter((r) => manualStage(r.stage) === stage),
   }));
   const revisionSummary = summarizeRevisions(revisions, drawings, stages, project);
+  const madeAfterStage = (r) => summarizeRevisions([r], drawings, stages, project).after === 1;
+  // Dropdown card listing this project's own records, so rows do not link anywhere.
+  const listCard = (key, label, accent, list, what) => ({
+    key, label, accent, value: list.length, empty: 'Nothing to show',
+    rows: list.map((x, i) => ({ key: i, what: what(x) })),
+  });
+  const revisionText = (r) => [r.stage, r.drawing, r.details].filter(Boolean).join(' · ') || 'Revision';
   const daysOpen = (v) => {
     const t = Date.parse(v);
     return Number.isNaN(t) ? '—' : Math.max(0, Math.floor((Date.now() - t) / DAY));
@@ -613,9 +623,11 @@ export default function ProjectDetailPage({ bootstrap }) {
 
       <div className="kpi-grid cols-4">
         <KpiCard label="Completion" value={project.completion != null ? `${project.completion}%` : '—'} accent="forest" />
-        <KpiCard label="Open flags" value={openRevisions.length} accent="rust" />
-        <KpiCard label="Revisions logged" value={revisions.length} accent="violet" />
-        <KpiCard label="Drawings submitted" value={drawings.length} accent="blueprint" />
+        <KpiDropGrid inline cards={[
+          listCard('flags', 'Open flags', 'rust', openRevisions, revisionText),
+          listCard('logged', 'Revisions logged', 'violet', revisions, revisionText),
+          listCard('drawings', 'Drawings submitted', 'blueprint', drawings, (d) => [d.drawingNo, d.title, d.rev].filter(Boolean).join(' · ') || 'Drawing'),
+        ]} />
       </div>
 
       <Panel title="Project details">
@@ -705,6 +717,9 @@ export default function ProjectDetailPage({ bootstrap }) {
         </Panel>
       )}
 
+      {/* 24 Dec 2026: Admin adds services with their dates here (moved from Coordination). */}
+      {isAdmin && <ProjectServicesPanel projectId={id} />}
+
       <BimSection project={project} />
 
       {isAdmin ? (
@@ -742,11 +757,11 @@ export default function ProjectDetailPage({ bootstrap }) {
             </div>
           ) : (
             <>
-              <div className="kpi-grid cols-3">
-                <KpiCard label="Total revisions" value={revisionSummary.total} accent="violet" />
-                <KpiCard label="Within a stage" value={revisionSummary.within} accent="blueprint" />
-                <KpiCard label="After stage completed" value={revisionSummary.after} accent="rust" />
-              </div>
+              <KpiDropGrid cards={[
+                listCard('total', 'Total revisions', 'violet', revisions, revisionText),
+                listCard('within', 'Within a stage', 'blueprint', revisions.filter((r) => !madeAfterStage(r)), revisionText),
+                listCard('after', 'After stage completed', 'rust', revisions.filter(madeAfterStage), revisionText),
+              ]} />
               <section style={{ marginTop: 20 }}>
                 <div className="section-label">Stage-wise revisions</div>
                 <p style={{ color: 'var(--ink-muted)', fontSize: 13 }}>
@@ -782,7 +797,6 @@ export default function ProjectDetailPage({ bootstrap }) {
             </>
           )}
         </Panel>
-        {/* 21 Dec 2026: areas are entered in the "Project Area Variance" menu; this is the log. */}
         <AreaVarianceLog dashboard={serviceDashboards.find((d) => d.service === 'QS')} />
         </>
       ) : (
@@ -932,6 +946,7 @@ export default function ProjectDetailPage({ bootstrap }) {
             <Tabs tabs={DOCUMENT_TABS} active={documentsTab} onChange={setDocumentsTab} />
             {documentsTab === 'directory' && <>
               <div>{isSpoc && <SpocContacts key={id} project={project} />}</div>
+              {isSpoc && <CurrentProjectName projectId={id} />}
               <ProjectDirectoryPanel projectId={id} canAddMembers={isSpoc} canDownload />
             </>}
             {/* 13 Nov 2026: DBR workflow — TL enters / reviews and forwards, the SPOC

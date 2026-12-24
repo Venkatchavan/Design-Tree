@@ -1,48 +1,42 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { transmittalsApi } from '../lib/phase3Api.js';
+import { transmittalRegisterApi, transmittalsApi } from '../lib/phase3Api.js';
 import { projectsApi } from '../lib/api.js';
 import Panel from '../components/Panel.jsx';
 import KpiCard from '../components/KpiCard.jsx';
-import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
-import StatusPill from '../components/StatusPill.jsx';
 import Modal from '../components/Modal.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 
 const STATUSES = ['Pending', 'Prepared', 'Sent', 'Acknowledged', 'Returned for revision', 'Cancelled'];
 const RECIPIENTS = ['Client', 'Architect', 'PMC', 'Contractor', 'Authority', 'Other'];
 const METHODS = ['Portal', 'Email', 'Courier', 'Hand delivery', 'Transmittal'];
-const TABS = [
-  { key: 'log', label: 'Transmittal log' },
-  { key: 'drawings', label: 'TL drawing lists' },
-  { key: 'import', label: 'Import from Excel' },
-];
-
 function drawingOf(row) { return row.drawing ?? {}; }
 function projectName(row) { return drawingOf(row).project?.name ?? '—'; }
-function localDateInputValue() {
-  const date = new Date();
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
+const TL_COLUMNS = [
+  { key: 'date', label: 'Date', render: (r) => (r.date ? new Date(r.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—') },
+  { key: 'project', label: 'Project', render: (r) => r.project?.name ?? r.projectName ?? '—' },
+  { key: 'service', label: 'Service', render: (r) => r.service ?? '—' },
+  { key: 'trNo', label: 'TR no.', render: (r) => <span className="mono">{r.trNo ?? '—'}</span> },
+  { key: 'docType', label: 'Document type', render: (r) => r.docType ?? '—' },
+  { key: 'print', label: 'Print', render: (r) => r.print ?? '—' },
+  { key: 'rev', label: 'Rev', render: (r) => r.rev || '—' },
+  { key: 'qty', label: 'Qty', render: (r) => r.qty ?? 0 },
+  { key: 'sets', label: 'Sets', render: (r) => r.sets ?? 0 },
+  { key: 'total', label: 'Total', render: (r) => r.total ?? 0 },
+  { key: 'team', label: 'Team', render: (r) => r.team || '—' },
+];
 
 export default function AdminTransmittalPage() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState('log');
   const [search, setSearch] = useState('');
   const [project, setProject] = useState('');
   const [status, setStatus] = useState('');
-  const [selected, setSelected] = useState([]);
-  const [batchDate, setBatchDate] = useState(localDateInputValue);
   const [modalOpen, setModalOpen] = useState(false);
   const [issuedTo, setIssuedTo] = useState('Client');
   const [method, setMethod] = useState('Portal');
   const [remarks, setRemarks] = useState('');
   const [drawingId, setDrawingId] = useState('');
-  const [preview, setPreview] = useState(null);
-  const [fileName, setFileName] = useState('');
-  const [updateExisting, setUpdateExisting] = useState(false);
-  const [batchId, setBatchId] = useState('');
   const [importError, setImportError] = useState('');
 
   const projects = useQuery({ queryKey: ['projects-transmittal'], queryFn: () => projectsApi.list({}) });
@@ -54,6 +48,8 @@ export default function AdminTransmittalPage() {
     queryKey: ['tl-drawings', project],
     queryFn: () => transmittalsApi.drawings({ project }),
   });
+  const tlLog = useQuery({ queryKey: ['transmittal-register', 'admin'], queryFn: () => transmittalRegisterApi.list({}) });
+  const tlRows = (tlLog.data?.items ?? []).filter((r) => !project || String(r.project?._id ?? r.project) === project);
   const rows = log.data?.items ?? [];
   const drawingRows = drawings.data?.items ?? [];
   const create = useMutation({
@@ -67,19 +63,6 @@ export default function AdminTransmittalPage() {
   const changeStatus = useMutation({
     mutationFn: ({ id, next }) => transmittalsApi.setStatus(id, next),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['transmittals'] });
-      qc.invalidateQueries({ queryKey: ['tl-drawings'] });
-    },
-  });
-  const batchCreate = useMutation({
-    mutationFn: () => transmittalsApi.createFromDrawings({
-      drawingIds: selected,
-      date: batchDate,
-      remarks: remarks || undefined,
-    }),
-    onSuccess: () => {
-      setSelected([]);
-      setRemarks('');
       qc.invalidateQueries({ queryKey: ['transmittals'] });
       qc.invalidateQueries({ queryKey: ['tl-drawings'] });
     },
@@ -108,39 +91,11 @@ export default function AdminTransmittalPage() {
     e.preventDefault();
     create.mutate({ drawing: drawingId, issuedTo, method, remarks: remarks || undefined });
   }
-  async function handleFile(file) {
-    if (!file) return;
-    setFileName(file.name); setImportError(''); setBatchId('');
-    try { setPreview(await transmittalsApi.previewImport(file)); }
-    catch (err) { setPreview(null); setImportError(err.message); }
-  }
-  async function confirmImport() {
-    const rowsToImport = (preview?.rows ?? [])
-      .filter((r) => r.action === 'New' || (r.action === 'Update' && updateExisting))
-      .map((r) => ({ action: r.action, data: r.data, trNo: r.data.trNo || undefined, entryId: r.entryId }));
-    try {
-      const result = await transmittalsApi.confirmImport({ rows: rowsToImport, updateExisting, fileName });
-      setBatchId(result.batchId);
-      setImportError(`Imported ${result.created} new, updated ${result.updated}.`);
-      qc.invalidateQueries({ queryKey: ['transmittals'] });
-      qc.invalidateQueries({ queryKey: ['tl-drawings'] });
-    } catch (err) { setImportError(err.message); }
-  }
-  async function undoImport() {
-    try {
-      const result = await transmittalsApi.undoImport(batchId);
-      setImportError(`Import undone. ${result.restored} rows restored.`);
-      setBatchId('');
-      qc.invalidateQueries({ queryKey: ['transmittals'] });
-      qc.invalidateQueries({ queryKey: ['tl-drawings'] });
-    } catch (err) { setImportError(err.message); }
-  }
-
   return (
     <div id="view-admtransmittal">
       <div className="page-head">
         <div className="page-title">Transmittal</div>
-        <div className="page-sub">Admin · create and manage transmittals from drawing lists shared by Team Leads.</div>
+        <div className="page-sub">Admin · transmittal log.</div>
       </div>
       <div className="kpi-grid cols-5">
         <KpiCard label="Transmittal entries" value={rows.length} accent="blueprint" />
@@ -149,9 +104,6 @@ export default function AdminTransmittalPage() {
         <KpiCard label="Sent, awaiting acknowledgement" value={count('Sent')} accent="copper" />
         <KpiCard label="Acknowledged" value={count('Acknowledged')} accent="forest" />
       </div>
-      <Tabs tabs={TABS} active={tab} onChange={setTab} />
-
-      {tab === 'log' && (
         <Panel title="Transmittal log">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
             <input className="form-input" style={{ maxWidth: 250 }} placeholder="Search TR, drawing, title or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -166,87 +118,11 @@ export default function AdminTransmittalPage() {
           {log.isLoading ? <EmptyState text="Loading transmittals…" /> : <DataTable columns={columns} rows={rows} emptyText="No transmittal entries yet." />}
           {importError && <p style={{ color: 'var(--ink-muted)', marginTop: 10 }}>{importError}</p>}
         </Panel>
-      )}
-
-      {tab === 'drawings' && (
-        <>
-          <Panel title="Drawing lists shared by Team Leads" sub="Tick the drawings to send, then create their transmittal entries below. Drawings already in the log show their status.">
-            <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginBottom: 8 }}>Transmittals are issued only for drawings at GFC stage. Drawings at other stages are listed for reference but cannot be selected.</div>
-            <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginBottom: 12 }}>
-              <select className="filter-select" value={project} onChange={(e) => setProject(e.target.value)}><option value="">All projects</option>{(projects.data?.items ?? []).map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select>
-              <button className="approve-btn" type="button" onClick={() => setSelected(drawingRows.filter((d) => d.gfc && !d.transmitted).map((d) => d.id))}>Select all awaiting</button>
-              <button className="approve-btn" type="button" onClick={() => setSelected([])}>Clear selection</button>
-            </div>
-            <DataTable columns={[
-              { key: 'select', label: 'Select', render: (d) => d.gfc && !d.transmitted ? <input type="checkbox" aria-label={`Select ${d.drawingNo}`} checked={selected.includes(d.id)} onChange={(e) => setSelected((s) => e.target.checked ? (s.includes(d.id) ? s : [...s, d.id]) : s.filter((x) => x !== d.id))} /> : '—' },
-              { key: 'project', label: 'Project', render: (d) => d.project?.name ?? '—' },
-              { key: 'drawingNo', label: 'Drawing no.' },
-              { key: 'title', label: 'Title' },
-              { key: 'rev', label: 'Rev' },
-              { key: 'service', label: 'Service' },
-              { key: 'stage', label: 'Stage', render: (d) => <StatusPill status={d.gfc ? 'GFC' : 'Not at GFC stage'}>{d.stage ?? '—'}</StatusPill> },
-              { key: 'sharedBy', label: 'Shared by TL', render: (d) => d.sharedBy?.name ?? d.sharedBy ?? '—' },
-              { key: 'date', label: 'Date shared', render: (d) => d.date ? new Date(d.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : '—' },
-              { key: 'transmitted', label: 'Transmittal status', render: (d) => d.transmittal ? `${d.transmittal.status} ${d.transmittal.trNo}` : d.gfc ? 'Awaiting transmittal' : 'Not at GFC stage' },
-            ]} rows={drawingRows} emptyText="No drawings have been shared by Team Leads yet." />
-          </Panel>
-
-          <Panel title="Create transmittal from selected drawings" sub={selected.length === 0 ? 'No drawings selected' : `${selected.length} drawing(s) selected`}>
-            <div className="field-grid">
-              <div className="form-row">
-                <label className="form-label">Transmittal no.</label>
-                <div className="form-input" style={{ color: 'var(--ink-muted)' }}>Auto-generated (one per project & recipient)</div>
-              </div>
-              <div className="form-row">
-                <label className="form-label" htmlFor="tl-batch-date">Date</label>
-                <input id="tl-batch-date" type="date" className="form-input" value={batchDate} onChange={(e) => setBatchDate(e.target.value)} />
-              </div>
-              <div className="form-row">
-                <label className="form-label">Issued to</label>
-                <div className="form-input" style={{ color: 'var(--ink-muted)' }}>Use each drawing's recipient</div>
-              </div>
-              <div className="form-row">
-                <label className="form-label">Method</label>
-                <div className="form-input" style={{ color: 'var(--ink-muted)' }}>Use each drawing's method</div>
-              </div>
-              <div className="form-row" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label" htmlFor="tl-batch-remarks">Remarks</label>
-                <input id="tl-batch-remarks" className="form-input" value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Optional note carried to every entry" />
-              </div>
-            </div>
-            <button className="btn-primary" type="button" disabled={batchCreate.isPending || selected.length === 0} onClick={() => batchCreate.mutate()}>
-              {batchCreate.isPending ? 'Creating…' : 'Create transmittal entries'}
-            </button>
-            {batchCreate.isError && <div className="login-error" role="alert" style={{ display: 'block', marginTop: 10 }}>{batchCreate.error.message}</div>}
-            {batchCreate.isSuccess && <p style={{ color: 'var(--forest-dark)', marginTop: 10 }}>Transmittal entries created. The Team Lead notification was recorded.</p>}
-          </Panel>
-        </>
-      )}
-
-      {tab === 'import' && (
-        <Panel title="Import from Excel">
-          <p style={{ color: 'var(--ink-muted)', marginBottom: 12 }}>Choose an .xlsx or .csv file. Review row validation before importing. Exported workbooks contain Transmittal Log, TL drawing list and Lists sheets.</p>
-          <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => handleFile(e.target.files?.[0])} />
-          {importError && <p role="status" style={{ margin: '12px 0', color: importError.includes('Imported') || importError.includes('undone') ? 'var(--forest-dark)' : 'var(--rust-dark)' }}>{importError}</p>}
-          {preview && <>
-            <div style={{ marginTop: 14, marginBottom: 10 }}>
-              <b>{fileName}</b> · {preview.rows.filter((r) => r.action === 'New').length} New · {preview.rows.filter((r) => r.action === 'Update').length} Update · {preview.rows.filter((r) => r.action === 'Unchanged').length} Unchanged · {preview.rows.filter((r) => r.action === 'Error').length} Error
-            </div>
-            <label className="form-label" style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}><input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} /> Apply updates to existing entries</label>
-            <DataTable columns={[
-              { key: 'row', label: 'Row' },
-              { key: 'action', label: 'Result', render: (r) => <StatusPill status={r.action}>{r.action}</StatusPill> },
-              { key: 'trNo', label: 'TR no.', render: (r) => r.data?.trNo || '(auto)' },
-              { key: 'drawing', label: 'Drawing', render: (r) => r.data?.drawingNo ?? '—' },
-              { key: 'reason', label: 'Validation / change note', render: (r) => r.reason ?? r.data?.correctedNote ?? '—' },
-            ]} rows={preview.rows} emptyText="No rows found in this sheet." />
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button type="button" className="btn-primary" disabled={preview.rows.every((r) => r.action !== 'New' && !(updateExisting && r.action === 'Update'))} onClick={confirmImport}>Confirm import</button>
-              {batchId && <button type="button" className="approve-btn" onClick={undoImport}>Undo this import</button>}
-            </div>
-          </>}
+        {/* 24 Dec 2026: only the log is kept; what the Team Leads log themselves is listed with it. */}
+        <Panel title="Transmittals logged by Team Leads">
+          {tlLog.isError && <div className="login-error" role="alert" style={{ display: 'block' }}>{tlLog.error.message}</div>}
+          <DataTable columns={TL_COLUMNS} rows={tlRows} emptyText={tlLog.isLoading ? 'Loading…' : 'No transmittals logged by Team Leads yet.'} />
         </Panel>
-      )}
 
       {modalOpen && <Modal title="Add transmittal" onClose={() => setModalOpen(false)}>
         <form onSubmit={submitCreate} className="field-grid" style={{ gap: '10px 12px', maxWidth: '100%', display: 'flex', flexWrap: 'wrap' }}>

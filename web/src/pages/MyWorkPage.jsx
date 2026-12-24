@@ -45,6 +45,7 @@ import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import FollowUpsAssignedToMe from '../components/FollowUpsAssignedToMe.jsx';
 
 const EMPTY_LIST = [];
@@ -69,6 +70,15 @@ function projLabel(p) {
   if (typeof p === 'string') return p;
   return p.name ?? p.code ?? '—';
 }
+// Summary-card dropdowns for the meetings tab: one row per counted record.
+const meetingCard = (key, label, accent, list) => ({
+  key, label, accent, value: list.length, empty: 'No meetings',
+  rows: list.map((m, i) => ({ key: i, pid: m.project?._id ?? '', project: m.project?._id ? m.project : undefined, what: `${m.title ?? 'Meeting'} · ${displayDate(m.date)}` })),
+});
+const actionCard = (key, label, accent, list) => ({
+  key, label, accent, value: list.length, empty: 'No action items',
+  rows: list.map((a, i) => ({ key: i, what: [a.text ?? 'Action item', a.meetingTitle, a.meetingProject].filter(Boolean).join(' · ') })),
+});
 function fmtDate(v) {
   if (!v) return '—';
   const d = new Date(v);
@@ -553,10 +563,10 @@ function MyMeetingsTab() {
   });
   const openActions = myActions.filter((a) => ['Pending', 'Open', 'In Progress'].includes(a.status));
   const overdueActions = openActions.filter((a) => isOverdueAction(a));
-  const attendedCount = log.filter((m) => {
+  const attended = log.filter((m) => {
     const att = (m.attendance ?? []).find((x) => mtgIdOf(x.employee) === String(myEmpId));
     return att?.present;
-  }).length;
+  });
 
   const [inviteFilter, setInviteFilter] = useState('all');
   const [logProject, setLogProject] = useState('');
@@ -599,14 +609,14 @@ function MyMeetingsTab() {
 
   return (
     <>
-      <div className="kpi-grid cols-6">
-        <KpiCard label="Today's meetings" value={todayMeetings.length} accent="blueprint" />
-        <KpiCard label="Upcoming meetings" value={upcoming.length} accent="teal" />
-        <KpiCard label="Pending responses" value={pendingResponses.length} accent={pendingResponses.length > 0 ? 'amber' : 'neutral'} />
-        <KpiCard label="Open action items" value={openActions.length} accent="violet" />
-        <KpiCard label="Overdue action items" value={overdueActions.length} accent={overdueActions.length > 0 ? 'rust' : 'neutral'} />
-        <KpiCard label="Meetings attended" value={attendedCount} accent="forest" />
-      </div>
+      <KpiDropGrid cards={[
+        meetingCard('today', "Today's meetings", 'blueprint', todayMeetings),
+        meetingCard('upcoming', 'Upcoming meetings', 'teal', upcoming),
+        meetingCard('responses', 'Pending responses', pendingResponses.length > 0 ? 'amber' : 'neutral', pendingResponses),
+        actionCard('open', 'Open action items', 'violet', openActions),
+        actionCard('overdue', 'Overdue action items', overdueActions.length > 0 ? 'rust' : 'neutral', overdueActions),
+        meetingCard('attended', 'Meetings attended', 'forest', attended),
+      ]} />
       {listQ.isError && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{listQ.error.message}</div>
       )}

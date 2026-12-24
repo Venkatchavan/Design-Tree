@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import { marketingApi } from '../lib/phase4aApi.js';
 import { docsApi, fileUrl } from '../lib/docsApi.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+
 import KpiDropGrid, { projectDropRows } from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
@@ -24,6 +24,14 @@ const TABS = [
   { key: 'collateral', label: 'Collateral requests' },
   { key: 'contacts', label: 'Contacts' },
 ];
+
+// A card drops down only when the loaded rows match its number (long lists arrive capped).
+function listCard(key, label, accent, value, rows, empty) {
+  return { key, label, accent, value, empty, rows: rows.length === value ? rows : undefined };
+}
+function contactDropRows(list) {
+  return list.map((c, i) => ({ key: i, what: [c.name, c.type, c.organization].filter(Boolean).join(' · ') }));
+}
 
 export default function MarketingPage({ bootstrap, user, viewKey }) {
   void user;
@@ -122,6 +130,7 @@ export default function MarketingPage({ bootstrap, user, viewKey }) {
   const contactRows = arr(contacts.data);
   const collateralRows = arr(collateral.data);
   const cs = contactsSummary.data ?? {};
+  const openCollateral = collateralRows.filter((c) => !['Done', 'Closed', 'Completed'].includes(String(c.status ?? '')));
 
   function openBrief(p) {
     setBriefForm({ highlights: '', testimonial: '', awards: '', description: '' });
@@ -191,14 +200,17 @@ export default function MarketingPage({ bootstrap, user, viewKey }) {
         </div>
       </div>
 
-      <div className="kpi-grid cols-6">
-        <KpiCard label="Portfolio projects" value={summary.total ?? portfolioRows.length} accent="blueprint" />
-        <KpiCard label="Completed" value={summary.completed ?? 0} accent="forest" />
-        <KpiCard label="Ongoing" value={summary.ongoing ?? portfolioRows.length} accent="teal" />
-        <KpiCard label="Marketing ready" value={summary.ready ?? 0} accent="copper" />
-        <KpiCard label="Total contacts" value={cs.total ?? contactRows.length} accent="violet" />
-        <KpiCard label="Collateral open" value={collateralRows.filter((c) => !['Done', 'Closed', 'Completed'].includes(String(c.status ?? ''))).length} accent="amber" />
-      </div>
+      <KpiDropGrid cards={[
+        listCard('portfolio', 'Portfolio projects', 'blueprint', summary.total ?? portfolioRows.length, projectDropRows(portfolioRows)),
+        listCard('completed', 'Completed', 'forest', summary.completed ?? 0, projectDropRows(portfolioRows.filter((x) => x.status === 'Completed'))),
+        listCard('ongoing', 'Ongoing', 'teal', summary.ongoing ?? portfolioRows.length, projectDropRows(portfolioRows.filter((x) => x.status !== 'Completed'))),
+        listCard('ready', 'Marketing ready', 'copper', summary.ready ?? 0, projectDropRows(portfolioRows.filter((x) => x.marketingReady))),
+        listCard('contacts', 'Total contacts', 'violet', cs.total ?? contactRows.length, contactDropRows(contactRows), 'No contacts'),
+        listCard('collateral', 'Collateral open', 'amber', openCollateral.length, openCollateral.map((c, i) => ({
+          key: i, pid: c.project?._id ?? '', project: c.project?._id ? c.project : undefined,
+          what: [c.type, c.details, c.status].filter(Boolean).join(' · ') || 'Request',
+        })), 'No open requests'),
+      ]} />
 
       {(portfolio.error || contactsSummary.error) && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>
@@ -544,7 +556,7 @@ function DirectorMarketingView() {
   const briefItem = brief.data?.item ?? null;
 
   const allRows = arr(allContacts.data);
-  const countBy = (t) => allRows.filter((c) => c.type === t).length;
+  const byType = (t) => allRows.filter((c) => c.type === t);
   const contactRows = arr(contacts.data);
 
   function exportContacts() {
@@ -644,13 +656,13 @@ function DirectorMarketingView() {
       )}
 
       <Panel title="Contacts database" sub="Clients, architects, contractors and government officials — download the full list as Excel">
-        <div className="kpi-grid cols-5">
-          <KpiCard label="Total contacts" value={allRows.length} accent="blueprint" />
-          <KpiCard label="Clients" value={countBy('Client')} accent="forest" />
-          <KpiCard label="Architects" value={countBy('Architect')} accent="teal" />
-          <KpiCard label="Contractors" value={countBy('Contractor')} accent="copper" />
-          <KpiCard label="Govt. officials" value={countBy('Government Official')} accent="violet" />
-        </div>
+        <KpiDropGrid cards={[
+          ['total', 'Total contacts', 'blueprint', allRows],
+          ['client', 'Clients', 'forest', byType('Client')],
+          ['architect', 'Architects', 'teal', byType('Architect')],
+          ['contractor', 'Contractors', 'copper', byType('Contractor')],
+          ['govt', 'Govt. officials', 'violet', byType('Government Official')],
+        ].map(([key, label, accent, list]) => listCard(key, label, accent, list.length, contactDropRows(list), 'No contacts'))} />
       </Panel>
 
       <Panel title="All contacts" sub={`${contactRows.length} of ${allRows.length} contacts shown`}>

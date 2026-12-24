@@ -46,7 +46,7 @@ const refuse = (status, message, extra) => { throw new Refused(status, message, 
 const handle = (fn) => async (req, res, next) => {
   try {
     const access = await areaAccess(req.user);
-    if (!access.allowed) return res.status(403).json({ message: 'You do not have access to Project Area & SFT.' });
+    if (!access.allowed) return res.status(403).json({ message: 'You do not have access to Project Area Variance.' });
     if (req.method !== 'GET' && access.readOnly) return res.status(403).json({ message: 'Your access is view only.' });
     return await fn({ req, res, access, userId: String(req.user.id) });
   } catch (err) {
@@ -135,6 +135,14 @@ export const state = handle(async (ctx) => {
     audit: history.map(shapeRecord),
     siteVisits: plain(siteVisits.map((v) => ({ _id: v._id, visitId: v.visitId, date: v.date, visitType: v.visitType, project: v.project }))),
   };
+  if (access.role === 'ptl') {
+    // Projects this Team Lead can open for area entry: their own, and those of their branch.
+    const rows = await Project.find({ status: { $nin: ['Completed', 'Cancelled'] }, $or: [{ _id: { $in: access.projectIds } }, ...(access.branch ? [{ branch: access.branch }] : [])] })
+      .select('name code jobNumber').sort({ name: 1 }).lean();
+    const setUp = new Map((await AreaConfig.find({ project: { $in: rows.map((p) => p._id) } }).select('project services').lean()).map((c) => [sid(c.project), c.services]));
+    body.startable = rows.filter((p) => !(known.has(sid(p)) && setUp.get(sid(p))?.includes(access.dept)))
+      .map((p) => ({ _id: sid(p), name: p.name, code: p.jobNumber || p.code, configured: setUp.has(sid(p)) }));
+  }
   if (access.role === 'admin') {
     const [unconfigured, people] = await Promise.all([
       Project.find({ _id: { $nin: ids } }).select('name code jobNumber').sort({ name: 1 }).lean(),
@@ -186,12 +194,20 @@ async function refuseRemoval(project, before, after) {
 
 export const saveConfig = handle(async (ctx) => {
   const { access, req, res } = ctx;
-  if (access.role !== 'admin') refuse(403, 'Only Admin configures project areas.');
+  if (!['admin', 'ptl'].includes(access.role)) refuse(403, 'Only Admin or a Team Lead sets up project areas.');
   if (!OID.test(req.params.projectId)) refuse(404, 'Project not found.');
   const project = req.params.projectId.toLowerCase();
   const body = parse(configSchema, req.body);
-  const [found, existing] = await Promise.all([Project.findById(project).select('name code jobNumber').lean(), AreaConfig.findOne({ project }).lean()]);
-  if (!found) refuse(404, 'Project not found.');
+  const [found, existing] = await Promise.all([Project.findById(project).select('name code jobNumber branch').lean(), AreaConfig.findOne({ project }).lean()]);
+  if (!found || (access.role === 'ptl' && !inScope(access, project) && (!access.branch || found.branch !== access.branch))) refuse(404, 'Project not found.');
+  // A Team Lead sets the towers and floors only where nobody has, or where they did it themselves;
+  // otherwise the saved structure stays and only their own service is added.
+  const joins = access.role === 'ptl' && existing && sid(existing.setupBy) !== sid(access.employee);
+  if (access.role === 'ptl') {
+    for (const k of ['deadlines', 'constructionDueDay', 'mandatory', 'qaqcLead']) delete body[k];
+    if (joins) for (const k of Object.keys(body)) delete body[k];
+    body.services = [...new Set([...(existing?.services ?? ['Structural']), access.dept])];
+  }
   const before = shapeConfig(existing ?? CONFIG_DEFAULTS);
   const merged = { ...before, ...body, deadlines: { ...before.deadlines, ...body.deadlines } };
   if (body.qaqcLead === '') merged.qaqcLead = null;
@@ -213,8 +229,9 @@ export const saveConfig = handle(async (ctx) => {
   const leads = await Employee.find({ _id: { $in: [before.qaqcLead, merged.qaqcLead].filter(Boolean) } }).select('firstName lastName empId').lean();
   const leadName = (v) => { const e = leads.find((x) => sid(x) === sid(v)); return e ? [e.firstName, e.lastName].filter(Boolean).join(' ') || e.empId : ''; };
   const changes = configChanges(before, merged, leadName);
-  if (existing && !changes.length) return res.json({ item: before });
-  const saved = await AreaConfig.findOneAndUpdate({ project }, { $set: merged }, { upsert: true, returnDocument: 'after' }).lean();
+  const opens = access.role === 'ptl' ? { $addToSet: { entryLeads: access.employee }, ...(!existing && { $setOnInsert: { setupBy: access.employee } }) } : {};
+  if (existing && !changes.length && !opens.$addToSet) return res.json({ item: before });
+  const saved = await AreaConfig.findOneAndUpdate({ project }, { $set: merged, ...opens }, { upsert: true, returnDocument: 'after' }).lean();
   await audit(ctx, { project, action: existing ? 'Configuration changed' : 'Configuration created', ref: found.jobNumber || found.code, changes });
   return res.json({ item: shapeConfig(saved) });
 });

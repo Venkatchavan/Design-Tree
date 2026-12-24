@@ -855,7 +855,7 @@ export async function reviewVisit(req, res, next) {
     await logVisit(visit, a, label, { fromStatus: from, toStatus: visit.approvalStatus, note: remarks });
     await visit.save();
     if (action === 'forward') {
-      await tell({ users: visit.forwardedTo.map(String), project: visit.project, except: a.userId, view: 'qaqc-specs', type: 'qaqc-forwarded', mail: true, title: `Inspection report forwarded for approval: ${projectLabel(project)}`, detail: `${visit.visitId} · forwarded by ${a.name}${remarks ? `: ${remarks}` : ''}` });
+      await tell({ users: visit.forwardedTo.map(String), project: visit.project, except: a.userId, view: 'qaqc-tl', type: 'qaqc-forwarded', mail: true, title: `Inspection report forwarded for approval: ${projectLabel(project)}`, detail: `${visit.visitId} · forwarded by ${a.name}${remarks ? `: ${remarks}` : ''}` });
     } else {
       const returned = action !== 'approve';
       await tell({

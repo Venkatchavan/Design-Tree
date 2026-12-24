@@ -6,7 +6,7 @@ import { deliverablesApi, revisionsApi } from '../../lib/workApi.js';
 import { rfiApi, visitsApi } from '../../lib/functionsApi.js';
 import { allowanceApi } from '../../lib/phase4bApi.js';
 import Panel from '../Panel.jsx';
-import KpiCard from '../KpiCard.jsx';
+import KpiDropGrid from '../KpiDropGrid.jsx';
 import DataTable from '../DataTable.jsx';
 import StatusPill from '../StatusPill.jsx';
 import EmptyState from '../EmptyState.jsx';
@@ -56,7 +56,6 @@ export function DesignKpiRow() {
   const onTrack = delRows.filter((d) => ON_TRACK_STATUSES.includes(normStatus(d.status)));
   const openRfis = rfiRows.filter((r) => normStatus(r.status) === 'open');
   const submitted = delRows.filter((d) => normStatus(d.status) === 'submitted');
-  const pendingTd = submitted.length + openRfis.length;
 
   const periodStart = new Date(new Date().toISOString().slice(0, 10));
   periodStart.setDate(periodStart.getDate() - CLOSED_PERIOD_DAYS);
@@ -65,22 +64,32 @@ export function DesignKpiRow() {
     const d = new Date(v);
     return !Number.isNaN(d.getTime()) && d >= periodStart;
   };
-  const closedPeriod =
-    rfiRows.filter((r) => normStatus(r.status) === 'closed' && inPeriod(r.updatedAt)).length +
-    revRows.filter((r) => normStatus(r.status) === 'cleared' && inPeriod(r.clearedAt ?? r.updatedAt)).length +
-    delRows.filter((d) => normStatus(d.status) === 'approved' && inPeriod(d.updatedAt)).length;
+  // Dropdown rows: the same records each number counts.
+  const toRow = (what) => (x) => ({ project: x.project, what: what(x) });
+  const delRow = toRow((d) => [d.deliverable, d.stage].filter(Boolean).join(' · ') || 'Deliverable');
+  const rfiRow = toRow((r) => r.subject || r.description || r.rfiNo || 'RFI');
+  const revRow = toRow((r) => [r.drawing, r.revNo, r.details].filter(Boolean).join(' · ') || 'Revision');
+  const card = (key, label, accent, list) => ({
+    key, label, accent, value: list.length, empty: 'Nothing to show',
+    rows: list.map((x, i) => ({ key: i, pid: x.project?._id ?? '', project: x.project?._id ? x.project : undefined, what: x.what })),
+  });
+  const closedList = [
+    ...rfiRows.filter((r) => normStatus(r.status) === 'closed' && inPeriod(r.updatedAt)).map(rfiRow),
+    ...revRows.filter((r) => normStatus(r.status) === 'cleared' && inPeriod(r.clearedAt ?? r.updatedAt)).map(revRow),
+    ...delRows.filter((d) => normStatus(d.status) === 'approved' && inPeriod(d.updatedAt)).map(delRow),
+  ];
 
   const loadError = delsQ.error?.message ?? rfisQ.error?.message ?? revsQ.error?.message;
 
   return (
     <>
-      <div className="kpi-grid cols-5">
-        <KpiCard label="Deliverables tracked" value={delRows.length} accent="blueprint" />
-        <KpiCard label="On track / submitted" value={onTrack.length} accent="forest" />
-        <KpiCard label="RFIs / queries open" value={openRfis.length} accent="amber" />
-        <KpiCard label="Pending Technical Director action" value={pendingTd} accent="rust" />
-        <KpiCard label="Closed this period" value={closedPeriod} accent="teal" />
-      </div>
+      <KpiDropGrid cards={[
+        card('tracked', 'Deliverables tracked', 'blueprint', delRows.map(delRow)),
+        card('ontrack', 'On track / submitted', 'forest', onTrack.map(delRow)),
+        card('open', 'RFIs / queries open', 'amber', openRfis.map(rfiRow)),
+        card('td', 'Pending Technical Director action', 'rust', [...submitted.map(delRow), ...openRfis.map(rfiRow)]),
+        card('closed', 'Closed this period', 'teal', closedList),
+      ]} />
       {loadError && (
         <div className="login-error" role="alert" style={{ display: 'block' }}>{loadError}</div>
       )}

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Tabs from '../components/Tabs.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import MyWorksTab from '../components/myqsworks/MyWorksTab.jsx';
 import MyProjectsTab from '../components/myqsworks/MyProjectsTab.jsx';
 import TimesheetTab from '../components/myqsworks/TimesheetTab.jsx';
@@ -13,9 +13,9 @@ import LogWorkDialog from '../components/myqsworks/LogWorkDialog.jsx';
 import SubmitDialog from '../components/myqsworks/SubmitDialog.jsx';
 import ExplainDelayDialog from '../components/myqsworks/ExplainDelayDialog.jsx';
 import WorkDetailDialog from '../components/myqsworks/WorkDetailDialog.jsx';
-import { canLog } from '../components/myqsworks/workView.js';
+import { canLog, workLabel } from '../components/myqsworks/workView.js';
 import { HowItWorks, Loading } from '../components/qsworks/QsWorksCommon.jsx';
-import { useQsList } from '../components/qsworks/qsWorksUtil.js';
+import { CHECK_STATUSES, addDays, dayValue, todayKey, useQsList } from '../components/qsworks/qsWorksUtil.js';
 import '../components/qsworks/QsWorks.css';
 import '../components/myqsworks/MyQsWorks.css';
 
@@ -28,6 +28,17 @@ const CARDS = [
   ['waiting', 'Waiting for QS Head check', 'blueprint'],
   ['approved', 'Approved', 'forest'],
 ];
+// The works each card counts, by the same conditions as the server's figures.
+const isOpenWork = (i) => i.status !== 'Approved';
+const CARD_WORKS = {
+  open: isOpenWork,
+  due7: (i) => isOpenWork(i) && !!i.targetDate && dayValue(i.targetDate) >= todayKey() && dayValue(i.targetDate) <= addDays(todayKey(), 7),
+  overdue: (i) => isOpenWork(i) && i.overdue,
+  unexplained: (i) => isOpenWork(i) && i.delayUnexplained,
+  revise: (i) => i.status === 'Revise',
+  waiting: (i) => CHECK_STATUSES.includes(i.status),
+  approved: (i) => !isOpenWork(i),
+};
 const TABS = [
   { key: 'works', label: 'My Works' },
   { key: 'projects', label: 'My Projects' },
@@ -82,7 +93,14 @@ export default function MyQsWorksPage({ bootstrap }) {
       {d && (
         <>
           <div className="mqw-cards">
-            {CARDS.map(([key, label, accent]) => <KpiCard key={key} label={label} value={d.cards?.[key] ?? 0} accent={accent} />)}
+            <KpiDropGrid inline cards={CARDS.map(([key, label, accent]) => {
+              const value = d.cards?.[key] ?? 0;
+              const works = items.filter(CARD_WORKS[key]);
+              return {
+                key, label, accent, value, empty: 'No works',
+                rows: works.length === value ? works.map((i) => ({ key: i._id, pid: i.project?._id ?? '', project: i.project, what: workLabel(i) })) : undefined,
+              };
+            })} />
           </div>
           <div className="qsw-tabs"><Tabs tabs={TABS} active={tab} onChange={setTab} label="My QS Works" /></div>
           <HowItWorks key={tab} text={HOW[tab]} />
@@ -93,7 +111,7 @@ export default function MyQsWorksPage({ bootstrap }) {
           )}
           {tab === 'due' && <DueDatesTab items={items} onAction={onAction} />}
           {tab === 'notifications' && <NotificationsTab params={params} onAction={onAction} />}
-          {tab === 'performance' && <MyPerformanceTab params={params} />}
+          {tab === 'performance' && <MyPerformanceTab params={params} items={items} />}
         </>
       )}
       {itemId && !dialog && <WorkDetailDialog itemId={itemId} engineer={engineer} readOnly={readOnly} onClose={() => setItem('')} onAction={onAction} />}

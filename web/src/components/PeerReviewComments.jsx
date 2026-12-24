@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { peerReviewCommentsApi } from '../lib/peerReviewCommentsApi.js';
 import { day as dayOf, today as todayIst } from '../lib/stageTimeline.js';
 import Panel from './Panel.jsx';
-import KpiCard from './KpiCard.jsx';
+import KpiDropGrid from './KpiDropGrid.jsx';
 import StatusPill from './StatusPill.jsx';
 import Tabs from './Tabs.jsx';
 
@@ -192,7 +192,16 @@ export default function PeerReviewComments({ projectId, service }) {
   const today = todayIst();
   const inTab = useMemo(() => (q.data?.items ?? []).filter((c) => c.tab === tab), [q.data, tab]);
   const count = (s) => inTab.filter((c) => c.status === s).length;
-  const overdue = inTab.filter((c) => c.status !== 'Closed' && dayOf(c.target) < today).length;
+  const overdueRows = inTab.filter((c) => c.status !== 'Closed' && dayOf(c.target) < today);
+  const overdue = overdueRows.length;
+  const card = (label, value, accent, list) => ({
+    key: label, label, value, accent, empty: 'No comments',
+    rows: list.map((c) => ({
+      key: c._id, pid: c.project?._id ?? '', project: c.project?._id ? c.project : undefined,
+      what: [c.ref, c.title, c.status].filter(Boolean).join(' · ') || 'Comment',
+    })),
+  });
+  const statusCard = (label, status, accent) => card(label, count(status), accent, inTab.filter((c) => c.status === status));
   const projects = useMemo(() => [...new Map(inTab.map((c) => [String(c.project?._id ?? c.project), c.project?.name || c.project?.code || '—'])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [inTab]);
   const services = useMemo(() => [...new Set(inTab.map((c) => c.service))].sort(), [inTab]);
   const assignees = useMemo(() => [...new Map(inTab.flatMap((c) => (c.assignedTo ?? []).map((e) => [String(e._id), personName(e)]))).entries()].sort((a, b) => a[1].localeCompare(b[1])), [inTab]);
@@ -216,15 +225,17 @@ export default function PeerReviewComments({ projectId, service }) {
         <Tabs tabs={TABS} active={tab} onChange={(k) => { setTab(k); setShowForm(false); }} />
         {canCreate && showForm && <EntryForm key={tab} tab={tab} projectId={projectId} service={service} data={q.data} onDone={() => setShowForm(false)} />}
         <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', margin: '14px 0' }}>
-          <KpiCard label="Total comments" value={inTab.length} />
-          <KpiCard label="New" value={count('New')} accent="blueprint" />
-          <KpiCard label="Pending with Team" value={count('Pending with Team')} accent="amber" />
-          <KpiCard label="In progress" value={count('In Progress')} accent="blueprint" />
-          <KpiCard label="Addressed by team" value={count('Addressed by Team')} accent="forest" />
-          <KpiCard label="Resubmitted" value={count('Resubmitted to Peer Reviewer')} accent="blueprint" />
-          <KpiCard label="Further revision" value={count('Further Revision Required')} accent="rust" />
-          <KpiCard label="Closed" value={count('Closed')} accent="forest" />
-          <KpiCard label="Overdue" value={overdue} accent="rust" />
+          <KpiDropGrid inline cards={[
+            card('Total comments', inTab.length, undefined, inTab),
+            statusCard('New', 'New', 'blueprint'),
+            statusCard('Pending with Team', 'Pending with Team', 'amber'),
+            statusCard('In progress', 'In Progress', 'blueprint'),
+            statusCard('Addressed by team', 'Addressed by Team', 'forest'),
+            statusCard('Resubmitted', 'Resubmitted to Peer Reviewer', 'blueprint'),
+            statusCard('Further revision', 'Further Revision Required', 'rust'),
+            statusCard('Closed', 'Closed', 'forest'),
+            card('Overdue', overdue, 'rust', overdueRows),
+          ]} />
         </div>
         <div className="fu-filters">
           {!projectId && (

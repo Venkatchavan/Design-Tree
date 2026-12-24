@@ -22,6 +22,9 @@ const areaConfigSchema = new mongoose.Schema(
     qaqcLead: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', default: null },
     services: [{ type: String }],
     deadlines: { type: mongoose.Schema.Types.Mixed, default: () => ({ CD: {}, TD: {}, GFC: {} }) },
+    // 24 Dec 2026: Team Leads who opened this project for area entry themselves, and who set it up.
+    entryLeads: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Employee' }],
+    setupBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', default: null },
     constructionDueDay: { type: Number, default: 7, min: 1, max: 28 },
     mandatory: {
       drawingNo: { type: Boolean, default: true },

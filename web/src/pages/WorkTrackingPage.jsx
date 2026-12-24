@@ -28,6 +28,7 @@ import {
 } from '../lib/session.js';
 import Panel from '../components/Panel.jsx';
 import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
@@ -70,6 +71,13 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// Summary-card dropdown: one row per record behind the number.
+function dropCard(key, label, accent, value, list, what, empty) {
+  return {
+    key, label, accent, value, empty,
+    rows: list.map((x, i) => ({ key: i, pid: x.project?._id ?? '', project: x.project?._id ? x.project : undefined, what: what(x) })),
+  };
+}
 function weekStartISO() {
   const d = new Date();
   const day = (d.getDay() + 6) % 7;
@@ -150,10 +158,12 @@ function LogWorkTab({ projects, variant }) {
       return d && !Number.isNaN(d) && d >= start;
     });
     return {
+      rows: inWeek,
       count: inWeek.length,
       hours: inWeek.reduce((s, w) => s + (parseFloat(w.hours) || 0), 0),
     };
   }, [items]);
+  const weekText = (w) => [w.type, w.date ? String(w.date).slice(0, 10) : '', `${parseFloat(w.hours) || 0} h`].filter(Boolean).join(' · ');
 
   const save = useMutation({
     mutationFn: (body) => workEntriesApi.create(body),
@@ -193,9 +203,11 @@ function LogWorkTab({ projects, variant }) {
     <>
       <PendingLogoutCallout />
       <div className="kpi-grid cols-5">
-        <KpiCard label="Items logged (this week)" value={week.count} accent="blueprint" />
-        <KpiCard label="Hours (this week)" value={week.hours} accent="forest" />
-        <KpiCard label="Open revisions" value={openRevisions.length} accent="amber" />
+        <KpiDropGrid inline cards={[
+          dropCard('items', 'Items logged (this week)', 'blueprint', week.count, week.rows, weekText, 'No entries this week'),
+          dropCard('hours', 'Hours (this week)', 'forest', week.hours, week.rows.filter((w) => parseFloat(w.hours)), weekText, 'No hours this week'),
+          dropCard('revisions', 'Open revisions', 'amber', openRevisions.length, openRevisions, (r) => [r.stage, r.drawing, r.details].filter(Boolean).join(' · ') || 'Revision', 'No open revisions'),
+        ]} />
         {variant === 'qs' && (
           <KpiCard label="Pending settlements" value="—" accent="neutral" />
         )}
@@ -1377,18 +1389,21 @@ function PeerReview({ projects, employees, roleKey, user }) {
     let overdue = 0;
     let commentsOpen = 0;
     let finalPending = 0;
+    const lists = { pending: [], inprog: [], overdue: [], comments: [], finalPending: [] };
     for (const r of reviews) {
       const s = normStatus(r.status);
-      if (['pending', 'submitted', 'new', 'draft'].includes(s)) pending += 1;
-      if (['inprogress', 'in-progress', 'underreview', 'review', 'ongoing'].includes(s)) inprog += 1;
+      if (['pending', 'submitted', 'new', 'draft'].includes(s)) { pending += 1; lists.pending.push(r); }
+      if (['inprogress', 'in-progress', 'underreview', 'review', 'ongoing'].includes(s)) { inprog += 1; lists.inprog.push(r); }
       const due = r.dueDate ?? r.due;
-      if (due && !Number.isNaN(Date.parse(due)) && Date.parse(due) < now && !['closed', 'issued', 'approved', 'completed'].includes(s)) overdue += 1;
+      if (due && !Number.isNaN(Date.parse(due)) && Date.parse(due) < now && !['closed', 'issued', 'approved', 'completed'].includes(s)) { overdue += 1; lists.overdue.push(r); }
       commentsOpen += r.openComments ?? r.commentsOpen ?? 0;
-      if ((r.finalVerified || r.finalApproved) && !r.issuedAt) finalPending += 1;
-      else if (s === 'approved' && !r.issuedAt) finalPending += 1;
+      if (r.openComments ?? r.commentsOpen) lists.comments.push(r);
+      if ((r.finalVerified || r.finalApproved) && !r.issuedAt) { finalPending += 1; lists.finalPending.push(r); }
+      else if (s === 'approved' && !r.issuedAt) { finalPending += 1; lists.finalPending.push(r); }
     }
-    return { total: reviews.length, pending, inprog, overdue, commentsOpen, finalPending };
+    return { total: reviews.length, pending, inprog, overdue, commentsOpen, finalPending, lists };
   }, [reviews]);
+  const reviewText = (r) => [r.jobNo, r.stage, r.discipline, r.submission].filter(Boolean).join(' · ') || 'Peer review';
 
   const create = useMutation({
     mutationFn: (body) => peerApi.create(body),
@@ -1488,12 +1503,14 @@ function PeerReview({ projects, employees, roleKey, user }) {
           <>
             <InlineError error={listQ.isError ? listQ.error : null} />
             <div className="kpi-grid cols-5">
-              <KpiCard label="Total reviews" value={kpis.total} accent="blueprint" />
-              <KpiCard label="Pending" value={kpis.pending} accent="amber" />
-              <KpiCard label="In progress" value={kpis.inprog} accent="teal" />
-              <KpiCard label="Overdue" value={kpis.overdue} accent="rust" />
-              <KpiCard label="Comments open" value={kpis.commentsOpen} accent="violet" />
-              <KpiCard label="Final pending" value={kpis.finalPending} accent="neutral" />
+              <KpiDropGrid inline cards={[
+                dropCard('total', 'Total reviews', 'blueprint', kpis.total, reviews, reviewText, 'No reviews'),
+                dropCard('pending', 'Pending', 'amber', kpis.pending, kpis.lists.pending, reviewText, 'No reviews'),
+                dropCard('inprog', 'In progress', 'teal', kpis.inprog, kpis.lists.inprog, reviewText, 'No reviews'),
+                dropCard('overdue', 'Overdue', 'rust', kpis.overdue, kpis.lists.overdue, reviewText, 'No reviews'),
+                dropCard('comments', 'Comments open', 'violet', kpis.commentsOpen, kpis.lists.comments, (r) => `${reviewText(r)} · ${r.openComments ?? r.commentsOpen} open`, 'No open comments'),
+                dropCard('final', 'Final pending', 'neutral', kpis.finalPending, kpis.lists.finalPending, reviewText, 'No reviews'),
+              ]} />
             </div>
           </>
         )}

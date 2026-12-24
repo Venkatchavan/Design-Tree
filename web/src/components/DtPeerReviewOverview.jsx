@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { filterProjects } from '../lib/projectSearch.js';
 import { exportComments } from '../lib/dtPeerReviewExport.js';
 import Panel from './Panel.jsx';
-import KpiCard from './KpiCard.jsx';
+import KpiDropGrid from './KpiDropGrid.jsx';
 import StatusPill from './StatusPill.jsx';
 import EmptyState from './EmptyState.jsx';
 import {
@@ -205,9 +205,11 @@ export default function DtPeerReviewOverview({ mode = 'reviewer', packages, meta
 
       {has('severityPanel') && (
         <Panel title="Comment severity" sub="Open comments by severity">
-          <div className="kpi-grid cols-3">
-            {[...SEVERITIES, 'Unclassified'].map((s) => <KpiCard key={s} label={s} value={view.sev[s]} accent={SEV_TONE[s] === 'neutral' ? undefined : SEV_TONE[s]} />)}
-          </div>
+          <KpiDropGrid cols={3} cards={[...SEVERITIES, 'Unclassified'].map((s) => ({
+            key: s, label: s, value: view.sev[s], accent: SEV_TONE[s] === 'neutral' ? undefined : SEV_TONE[s], empty: 'No open comments',
+            rows: view.comments.filter((c) => c.state.open && (s === 'Unclassified' ? !SEVERITIES.includes(c.severity) : c.severity === s))
+              .map((c, i) => ({ key: i, what: [c.project, c.reviewItem || c.topic || c.stage].filter(Boolean).join(' · ') })),
+          }))} />
           <p className="dtpr-note">Structural safety, stability and seismic-performance issues are Critical; documentation and coordination issues are Minor. The review team sets severity on each comment.</p>
         </Panel>
       )}

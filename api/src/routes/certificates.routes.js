@@ -10,6 +10,7 @@ import {
   certificates,
   createCertificate,
   createCertRequest,
+  setCertRequestStatus,
   downloadCertificate,
   downloadTemplate,
   listTemplates,
@@ -46,6 +47,8 @@ router.get('/templates/:id/download', requireRole(...VIEWERS), downloadTemplate)
 
 router.get('/requests/all', requireRole(...VIEWERS), certRequests.list);
 router.post('/requests', (req,res,next) => req.user.role === 'admin_billing' ? next() : res.status(403).json({message:'Admin manages certificate requests and templates.'}), createCertRequest);
+
+router.patch('/requests/:id/status', (req,res,next) => req.user.role === 'admin_billing' ? next() : res.status(403).json({message:'Admin manages certificate requests and templates.'}), setCertRequestStatus);
 
 router.get('/', requireRole(...VIEWERS), certificates.list);
 router.post('/', (req,res,next) => req.user.role === 'admin_billing' ? next() : res.status(403).json({message:'Admin issues certificates.'}), createCertificate);

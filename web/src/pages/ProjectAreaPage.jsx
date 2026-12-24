@@ -14,6 +14,7 @@ import AreaSubmissionsTab from '../components/area/AreaSubmissionsTab.jsx';
 import AreaApprovalsTab from '../components/area/AreaApprovalsTab.jsx';
 import AreaAuditTab from '../components/area/AreaAuditTab.jsx';
 import AreaConfigTab from '../components/area/AreaConfigTab.jsx';
+import AreaStartPanel from '../components/area/AreaStartPanel.jsx';
 import AreaDialogs from '../components/area/AreaDialogs.jsx';
 import '../components/area/ProjectArea.css';
 
@@ -39,6 +40,8 @@ function Workspace({ state }) {
   const [subStatus, setSubStatus] = useState('All');
   const [dialog, setDialog] = useState(null);
   const [notice, setNotice] = useState('');
+  const [starting, setStarting] = useState(false);
+  const [enterFor, setEnterFor] = useState('');
   const tabsRef = useRef(null);
 
   useEffect(() => {
@@ -83,7 +86,7 @@ function Workspace({ state }) {
     projectName: (id) => project(id)?.name ?? '—',
     projectCode: (id) => project(id)?.code ?? '',
     projectLabel: (id) => [project(id)?.name ?? '—', project(id)?.code].filter(Boolean).join(' · '),
-    open: setDialog,
+    open: (next) => { setEnterFor(''); setDialog(next); },
     notify: setNotice,
     setFilter,
     setTab,
@@ -100,6 +103,10 @@ function Workspace({ state }) {
       target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
+
+  // After a Team Lead opens a project, its entry form opens as soon as the project is in the list.
+  const started = (id) => { setStarting(false); setFilters({ ...BLANK_FILTERS, project: id }); setEnterFor(id); };
+  const shownDialog = dialog ?? (allProjects.includes(enterFor) ? { type: 'entryForm' } : null);
 
   let waiting = 0;
   if (access.approves.length) {
@@ -130,6 +137,7 @@ function Workspace({ state }) {
         {toast}
         {access.role === 'admin'
           ? <AreaConfigTab ctx={ctx} setup />
+          : access.role === 'ptl' ? <AreaStartPanel ctx={ctx} onStarted={started} />
           : <Panel><div className="pas-empty">No project areas are set up for you yet.</div></Panel>}
       </>
     );
@@ -167,8 +175,11 @@ function Workspace({ state }) {
           </select>
         </label>
         <div className="pas-grow" />
+        {access.role === 'ptl' && !starting && <button type="button" className="approve-btn" onClick={() => setStarting(true)}>Another project</button>}
         {canAdd && <button type="button" className="btn-primary" onClick={() => setDialog({ type: 'entryForm' })}>{access.role === 'admin' ? 'Add CD area' : 'Add area entry'}</button>}
       </div>
+
+      {starting && <AreaStartPanel ctx={ctx} onStarted={started} onClose={() => setStarting(false)} />}
 
       <div className="pas-kpis" role="group" aria-label="Summary counts">
         {areaKpis(ctx).map((c) => (
@@ -181,7 +192,7 @@ function Workspace({ state }) {
       </div>
 
       <div ref={tabsRef} className="pas-tabs">
-        <Tabs tabs={tabs} active={activeTab} onChange={(key) => { setSubStatus('All'); setTab(key); }} label="Project Area & SFT sections" />
+        <Tabs tabs={tabs} active={activeTab} onChange={(key) => { setSubStatus('All'); setTab(key); }} label="Project Area Variance sections" />
         {activeTab === 'overview' && <AreaOverviewTab ctx={ctx} />}
         {activeTab === 'variation' && <AreaVariationsTab ctx={ctx} stage={vstage} onStage={setVstage} />}
         {activeTab === 'register' && <AreaRegisterTab ctx={ctx} reg={reg} setReg={setReg} />}
@@ -192,7 +203,7 @@ function Workspace({ state }) {
       </div>
 
       {toast}
-      {dialog && <AreaDialogs ctx={ctx} dialog={dialog} onClose={() => setDialog(null)} />}
+      {shownDialog && <AreaDialogs ctx={ctx} dialog={shownDialog} onClose={() => { setDialog(null); setEnterFor(''); }} />}
     </>
   );
 }
@@ -206,7 +217,7 @@ export default function ProjectAreaPage({ bootstrap, viewKey = 'area-sft' }) {
   return (
     <div className="pas-root">
       <div className="page-head">
-        <div className="page-title">{def?.label ?? 'Project Area & SFT'}</div>
+        <div className="page-title">{def?.label ?? 'Project Area Variance'}</div>
         {sub && <div className="page-sub">{sub}</div>}
       </div>
       <ErrorLine error={error} />

@@ -12,7 +12,7 @@ import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import { departmentLabel } from '../lib/services.js';
 
 function toneFor(status) {
@@ -78,6 +78,21 @@ function fmtTimeIST(v) {
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+}
+// Summary-card dropdowns: each takes ready-made lines of text.
+function dropCard(key, label, accent, value, lines) {
+  return { key, label, accent, value, empty: 'Nothing to show', rows: lines?.map((what, i) => ({ key: i, what })) };
+}
+function peopleRows(ids, entries, signInRows) {
+  const names = new Map([
+    ...signInRows.map((r) => [String(r.employee._id ?? r.employee.id ?? r.employee), empName(r.employee)]),
+    ...entries.map((e) => [empKey(e), empName(e.employee)]),
+  ]);
+  return [...ids].map((id) => names.get(id) ?? '—');
+}
+function hourRows(entries, hoursByEmp) {
+  const names = new Map(entries.map((e) => [empKey(e), empName(e.employee)]));
+  return [...hoursByEmp].map(([id, hours]) => `${names.get(id) ?? '—'} · ${hoursText(hours)}`);
 }
 function useBootstrapProp(prop) {
   const q = useQuery({ queryKey: ['bootstrap'], queryFn: bootstrapApi, enabled: !prop });
@@ -148,10 +163,11 @@ export default function WorkProgressPage({ bootstrap: bootstrapProp }) {
   );
   // 27 Nov 2026: "Not logged in" — people of my team who have not signed in on
   // the selected date (team size minus today's sign-ins), for TL / PTL / ATD.
-  const notLoggedInCount = useMemo(() => {
+  const notLoggedIn = useMemo(() => {
     const signedIn = new Set(signInRows.map((r) => String(r.employee._id ?? r.employee.id ?? r.employee)));
-    return teamEmployees.filter((e) => !signedIn.has(String(e._id ?? e.id ?? ''))).length;
+    return teamEmployees.filter((e) => !signedIn.has(String(e._id ?? e.id ?? '')));
   }, [signInRows, teamEmployees]);
+  const notLoggedInCount = notLoggedIn.length;
 
   const totalHours = entries.reduce((s, e) => addHours(s,e.hours), 0);
   const empIds = useMemo(() => {
@@ -293,15 +309,12 @@ export default function WorkProgressPage({ bootstrap: bootstrapProp }) {
           <label className="form-label">Date</label>
           <input aria-label="Work progress date" type="date" className="form-input" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
-        <div className="kpi-grid cols-3">
-          <KpiCard label={`Total hours logged (${date}, IST)`} value={entriesQ.isLoading || entriesQ.isError ? '—' : hoursText(totalHours)} accent="blueprint" />
-          <KpiCard label="Employees logged in" value={entriesQ.isLoading || signInsQ.isLoading ? '…' : empIds.size} accent="forest" />
-          <KpiCard
-            label="Not logged in"
-            value={teamQ.isLoading || signInsQ.isLoading ? '…' : teamQ.isError || signInsQ.isError ? '—' : notLoggedInCount}
-            accent="rust"
-          />
-        </div>
+        <KpiDropGrid cards={[
+          dropCard('hours', `Total hours logged (${date}, IST)`, 'blueprint', entriesQ.isLoading || entriesQ.isError ? '—' : hoursText(totalHours), entriesQ.isLoading || entriesQ.isError ? undefined : hourRows(entries, hoursByEmp)),
+          dropCard('logged', 'Employees logged in', 'forest', entriesQ.isLoading || signInsQ.isLoading ? '…' : empIds.size, entriesQ.isLoading || signInsQ.isLoading ? undefined : peopleRows(empIds, entries, signInRows)),
+          dropCard('out', 'Not logged in', 'rust', teamQ.isLoading || signInsQ.isLoading ? '…' : teamQ.isError || signInsQ.isError ? '—' : notLoggedInCount,
+            teamQ.isLoading || signInsQ.isLoading || teamQ.isError || signInsQ.isError ? undefined : notLoggedIn.map(empName)),
+        ]} />
         {isLead && (
           <Panel title={`Logged in - ${date} (IST)`} sub="Team members who have signed in on this date">
             {signInsQ.isLoading ? (
@@ -370,10 +383,12 @@ export default function WorkProgressPage({ bootstrap: bootstrapProp }) {
       </div>
 
       <div className="kpi-grid">
-        <KpiCard label="Total hours" value={entriesQ.isLoading || entriesQ.isError ? '—' : hoursText(totalHours)} accent="blueprint" />
-        <KpiCard label="Employees logged in" value={empIds.size} accent="forest" />
-        <KpiCard label="Departments covered" value={departments.length} accent="amber" />
-        <KpiCard label={`No entry on ${date}`} value={noEntryToday.length} accent="rust" />
+        <KpiDropGrid inline cards={[
+          dropCard('hours', 'Total hours', 'blueprint', entriesQ.isLoading || entriesQ.isError ? '—' : hoursText(totalHours), entriesQ.isLoading || entriesQ.isError ? undefined : hourRows(entries, hoursByEmp)),
+          dropCard('logged', 'Employees logged in', 'forest', empIds.size, peopleRows(empIds, entries, signInRows)),
+          dropCard('departments', 'Departments covered', 'amber', departments.length, departments),
+          dropCard('missing', `No entry on ${date}`, 'rust', noEntryToday.length, noEntryToday.map((r) => `${r.member} · ${r.team}`)),
+        ]} />
       </div>
 
       <Tabs
