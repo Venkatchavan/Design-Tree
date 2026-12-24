@@ -10,14 +10,12 @@ import {
   visitDocumentAccess,
   addBriefPhotos,
   addEmployeeDoc,
-  addFinanceOccDocs,
   addVisitPhotos,
   billUpload,
   briefPhotosUpload,
   downloadStored,
   drawingProofUpload,
   employeeDocUpload,
-  financeOccUpload,
   setAllowanceBill,
   setDrawingProof,
   visitPhotosUpload,
@@ -78,16 +76,6 @@ router.post(
   (req, res, next) =>
     drawingProofUpload(req, res, (err) =>
       err ? next(err) : setDrawingProof(req, res, next),
-    ),
-);
-
-// Finance OCC bill / PO documents (PDF or image, up to 20 MB each).
-router.post(
-  '/finance-occ/:id/files',
-  (req,res,next)=>req.user.role==='finance'?next():res.status(403).json({message:'Finance manages these attachments.'}),
-  (req, res, next) =>
-    financeOccUpload(req, res, (err) =>
-      err ? next(err) : addFinanceOccDocs(req, res, next),
     ),
 );
 

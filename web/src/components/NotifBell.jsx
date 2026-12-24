@@ -53,6 +53,13 @@ function pathForLink(link, role) {
       return link.id ? `/qs/my-works?item=${link.id}` : '/qs/my-works';
     case 'qs-allocation':
       return '/qs-allocation';
+    case 'qaqc-tl':
+      return '/qaqc/team-lead';
+    // 24 Dec 2026: purchase order, bills and claims alerts.
+    case 'finance-po':
+      return link.id ? `/finance/purchase-orders?open=${link.id}` : '/finance/purchase-orders';
+    case 'finance-bills':
+      return link.id ? `/finance/travel-bills?open=${link.id}` : '/finance/travel-bills';
     case 'area-sft':
       return '/project-area';
     default:

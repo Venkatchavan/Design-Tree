@@ -45,7 +45,9 @@ export const ROLES = [
   { key: 'marketing', label: 'Marketing', designation: 'Marketing Lead', home: 'marketing' },
   { key: 'design_mgmt_head', label: 'Design Management Head', designation: 'Design Management Head', home: 'my-team' },
   { key: 'finance', label: 'Finance', designation: 'Finance Head', home: 'finance' },
-  { key: 'qaqc_head', label: 'QA/QC Specifications Head', designation: 'QA/QC Specifications Head', home: 'qaqc-specs' },
+  // 24 Dec 2026: runs Purchase Order Management or Travel, Bills & Reimbursements (per login, utils/financeAccess.js).
+  { key: 'finance_member', label: 'Finance Team', designation: 'Finance Executive', home: 'update-work-progress' },
+  { key: 'qaqc_head', label: 'QA/QC Specifications Head', designation: 'QA/QC Specifications Head', home: 'qaqc-tl' },
   { key: 'bim_head', label: 'BIM Head', designation: 'BIM Head', home: 'bim-head' },
   { key: 'gbs_head', label: 'GBS Head', designation: 'GBS Head', home: 'gbs-head' },
   { key: 'peer_review_head', label: 'Peer Review Head', designation: 'Peer Review Head', home: 'peer-dashboard' },
@@ -80,15 +82,16 @@ export const VIEWS = {
   'hr': { path: '/hr', label: 'HR', sub: 'Employee records and workforce administration', phase: 1 },
   'work-progress': { path: '/work-progress', label: 'Work Progress', sub: 'Organisation-wide daily activity', phase: 2 },
   'transmittal-log': { path: '/transmittals', label: 'Transmittal Log', sub: 'Company transmittal register', phase: 3 },
-  'transmittal': { path: '/admin/transmittals', label: 'Transmittal', sub: 'Admin · create and manage transmittals from TL drawing lists', phase: 3, adminOnly: true },
-  // 21 Dec 2026: Admin enters project areas here; the entries build the area variance log.
-  'area-variance': { path: '/admin/area-variance', label: 'Project Area Variance', sub: 'Enter project areas and view the area variance log', phase: 3, adminOnly: true },
+  'transmittal': { path: '/admin/transmittals', label: 'Transmittal', sub: 'Admin · transmittal log', phase: 3, adminOnly: true },
   'design-mgmt': { path: '/design-management', label: 'Design Management', sub: 'Coordination, deliverables and RFI tracking', phase: 4 },
   'marketing': { path: '/marketing', label: 'Marketing', sub: 'Portfolio, collateral requests and contacts', phase: 4 },
   'finance': { path: '/finance', label: 'Finance Dashboard', sub: 'Revenue, billing, cost and travel snapshot', phase: 3 },
   'finance-hub': { path: '/finance/hub', label: 'Finance', sub: 'Finance operations and revenue reports in one place', phase: 3 },
-  'finance-occ': { path: '/finance/occ', label: 'Finance Operation Control Center (OCC)', sub: 'DT Finance Operations Control Centre', phase: 3, via: 'finance-hub' },
-  'revenue-reports': { path: '/finance/revenue', label: 'Revenue & Financial Reports', sub: 'Service-wise and project-wise financial view', phase: 3, via: 'finance-hub' },
+  // 24 Dec 2026: the OCC is split into two dashboards; the two kept revenue reports have their own menu items.
+  'finance-po': { path: '/finance/purchase-orders', label: 'Purchase Order Management', sub: 'Raise, track and close purchase orders', phase: 3 },
+  'finance-bills': { path: '/finance/travel-bills', label: 'Travel, Bills & Reimbursements', sub: 'Employee travel, bill verification and reimbursement claims', phase: 3 },
+  'finance-project-report': { path: '/finance/project-wise-report', label: 'Project-wise Report', sub: 'Contract, billed and collected per project, with the stage-wise billed breakup', phase: 3 },
+  'finance-project-cost': { path: '/finance/project-cost', label: 'Project Cost & Performance', sub: 'Man-hours, cost, timeline and delays per project', phase: 3 },
   'billing-status': { path: '/finance/billing-status', label: 'Billing Status', sub: 'Live billing readiness by stage', phase: 3 },
   'qaqc-specs': { path: '/qaqc', label: 'QA/QC Specifications', sub: 'QA/QC overview and approvals', phase: 4 },
   'bim-head': { path: '/bim', label: 'BIM', sub: 'BIM overview and approvals', phase: 4 },
@@ -122,8 +125,9 @@ export const VIEWS = {
   'qaqc-tl': { path: '/qaqc/team-lead', label: 'QA/QC TL dashboard', sub: 'Site visits, observations, follow-ups and team performance', phase: 4 },
   'qs-head-dashboard': { path: '/qs/head', label: 'QS Head Dashboard', sub: 'BOQ requests, work allotment, checking and return to Structural Design', phase: 4 },
   // 22 Dec 2026: QS engineers' own works; Project Area & SFT module. Per login, the APIs check access.
+  'qs-revisions': { path: '/qs/revisions', label: 'Revisions', sub: 'Enter revision details and keep the revision log', phase: 4 },
   'my-qs-works': { path: '/qs/my-works', label: 'My QS Works', sub: 'The QS works allotted to me', phase: 4 },
-  'area-sft': { path: '/project-area', label: 'Project Area & SFT', sub: 'Concept, Tender, GFC and construction area in SFT, project-wise and service-wise', phase: 4 },
+  'area-sft': { path: '/project-area', label: 'Project Area Variance', sub: 'Concept, Tender, GFC and construction area in SFT, project-wise and service-wise', phase: 4 },
   'bim-tl': { path: '/bim/team-lead', label: 'BIM TL dashboard', sub: 'BIM allocation, tasks, review, issues and files', phase: 4 },
   'bim-engineer': { path: '/bim/my-dashboard', label: 'BIM dashboard', sub: 'My BIM projects, tasks, issues and documents', phase: 4 },
   'qs-allocation': { path: '/qs-allocation', label: 'QS Allocation', sub: 'Structural allocates projects to the QS Head with the stage and the work to be done', phase: 4 },
@@ -238,8 +242,6 @@ export const NAV_BY_ROLE = {
     { view: 'teams' },
     { view: 'branches' },
     { view: 'transmittal' },
-    { view: 'area-variance' },
-    { view: 'my-coordination', label: 'Coordination' },
     { view: 'admin-work-update' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
@@ -346,17 +348,26 @@ export const NAV_BY_ROLE = {
     { view: 'meetings' },
     { view: 'employee-support' },
   ],
+  // 24 Dec 2026: Finance Head. Travel Booking, Update Work Progress and the Finance hub are replaced by the items below.
   finance: [
     { view: 'finance' },
-    FINANCE_HUB_NAV,
+    { view: 'finance-po' },
+    { view: 'finance-bills' },
+    { view: 'finance-project-report' },
+    { view: 'finance-project-cost' },
     { view: 'billing-status' },
-    { view: 'travel-booking' },
-    { view: 'update-work-progress' },
     { view: 'leave-travel' },
   { view: 'my-meetings' },
   ],
+  // The purchase order or bills dashboard is added per login (navFor finance).
+  finance_member: [
+    { view: 'update-work-progress' },
+    { view: 'leave-travel' },
+    { view: 'my-meetings' },
+    { view: 'employee-support' },
+  ],
+  // 24 Dec 2026: QA/QC Specifications removed; My team (navFor qaqcLead) carries the Discrepancy log.
   qaqc_head: [
-    { view: 'qaqc-specs' },
     { view: 'dashboard', label: 'Dashboard' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
@@ -383,7 +394,7 @@ export const NAV_BY_ROLE = {
   ],
   qs_head: [
     { view: 'qs-head-dashboard' },
-    { view: 'work-tracking' },
+    { view: 'qs-revisions' },
     { view: 'update-work-progress' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
@@ -426,30 +437,37 @@ export const TRAVEL_WRITER_ROLES = ['receptionist'];
 
 // Nav with resolved labels/paths for a role. `traveller` adds the personal
 // Travel Booking entry for a non-manager who has saved bookings.
-export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false } = {}) {
-  let items = [...(NAV_BY_ROLE[role] ?? [])];
+export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false, financeTeam = null, financeDash = null } = {}) {
+  // 24 Dec 2026: QS team leads work from the QS engineers' menu.
+  let items = [...(NAV_BY_ROLE[role === 'team_lead' && qsMember && !qsHead ? 'qs' : role] ?? [])];
   // 15 Dec 2026: QA/QC TL, QS and BIM TL logins (per login, see utils/serviceLeads.js) get their
   // service dashboard first; the QA/QC TL and QS Head logins no longer list the Transmittal Log.
   if (qaqcLead || qsHead) items = items.filter((i) => i.view !== 'transmittal-log');
-  if (qaqcLead && !items.some((i) => i.view === 'qaqc-tl')) items.unshift({ view: 'qaqc-tl' });
+  if (qaqcLead && !items.some((i) => i.view === 'qaqc-tl')) items.unshift({ view: 'qaqc-tl', ...(role === 'qaqc_head' ? { label: 'My team' } : {}) });
   // 22 Dec 2026: the QS Head runs the QS Head Dashboard; QS engineers only have My QS Works.
   // Management (FD / WD / ED / DMH) reads the QS Head Dashboard.
   if (qsHead && !items.some((i) => i.view === 'qs-head-dashboard')) items.unshift({ view: 'qs-head-dashboard' });
   if (qsMember && !qsHead) items.unshift({ view: 'my-qs-works' });
   if (!qsHead && (isSuperRole(role) || designMgmtHead)) items.push({ view: 'qs-head-dashboard' });
+  if (qsHead && !items.some((i) => i.view === 'qs-revisions')) items.splice(1, 0, { view: 'qs-revisions' });
   if (areaSft) {
-    const at = items.findIndex((i) => ['work-progress', 'area-variance', 'update-work-progress'].includes(i.view));
+    const at = items.findIndex((i) => ['work-progress', 'transmittal', 'update-work-progress'].includes(i.view));
     items.splice(at < 0 ? items.length : at + 1, 0, { view: 'area-sft' });
   }
   if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });
   // 04 Dec 2026: Structural AD / TD / ATD / PTL / TL / Sr. TL and the QS department (per login).
-  if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation' });
+  if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation', ...(qsHead ? { label: 'Allocated Projects' } : {}) });
+  // 24 Dec 2026: the two finance team members and logins given the Finance dashboard.
+  for (const [area, view] of [['bills', 'finance-bills'], ['po', 'finance-po']]) {
+    if (financeTeam?.[area] && !isSuperRole(role) && !items.some((i) => i.view === view)) items.unshift({ view });
+  }
+  if (financeDash && !isSuperRole(role) && !items.some((i) => i.view === 'finance')) items.push({ view: 'finance' });
   // 21 Dec 2026: the Peer Review allotters have no separate Dashboard item; it repeated DT Peer Review.
   if (peerDashboard) items = items.filter((i) => !(i.view === 'my-work' && i.label === 'Dashboard'));
   // The DT Peer Review team logs its daily work from the left nav (27 Nov 2026).
   if (dtPeerReviewer && !items.some((i) => i.view === 'update-work-progress')) items.splice(Math.min(1, items.length), 0, { view: 'update-work-progress' });
   if (ROLE_KEYS.includes(role) && !['client', 'architect', 'superuser'].includes(role)) items.push({ view: 'announcements' });
-  const travelVisible = TRAVEL_MANAGER_ROLES.includes(role) || (traveller && INTERNAL_ROLES.includes(role) && role !== 'superuser');
+  const travelVisible = (TRAVEL_MANAGER_ROLES.includes(role) && role !== 'finance') || (traveller && INTERNAL_ROLES.includes(role) && role !== 'superuser');
   if (travelVisible && !items.some(i => i.view === 'travel-booking')) items.push({ view: 'travel-booking' });
   // DT Peer Review log: Admin allotters, Srinivasa Rao and the allotted review team.
   if (dtPeerReview && !items.some(i => i.view === 'dt-peer-review')) items.push({ view: 'dt-peer-review' });
@@ -480,7 +498,7 @@ export function canAccess(role, view, { designMgmtHead = false } = {}) {
   // Per-login (Structural / QS department); the API checks the employee record.
   if (view === 'qs-allocation') return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   // 15 Dec 2026: per-login service dashboards; each API enforces its own flag.
-  if (['qaqc-tl', 'qs-head-dashboard', 'my-qs-works', 'area-sft', 'bim-tl', 'bim-engineer'].includes(view)) return INTERNAL_ROLES.includes(role) && role !== 'superuser';
+  if (['qaqc-tl', 'qs-head-dashboard', 'my-qs-works', 'qs-revisions', 'area-sft', 'bim-tl', 'bim-engineer', 'finance-po', 'finance-bills'].includes(view)) return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   if (view === 'travel-booking') return TRAVEL_MANAGER_ROLES.includes(role);
   if (view.startsWith('travel-booking-')) return TRAVEL_WRITER_ROLES.includes(role);
   // Retain the existing DMH workflow API while its menu moves under My Team.

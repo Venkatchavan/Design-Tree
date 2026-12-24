@@ -15,7 +15,7 @@ export async function startLocalFixture(port = 0) {
   const { default: bcrypt } = await api('node_modules/bcryptjs/index.js');
   await mongoose.connect(mongo.getUri());
   const models = {};
-  for (const name of ['User', 'Employee', 'Branch', 'Project', 'Team', 'SpocAllocation', 'Certificate', 'Meeting', 'TransmittalRecord', 'StageStatus', 'ProjectAudit', 'FinanceOccEntry', 'PeerReview', 'Drawing']) Object.assign(models, await api(`src/models/${name}.js`));
+  for (const name of ['User', 'Employee', 'Branch', 'Project', 'Team', 'SpocAllocation', 'Certificate', 'Meeting', 'TransmittalRecord', 'StageStatus', 'ProjectAudit', 'PeerReview', 'Drawing']) Object.assign(models, await api(`src/models/${name}.js`));
   const password = 'LocalFlow-' + randomBytes(12).toString('hex');
   const passwordHash = await bcrypt.hash(password, 4);
   const cast = {};

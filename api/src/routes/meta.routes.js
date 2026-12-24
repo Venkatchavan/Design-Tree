@@ -4,6 +4,7 @@ import { dtPrAccess } from '../controllers/dtPeerReview.controller.js';
 import { qsAllocationAccess } from '../controllers/qsAllocation.controller.js';
 import { serviceLeads } from '../utils/serviceLeads.js';
 import { areaAccess } from '../utils/areaAccess.js';
+import { financeAccess } from '../utils/financeAccess.js';
 import {
   ATTENDANCE_LATE_CUTOFF,
   ATTENDANCE_STANDARD_HOURS,
@@ -39,6 +40,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   const qsAccess = await qsAllocationAccess(req.user);
   const leads = await serviceLeads(req.user);
   const area = await areaAccess(req.user);
+  const finance = await financeAccess(req.user);
   // 19 Dec 2026: team leads only see and edit their own service's project tabs.
   const loginUser = await User.findById(req.user.id).select('employee').populate('employee', 'department headOfDepartments').lean();
   const emp = loginUser?.employee;
@@ -65,16 +67,19 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     qsMember: leads.qsMember,
     bimLead: leads.bimLead,
     areaSft: area.allowed,
+    financeTeam: finance.team,
+    financeDash: finance.dash,
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   // 15 Dec 2026: QA/QC TL, QS Head and BIM TL logins land on their service dashboard.
   const home = role === 'peer_reviewer' && dtPr.allot ? 'dt-peer-review'
-    // 19 Dec 2026: BNC (qaqc_head) is an approver via the email list but keeps his own home page.
-    : leads.qaqcLead && role !== 'qaqc_head' ? 'qaqc-tl'
+    : leads.qaqcLead ? 'qaqc-tl'
     : leads.qsHead ? 'qs-head-dashboard'
     // 22 Dec 2026: QS engineers land on My QS Works.
     : leads.qsMember ? 'my-qs-works'
     : leads.bimLead ? 'bim-tl'
+    // 24 Dec 2026: a finance team member lands on the dashboard they run.
+    : role === 'finance_member' && finance.team ? (finance.team.po ? 'finance-po' : 'finance-bills')
     : homeView(role);
   res.status(200).json({
     roles: ROLES,
@@ -88,6 +93,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
       ownServices,
       stageTimeline: canAccess(role, 'stage-timeline'),
       // KPI dropdown rows link to project pages only for logins that can open them.
+      finance,
       projectDetail: canAccess(role, 'project-detail'),
       dtPeerReview: { read: dtPr.read, allot: dtPr.allot },
       travel: travelManager

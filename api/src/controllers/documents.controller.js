@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { canReadProject, PROJECT_SCOPED_ROLES } from '../utils/projectScope.js';
 import { applyMeetingAudience } from '../middlewares/meetingAccess.js';
 import { Meeting } from '../models/Meeting.js';
@@ -15,27 +16,6 @@ export const billUpload = uploadSingle('bill', 'bills');
 export const briefPhotosUpload = uploadMany('photos', 'marketing', 10);
 export const employeeDocUpload = uploadSingle('file', 'employees');
 export const drawingProofUpload = uploadSingle('proof', 'drawings');
-export const financeOccUpload = uploadMany('files', 'finance-occ', 10, 20 * 1024 * 1024);
-
-export async function addFinanceOccDocs(req, res, next) {
-  try {
-    if (!req.files?.length) {
-      return res.status(400).json({ message: 'No files uploaded.' });
-    }
-    const { FinanceOccEntry } = await import('../models/FinanceOccEntry.js');
-    const doc = await FinanceOccEntry.findById(req.params.id);
-    if (!doc) return res.status(404).json({ message: 'Not found.' });
-    doc.docs.push(
-      ...req.files.map((f) => ({ name: f.originalname, file: `finance-occ/${f.filename}` })),
-    );
-    doc.history.push({ by: req.user.id, action: `${req.files.length} document(s) attached` });
-    await doc.save();
-    return res.status(200).json({ item: doc });
-  } catch (err) {
-    return next(err);
-  }
-}
-
 export async function addVisitPhotos(req, res, next) {
   try {
     if (!req.files?.length) {
@@ -148,6 +128,9 @@ export const visitDocumentAccess = projectDocumentAccess(SiteVisit);
 export async function downloadStored(req, res, next) {
   try {
     const stored = (req.params.splat ?? []).join('/');
+    // 24 Dec 2026: purchase order, bill and expense documents open only through their own checked routes.
+    const [top] = path.posix.normalize(stored.replaceAll('\\', '/')).replace(/^[/.]+/, '').split('/');
+    if (['finance-team', 'finance-expenses'].includes(top.toLowerCase())) return res.status(404).json({ message: 'File not found.' });
     if (PROJECT_SCOPED_ROLES.includes(req.user.role)) {
       if (stored.startsWith('meetings/')) {
         const filter={ $or:[{refDocs:stored},{momDocPath:stored}] };

@@ -84,6 +84,8 @@ export const certificatesApi = {
   },
   downloadTemplate: (id) => download(`/api/certificates/templates/${id}/download`, 'certificate-template'),
   requests: (params = {}) => request(`/api/certificates/requests/all${toQuery(params)}`),
+  requestStatus: (id, status) => request(`/api/certificates/requests/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  requestLink: (id) => request(`/api/certificates/requests/${id}/link`, { method: 'POST' }),
   request: (body) => request('/api/certificates/requests', { method: 'POST', body: JSON.stringify(body) }),
 };
 
@@ -95,24 +97,6 @@ export const bookingsApi = {
   get: (id) => request(`/api/travel-bookings/${id}`),
   reschedule: (id, body) => request(`/api/travel-bookings/${id}/reschedule`, { method: 'POST', body: JSON.stringify(body) }),
   cancel: (id, body) => request(`/api/travel-bookings/${id}/cancel`, { method: 'POST', body: JSON.stringify(body) }),
-};
-
-export const financeOccApi = {
-  summary: () => request('/api/finance-occ/summary'),
-  list: (params = {}) => request(`/api/finance-occ${toQuery(params)}`),
-  create: (body) => request('/api/finance-occ', { method: 'POST', body: JSON.stringify(body) }),
-  update: (id, body) => request(`/api/finance-occ/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
-  decide: (id, body) => request(`/api/finance-occ/${id}/decision`, { method: 'PATCH', body: JSON.stringify(body) }),
-  remove: (id) => request(`/api/finance-occ/${id}`, { method: 'DELETE' }),
-  uploadDocs: async (id, files) => {
-    const form = new FormData();
-    for (const f of files) form.append('files', f);
-    const res = await fetch(`${API_BASE}/api/documents/finance-occ/${id}/files`, { method: 'POST', credentials: 'include', body: form });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message ?? 'Upload failed.');
-    return data;
-  },
-  downloadUrl: (stored) => `${API_BASE}/api/documents/files/${stored}`,
 };
 
 export const workApi = {

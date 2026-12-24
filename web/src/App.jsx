@@ -27,14 +27,10 @@ import MyMeetingsPage from './pages/MyMeetingsPage.jsx'
 import WorkTrackingPage from './pages/WorkTrackingPage.jsx'
 import TransmittalLogPage from './pages/TransmittalLogPage.jsx'
 import AdminTransmittalPage from './pages/AdminTransmittalPage.jsx'
-import AreaVariancePage from './pages/AreaVariancePage.jsx'
 import BillingPage from './pages/BillingPage.jsx'
 import CertificatesPage from './pages/CertificatesPage.jsx'
-import FinancePage from './pages/FinancePage.jsx'
 import FinanceHubPage from './pages/FinanceHubPage.jsx'
-import RevenueReportsPage from './pages/RevenueReportsPage.jsx'
 import BillingStatusPage from './pages/BillingStatusPage.jsx'
-import FinanceOccPage from './pages/FinanceOccPage.jsx'
 import DesignMgmtPage from './pages/DesignMgmtPage.jsx'
 import MarketingPage from './pages/MarketingPage.jsx'
 import ManagementPage from './pages/ManagementPage.jsx'
@@ -58,6 +54,12 @@ import ProjectAreaPage from './pages/ProjectAreaPage.jsx'
 import BimTlPage from './pages/BimTlPage.jsx'
 import BimEngineerPage from './pages/BimEngineerPage.jsx'
 const PeerReviewCommentsPage = lazy(() => import('./pages/PeerReviewCommentsPage.jsx'))
+const FinanceDashboardPage = lazy(() => import('./pages/FinanceDashboardPage.jsx'))
+const PurchaseOrdersPage = lazy(() => import('./pages/PurchaseOrdersPage.jsx'))
+const TravelBillsPage = lazy(() => import('./pages/TravelBillsPage.jsx'))
+const ProjectWiseReportPage = lazy(() => import('./pages/ProjectWiseReportPage.jsx'))
+const ProjectCostPage = lazy(() => import('./pages/ProjectCostPage.jsx'))
+const QsRevisionsPage = lazy(() => import('./pages/QsRevisionsPage.jsx'))
 const TlMappingPage = lazy(() => import('./pages/TlMappingPage.jsx'))
 
 const VIEW_COMPONENTS = {
@@ -83,6 +85,7 @@ const VIEW_COMPONENTS = {
   'qaqc-tl': QaqcTlPage,
   'qs-head-dashboard': QsHeadDashboardPage,
   'my-qs-works': MyQsWorksPage,
+  'qs-revisions': QsRevisionsPage,
   'area-sft': ProjectAreaPage,
   'bim-tl': BimTlPage,
   'bim-engineer': BimEngineerPage,
@@ -94,14 +97,15 @@ const VIEW_COMPONENTS = {
   'work-tracking': WorkTrackingPage,
   'transmittal-log': TransmittalLogPage,
   transmittal: AdminTransmittalPage,
-  'area-variance': AreaVariancePage,
   billing: BillingPage,
   certificates: CertificatesPage,
-  finance: FinancePage,
+  finance: FinanceDashboardPage,
+  'finance-po': PurchaseOrdersPage,
+  'finance-bills': TravelBillsPage,
+  'finance-project-report': ProjectWiseReportPage,
+  'finance-project-cost': ProjectCostPage,
   'finance-hub': FinanceHubPage,
-  'revenue-reports': RevenueReportsPage,
   'billing-status': BillingStatusPage,
-  'finance-occ': FinanceOccPage,
   'design-mgmt': DesignMgmtPage,
   marketing: MarketingPage,
   management: ManagementPage,
@@ -141,6 +145,8 @@ const EXTRA_ROUTES = [
   {key:'project-detail',when:'dt-peer-review',parent:'dt-peer-review',peerAllot:true},
   // 22 Dec 2026: the QS Head opens an engineer's My QS Works read-only.
   { key: 'my-qs-works', when: 'qs-head-dashboard', parent: 'qs-head-dashboard' },
+  // 24 Dec 2026: directors open the finance dashboards from the Finance page and from alerts.
+  ...['finance', 'finance-po', 'finance-bills', 'finance-project-report', 'finance-project-cost'].map((key) => ({ key, when: 'finance-hub', parent: 'finance-hub' })),
   { key: 'announcement-detail', when: 'announcements', parent: 'announcements' },
   { key: 'project-detail', when: 'dashboard', parent: 'dashboard' },
   { key: 'new-project', when: 'dashboard', parent: 'dashboard' },
@@ -153,13 +159,15 @@ function Splash() {
 
 function ShellPage({ bootstrap, user, viewKey, activeView }) {
   const def = bootstrap.views[viewKey]
+  // These two are named per login in the menu; the heading path uses the same name.
+  const named = ['qaqc-tl', 'qs-allocation'].includes(viewKey) && bootstrap.nav.find((n) => n.view === viewKey)?.label
   const Cmp = VIEW_COMPONENTS[viewKey]
   return (
     <AppShell
       bootstrap={bootstrap}
       user={user}
       activeView={activeView ?? viewKey}
-      crumbs={['DesignTree', def.label]}
+      crumbs={['DesignTree', named || def.label]}
     >
       <ErrorBoundary scope="page" resetKey={viewKey}>
         {Cmp ? (

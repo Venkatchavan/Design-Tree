@@ -92,8 +92,16 @@ function navIcon(view, label) {
       return Megaphone;
     case 'finance':
       return Wallet;
-    case 'area-variance':
-      return Calculator;
+    case 'finance-po':
+      return FileCheck;
+    case 'finance-bills':
+      return Receipt;
+    case 'finance-project-report':
+      return ChartColumn;
+    case 'finance-project-cost':
+      return Gauge;
+    case 'qs-revisions':
+      return PencilLine;
     case 'finance-hub':
       return Wallet;
     case 'finance-occ':
@@ -301,7 +309,8 @@ export default function Sidebar({
                 onClick={() => go(item)}
               >
                 <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
-                <span className="nav-label">{item.label}</span>
+                {/* 24 Dec 2026: the long finance names wrap instead of being cut. */}
+                <span className="nav-label" style={item.view.startsWith('finance-') ? { whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.3 } : undefined}>{item.label}</span>
               </button>
             </div>
           );

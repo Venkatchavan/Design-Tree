@@ -43,7 +43,6 @@ import functionsRoutes from './routes/functions.routes.js';
 import dtPeerReviewRoutes from './routes/dtPeerReview.routes.js';
 import workbenchRoutes from './routes/workbench.routes.js';
 import peerBoardRoutes from './routes/peerBoard.routes.js';
-import financeOccRoutes from './routes/financeOcc.routes.js';
 import transmittalsRoutes from './routes/transmittals.routes.js';
 import spocRoutes from './routes/spoc.routes.js';
 import teamsRoutes from './routes/teams.routes.js';
@@ -54,6 +53,8 @@ import qaqcRoutes from './routes/qaqc.routes.js';
 import qsHeadRoutes from './routes/qsHead.routes.js';
 import qsWorksRoutes from './routes/qsWorks.routes.js';
 import areaRoutes from './routes/area.routes.js';
+import financeTeamRoutes from './routes/financeTeam.routes.js';
+import financeDashRoutes from './routes/financeDash.routes.js';
 import bimTlRoutes from './routes/bimTl.routes.js';
 import bimEngineerRoutes from './routes/bimEngineer.routes.js';
 
@@ -72,6 +73,8 @@ export function createApp() {
   app.use('/api/workbench', express.json({ limit: '8mb' }));
   // Peer Review dashboard checklists/registers grow with every comment.
   app.use('/api/peer-board', express.json({ limit: '8mb' }));
+  // Finance uploads (sales register, employee cost) carry up to 5000 rows.
+  app.use('/api/finance-dash', express.json({ limit: '8mb' }));
   // Salesforce push batches (up to 900 records) are larger than the 100 kB default;
   // keep the raw bytes for the HMAC check.
   app.use('/api/integrations/salesforce/push', express.json({ limit: '10mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));
@@ -119,7 +122,6 @@ export function createApp() {
   app.use('/api/transmittals', transmittalsRoutes);
   app.use('/api/transmittal-register', registerRoutes);
   app.use('/api/billing', billingRoutes);
-  app.use('/api/finance-occ', financeOccRoutes);
   app.use('/api/certificates', certificatesRoutes);
   app.use('/api/travel-bookings', bookingsRoutes);
   app.use('/api/variations', variationsRoutes);
@@ -141,6 +143,8 @@ export function createApp() {
   app.use('/api/qs-head', qsHeadRoutes);
   app.use('/api/qs-works', qsWorksRoutes);
   app.use('/api/area', areaRoutes);
+  app.use('/api/finance-team', financeTeamRoutes);
+  app.use('/api/finance-dash', financeDashRoutes);
   app.use('/api/bim-tl', bimTlRoutes);
   app.use('/api/bim-engineer', bimEngineerRoutes);
   app.use('/api/push', pushRoutes);

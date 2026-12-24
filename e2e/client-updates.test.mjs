@@ -251,57 +251,17 @@ test('Project coordination entry persists, flags overdue by service, stays proje
   );
 });
 
-test('Every director is read-only in Finance including direct mutations and file routes', async () => {
-  const made = await call('finance', '/api/finance-occ', 'POST', {
-    kind: 'po',
-    project: f.project,
-    employee: f.cast.finance.employee,
-    amount: 120,
-    purpose: 'Read-only verification',
-  });
-  assert.equal(made.status, 201, JSON.stringify(made.data));
-  const id = made.data.item._id;
-  for (const role of ['md', 'wd', 'ed', 'associate', 'td', 'atd']) {
-    for (const [method, path, body] of [
-      [
-        'POST',
-        '/api/finance-occ',
-        { kind: 'po', employee: f.cast.finance.employee },
-      ],
-      ['PUT', `/api/finance-occ/${id}`, { amount: 999 }],
-      ['PATCH', `/api/finance-occ/${id}/decision`, { status: 'Approved' }],
-      ['DELETE', `/api/finance-occ/${id}`],
-      ['POST', `/api/documents/finance-occ/${id}/files`],
-    ]) {
-      assert.equal(
-        (await call(role, path, method, body)).status,
-        403,
-        `${role} ${method} ${path}`,
-      );
-    }
+// 24 Dec 2026: the old OCC is replaced by Purchase Order Management and Travel, Bills & Reimbursements.
+// FD / WD / ED act there by the client's specification; the other directors have no access.
+test('Only FD, WD and ED reach the finance dashboards; the old OCC is gone; quotes stay with Admin', async () => {
+  assert.equal((await call('finance', '/api/finance-occ')).status, 404);
+  for (const role of ['associate', 'td', 'atd', 'admin', 'engineer']) {
+    for (const path of ['/api/finance-team/po', '/api/finance-team/trips', '/api/finance-dash/data']) assert.equal((await call(role, path)).status, 403, `${role} ${path}`);
+    assert.equal((await call(role, '/api/finance-team/po', 'POST', {})).status, 403, role);
   }
-  assert.equal(
-    (await call('finance', `/api/finance-occ/${id}`, 'PUT', { amount: 125 }))
-      .status,
-    200,
-  );
-  assert.equal(
-    (
-      await call('admin', `/api/billing/projects/${f.project}/quote`, 'PATCH', {
-        quotedFee: 1234,
-      })
-    ).status,
-    200,
-  );
-  for (const role of ['md', 'wd', 'ed'])
-    assert.equal(
-      (
-        await call(role, `/api/billing/projects/${f.project}/quote`, 'PATCH', {
-          quotedFee: 1,
-        })
-      ).status,
-      403,
-    );
+  for (const role of ['md', 'wd', 'ed', 'finance']) assert.equal((await call(role, '/api/finance-team/po')).status, 200, role);
+  assert.equal((await call('admin', `/api/billing/projects/${f.project}/quote`, 'PATCH', { quotedFee: 1234 })).status, 200);
+  for (const role of ['md', 'wd', 'ed']) assert.equal((await call(role, `/api/billing/projects/${f.project}/quote`, 'PATCH', { quotedFee: 1 })).status, 403);
 });
 
 test('Marketing excludes Admin-created and legacy projects in list, counts and brief access', async () => {
