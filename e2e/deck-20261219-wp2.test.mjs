@@ -67,7 +67,7 @@ test('S11/S12/S25/S36/S37/S6 source checks', () => {
   // 21 Dec 2026: the area panels moved to the Project Area Variance page.
   assert.ok(!qs.includes('title="BOQ built-up area"') && !qs.includes('areaOnly'));
   assert.ok(qs.includes('Updates from QS dashboard'));
-  assert.match(src('QaqcServicePanel.jsx'), /role !== 'coordinator' \? \[\s*\{[^\n]*No\. of visits/);
+  assert.match(src('QaqcServicePanel.jsx'), /role !== 'coordinator' \? \[\s*visitCard\('visits', 'No\. of visits'/);
   const ws = src('ProjectServiceWorkspace.jsx');
   assert.match(ws, /TL_SCOPED/);
   assert.match(ws, /!isOwn \? \[\{ key: 'overview'/);
