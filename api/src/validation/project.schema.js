@@ -276,6 +276,14 @@ export const spocContactsSchema = z
   })
   .strict();
 
+// PUT /api/projects/:id/current-name — kept by the project's SPOC; blank clears it.
+export const currentNameSchema = z
+  .object({
+    currentName: z.string().trim().max(300, 'The project name can have at most 300 characters.').default(''),
+    commonEmail: z.union([z.literal(''), z.email('Enter a valid common project email ID.')]).default(''),
+  })
+  .strict();
+
 // PUT /api/projects/:id/directory-members — SPOC working members shown in the
 // automatic Project Directory. The array replaces the saved list.
 export const directoryMembersSchema = z

@@ -28,6 +28,7 @@ import {
   recordFinalApproval,
   saveSpocContacts,
   saveDirectoryMembers,
+  saveCurrentName,
   getProjectDirectory,
   saveTeamConfirmation,
   saveTeamLeads,
@@ -119,6 +120,7 @@ router.put(
   requireRole('design_mgmt_head', 'technical_director'),
   saveTeamLeads,
 );
+router.put('/:id/current-name', requireRole('coordinator', 'design_mgmt_head', 'technical_director'), saveCurrentName);
 // Automatic Project Directory, plus the SPOC's working members for it.
 router.get('/:id/directory', requireInternal(), getProjectDirectory);
 router.put(

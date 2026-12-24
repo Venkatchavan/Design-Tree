@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { employeesApi } from '../lib/api.js';
 import { projectDirectoryApi } from '../lib/projectDirectoryApi.js';
 import { serviceNames } from '../lib/services.js';
+import { downloadDirectoryExcel } from '../lib/projectDirectoryExport.js';
 import { ALL_SERVICE_NAMES } from '../lib/allServices.js';
 import Panel from './Panel.jsx';
 import DataTable from './DataTable.jsx';
@@ -18,7 +19,6 @@ const PERSON_COLUMNS = [
 ];
 const empId = (e) => String(e?._id ?? e?.id ?? '');
 const empLabel = (e) => [e?.firstName, e?.lastName].filter(Boolean).join(' ') || e?.empId || '';
-const safeName = (value) => String(value ?? '').replace(/[^\w.-]+/g, '_');
 
 // Automatic Project Directory (09 Dec 2026): common contacts, per-service teams
 // and external contacts, built by the server. canAddMembers (the project's SPOC)
@@ -71,34 +71,10 @@ export default function ProjectDirectoryPanel({ projectId, canAddMembers = false
     save.mutate(workingMembers.filter((m) => !(m.service === row.service && m.employee === row.employee)));
   }
 
+  // 24 Dec 2026: the client's own directory layout; the service filter narrows the service blocks.
   async function downloadExcel() {
-    const XLSX = await import('xlsx');
-    const p = data.project;
-    const aoa = [
-      ['Project Directory'],
-      ['Project', p.name],
-      ['Job number', p.jobNumber],
-      ['Client', p.clientName],
-      ['Location', p.location],
-      [],
-      ['COMMON CONTACTS'],
-      ['S.No', 'Role', 'Name', 'Designation', 'Email', 'Phone'],
-      ...data.common.map((r, i) => [i + 1, r.role, r.name, r.designation, r.email, r.phone]),
-      [],
-      ['SERVICE TEAMS'],
-      ['S.No', 'Service', 'Role', 'Name', 'Designation', 'Email', 'Phone'],
-      ...shownServices.flatMap((s) => s.rows.map((r) => [s.service, r.role, r.name, r.designation, r.email, r.phone]))
-        .map((row, i) => [i + 1, ...row]),
-      [],
-      ['EXTERNAL CONTACTS'],
-      ['S.No', 'Role', 'Name', 'Designation', 'Company', 'Email', 'Phone'],
-      ...data.external.map((r, i) => [i + 1, r.role, r.name, r.designation, r.company, r.email, r.phone]),
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 7 }, { wch: 24 }, { wch: 28 }, { wch: 30 }, { wch: 34 }, { wch: 18 }, { wch: 18 }];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Project Directory');
-    XLSX.writeFile(wb, `project-directory-${safeName(p.jobNumber || p.code || p._id)}.xlsx`);
+    setErr('');
+    try { await downloadDirectoryExcel({ ...data, services: shownServices }); } catch (e) { setErr(`The Excel file could not be made: ${e.message}`); }
   }
 
   if (dir.isLoading) return <Panel title="Project directory"><EmptyState text="Loading…" /></Panel>;
@@ -119,6 +95,7 @@ export default function ProjectDirectoryPanel({ projectId, canAddMembers = false
   return (
     <Panel title="Project directory" sub="Built automatically from the project's team mapping, service teams and contacts." actions={actions}>
       <div className="field-grid">
+        {data.project.currentName && <Field label="Current project name" value={data.project.currentName} />}
         <Field label="Project" value={data.project.name || '—'} />
         <Field label="Job number" value={data.project.jobNumber || '—'} />
         <Field label="Client" value={data.project.clientName || '—'} />

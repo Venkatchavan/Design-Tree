@@ -9,7 +9,7 @@ import { serviceKey } from './stageTimeline.js';
 // 09 Dec 2026: the Project Directory is built automatically from the project's
 // own data — leadership, the project SPOC, the Team Leads mapped per service,
 // the service Teams, the working members the SPOC adds, and the external contacts.
-const FIELDS = 'empId firstName lastName designation department email mobile phone status';
+const FIELDS = 'empId firstName lastName designation department email mobile phone status branch';
 const id = value => String(value?._id ?? value ?? '');
 const fullName = e => [e?.firstName, e?.lastName].filter(Boolean).join(' ') || e?.empId || '';
 const phoneOf = e => e?.mobile || e?.phone || '';
@@ -20,6 +20,7 @@ function person(role, employee, fallback = {}) {
     designation: employee?.designation || fallback.designation || '',
     email: employee?.email || fallback.email || '',
     phone: employee ? phoneOf(employee) : fallback.phone || '',
+    branch: employee?.branch || fallback.branch || '',
   };
 }
 
@@ -51,8 +52,8 @@ export async function buildDirectory(projectId) {
     await loginPerson('Managing Director', leaders.find(u => u.role === 'founding_director')),
     await loginPerson('Jt. Managing Director', leaders.find(u => u.role === 'working_director')),
     // 19 Dec 2026: the two Directors are listed after the Jt. Managing Director (static rows, no lookup).
-    person('Director', null, { name: 'B.E. Pruthviraj', designation: 'Director', email: 'pruthviraj@designtreeconsultants.com' }),
-    person('Director', null, { name: 'B. Manjunath', designation: 'Director', email: 'manjunath@designtreeconsultants.com' }),
+    person('Director', null, { name: 'B.E. Pruthviraj', designation: 'Director', email: 'pruthviraj@designtreeconsultants.com', branch: 'DT-Karnataka' }),
+    person('Director', null, { name: 'B. Manjunath', designation: 'Director', email: 'manjunath@designtreeconsultants.com', branch: 'DT-Karnataka' }),
     await loginPerson('Design Management Head', designMgmt.find(u => STAGE_FINAL_APPROVER_EMAILS.includes(u.email)) ?? designMgmt[0]),
     person('Project SPOC', lookup(spocId)),
   ];
@@ -102,6 +103,8 @@ export async function buildDirectory(projectId) {
     project: {
       _id: project._id,
       name: project.name,
+      currentName: project.currentName || '',
+      commonEmail: project.commonEmail || '',
       code: project.code,
       jobNumber: project.jobNumber || '',
       clientName: project.clientName || contacts.client?.company || '',

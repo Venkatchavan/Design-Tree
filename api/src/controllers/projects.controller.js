@@ -21,6 +21,7 @@ import {
   projectHoldSchema,
   spocContactsSchema,
   directoryMembersSchema,
+  currentNameSchema,
   teamConfirmationSchema,
   teamLeadsSchema,
 } from '../validation/project.schema.js';
@@ -730,6 +731,30 @@ export async function getProjectDirectory(req, res, next) {
   } catch (err) {
     return next(err);
   }
+}
+
+// PUT /api/projects/:id/current-name — the name the project goes by now and its shared
+// mailbox, kept by the project's SPOC. The Salesforce name is never changed.
+export async function saveCurrentName(req, res, next) {
+  try {
+    if (!/^[0-9a-fA-F]{24}$/.test(req.params.id) || !(await projectVisible(req.user, req.params.id))) return res.status(404).json({ message: 'Project not found.' });
+    const parsed = currentNameSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? 'Check the project name and email.' });
+    const project = await Project.findById(req.params.id).select('activation currentName commonEmail');
+    if (!project) return res.status(404).json({ message: 'Project not found.' });
+    if (req.user.role === 'coordinator') {
+      const mine = String((await User.findById(req.user.id).select('employee').lean())?.employee ?? '');
+      const spoc = mine && (String(project.activation?.spoc ?? '') === mine
+        || !!(await SpocAllocation.exists({ project: project._id, coordinator: mine, status: 'Approved', active: { $ne: false } })));
+      if (!spoc) return res.status(403).json({ message: 'Only the SPOC of this project can change its current name.' });
+    } else if (!(await isDesignMgmtHead(req.user))) {
+      return res.status(403).json({ message: 'You do not have access to this area.' });
+    }
+    project.currentName = parsed.data.currentName;
+    project.commonEmail = parsed.data.commonEmail;
+    await project.save();
+    return res.json({ currentName: project.currentName, commonEmail: project.commonEmail });
+  } catch (err) { return next(err); }
 }
 
 // PUT /api/projects/:id/directory-members — the SPOC's working members for the

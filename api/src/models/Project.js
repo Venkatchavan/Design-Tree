@@ -109,6 +109,9 @@ const projectSchema = new mongoose.Schema(
         _id: false,
       },
     ],
+    // 24 Dec 2026: the name the project goes by now and its shared mailbox, kept by the SPOC.
+    currentName: { type: String, trim: true },
+    commonEmail: { type: String, trim: true, lowercase: true },
     // 09 Dec 2026: working members the SPOC adds to the project's automatic Project
     // Directory. 21 Dec 2026: adding a member also allocates them to the service
     // (`allocated` marks the allocations made here, so removing the member undoes them).
