@@ -286,8 +286,29 @@ export async function revenueByProject(_req, res, next) {
           outstanding: (x.fee ?? 0) - svcInvoiced,
         };
       });
+      // 24 Dec 2026: stage-wise billed breakup. A claim without a stage and a receipt without
+      // one are shown on their own line, so the lines always add up to the project's totals.
+      const byStage = new Map();
+      const stageOf = (name) => {
+        const key = name || 'Stage not recorded';
+        if (!byStage.has(key)) byStage.set(key, { stage: key, invoiced: 0, pending: 0, received: 0, services: new Set() });
+        return byStage.get(key);
+      };
+      for (const c of claims) {
+        if (c.project.toString() !== pid) continue;
+        const s = stageOf(c.stage);
+        if (c.status === 'Billed' || c.status === 'Ready for billing') s.invoiced += c.amount; else s.pending += c.amount;
+        if (c.service) s.services.add(c.service);
+      }
+      for (const c of payments) if (c.project.toString() === pid) stageOf(c.stage).received += c.amount;
+      const ORDER = ['CD', 'SD', 'DD', 'TD', 'GFC'];
+      const rank = (s) => (ORDER.indexOf(s) + 1) || 99;
+      const stages = [...byStage.values()].sort((a, b) => rank(a.stage) - rank(b.stage)).map((s) => ({
+        ...s, services: [...s.services], pct: s.invoiced > 0 ? Math.round((s.received / s.invoiced) * 100) : 0,
+      }));
       return {
         id: pid,
+        stages,
         name: p.name,
         code: p.code,
         jobNumber: p.jobNumber,
@@ -296,7 +317,7 @@ export async function revenueByProject(_req, res, next) {
         received,
         pct: invoiced > 0 ? Math.round((received / invoiced) * 100) : 0,
         outstanding: invoiced - received,
-        services: [...new Set((p.scope ?? []).map((x) => x.service).filter(Boolean))],
+        services: [...new Set([...(p.scope ?? []).map((x) => x.service), ...stages.flatMap((s) => s.services)].filter(Boolean))],
         serviceRows,
       };
     });

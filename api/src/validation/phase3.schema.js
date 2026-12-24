@@ -8,13 +8,6 @@ import { BILLING_READINESS, STAGE_PROGRESS } from '../models/StageStatus.js';
 import { BOOKING_STATUSES } from '../models/TravelBooking.js';
 import { CERT_STATUSES } from '../models/Certificate.js';
 import { CLAIM_STATUSES } from '../models/Claim.js';
-import {
-  FIN_OCC_APPROVALS,
-  FIN_OCC_KINDS,
-  FIN_OCC_PAYMENTS,
-  FIN_OCC_SETTLEMENTS,
-  FIN_OCC_STATUSES,
-} from '../models/FinanceOccEntry.js';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
 const strOpt = z.string().trim().optional();
@@ -136,6 +129,7 @@ export const paymentSchema = z
     project: objectId,
     amount: z.number().min(0),
     service: strOpt,
+    stage: strOpt,
     date: dateOpt,
     reference: strOpt,
   })
@@ -157,6 +151,13 @@ export const certRequestSchema = z
   .object({
     project: objectId,
     category: z.string().trim().min(1),
+    // 24 Dec 2026: details Admin enters with the certificate type.
+    clientName: z.string().trim().max(200).optional(),
+    clientEmail: z.union([z.literal(''), z.email()]).optional(),
+    stage: z.string().trim().max(100).optional(),
+    scope: z.string().trim().max(500).optional(),
+    completionDate: z.union([z.literal(''), z.iso.date()]).optional(),
+    remarks: z.string().trim().max(1000).optional(),
   })
   .strict();
 
@@ -234,69 +235,6 @@ export const bookingCancelSchema = z
     note: strOpt,
     transport: cancelMoney.optional(),
     stay: cancelMoney.optional(),
-  })
-  .strict();
-
-export const financeOccSchema = z
-  .object({
-    kind: z.enum(FIN_OCC_KINDS),
-    employee: objectId,
-    project: objectId.optional(),
-    amount: z.number().min(0).optional(),
-    purpose: strOpt,
-    remarks: strOpt,
-    poNo: strOpt,
-    vendor: strOpt,
-    dept: strOpt,
-    approval: z.enum(FIN_OCC_APPROVALS).optional(),
-    payment: z.enum(FIN_OCC_PAYMENTS).optional(),
-    requestedBy: strOpt,
-    location: strOpt,
-    fromDate: dateOpt,
-    toDate: dateOpt,
-    settlement: z.enum(FIN_OCC_SETTLEMENTS).optional(),
-    advanceReceived: z.number().min(0).optional(),
-    advanceDate: dateOpt,
-    fare: z.number().min(0).optional(),
-    lodgingAmount: z.number().min(0).optional(),
-    foodPerDiem: z.number().min(0).optional(),
-    localConveyance: z.number().min(0).optional(),
-    cabBills: z.number().min(0).optional(),
-    misc: z.number().min(0).optional(),
-    billsSubmitted: z.boolean().optional(),
-    hardcopyReceived: z.boolean().optional(),
-    client: strOpt,
-    hosp: z.enum(['Yes', 'No']).optional(),
-    hospTypes: z.array(z.string()).optional(),
-    refNo: strOpt,
-    raisedDate: dateOpt,
-    linkedTravel: objectId.optional(),
-    verification: z
-      .object({
-        checks: z.record(z.string(), z.boolean()).optional(),
-        missing: strOpt,
-      })
-      .strict()
-      .optional(),
-  })
-  .strict();
-export const financeOccUpdateSchema = financeOccSchema
-  .omit({ kind: true, employee: true })
-  .partial();
-export const financeOccStatusSchema = z
-  .object({
-    status: z.enum(FIN_OCC_STATUSES),
-    approval: z.enum(FIN_OCC_APPROVALS).optional(),
-    payment: z.enum(FIN_OCC_PAYMENTS).optional(),
-    settlement: z.enum(FIN_OCC_SETTLEMENTS).optional(),
-    verification: z
-      .object({
-        checks: z.record(z.string(), z.boolean()).optional(),
-        missing: strOpt,
-      })
-      .strict()
-      .optional(),
-    remark: strOpt,
   })
   .strict();
 

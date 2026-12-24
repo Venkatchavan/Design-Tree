@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { billingApi } from '../lib/phase3Api.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -30,9 +30,10 @@ export default function BillingStatusPage({ bootstrap }) {
     queryFn: () => billingApi.stages({ readiness }),
   });
   const rows = stages.data?.items ?? [];
-  const billed = rows.filter((r) => r.billingReadiness === 'Billed').length;
-  const ready = rows.filter((r) => r.billingReadiness === 'Ready for billing').length;
-  const pending = rows.filter((r) => r.billingReadiness === 'Pending').length;
+  const card = (key, label, accent, status) => {
+    const counted = rows.filter((r) => r.billingReadiness === status);
+    return { key, label, accent, value: counted.length, empty: 'No stages', rows: counted.map((r) => ({ key: r._id, pid: r.project?._id ?? r.project, project: r.project, what: `${r.service} · ${r.stage}` })) };
+  };
 
   return (
     <div id="view-finbilling">
@@ -42,11 +43,11 @@ export default function BillingStatusPage({ bootstrap }) {
           ? 'Live from Billing\u2019s stage tracker — which stages are billed, ready for billing, or still pending, service by service'
           : 'Live billing readiness from the stage tracker.'}</div>
       </div>
-      <div className="kpi-grid cols-3">
-        <KpiCard label="Billed" value={billed} accent="forest" />
-        <KpiCard label="Ready for billing" value={ready} accent="teal" />
-        <KpiCard label="Pending (stage in progress)" value={pending} accent="amber" />
-      </div>
+      <KpiDropGrid cards={[
+        card('billed', 'Billed', 'forest', 'Billed'),
+        card('ready', 'Ready for billing', 'teal', 'Ready for billing'),
+        card('pending', 'Pending (stage in progress)', 'amber', 'Pending'),
+      ]} />
       <Panel title="Billing status by stage" sub="PTL request → SPOC approval → TD approval → Admin billing.">
         <div style={{ marginBottom: 12, display: 'flex', gap: 10, alignItems: 'center' }}>
           {isDirector && <span className="form-label">Filter by billing status</span>}

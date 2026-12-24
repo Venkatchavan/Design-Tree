@@ -10,7 +10,8 @@ import { MAN_HOUR_EXEMPT_ROLES } from '../config/roles.js';
 
 // 15 Dec 2026: the QA/QC head logs no man-hours of their own; kept local so the shared
 // exempt list (used by other screens) is unchanged.
-const GATE_EXEMPT_ROLES = [...MAN_HOUR_EXEMPT_ROLES, 'qaqc_head'];
+// 24 Dec 2026: the Finance Head too, now that Update Work Progress is off that menu.
+const GATE_EXEMPT_ROLES = [...MAN_HOUR_EXEMPT_ROLES, 'qaqc_head', 'finance'];
 
 function todayRange() {
   const start = dayStart(workDate());

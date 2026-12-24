@@ -10,7 +10,6 @@ const PULSE_TABS = [
   { key: 'manhours', label: 'Man-Hours & Cost' },
   { key: 'timeline', label: 'Timeline' },
   { key: 'delays', label: 'Delays & Changes' },
-  { key: 'people', label: 'People & Reference' },
 ];
 
 const DAY = 86400000;

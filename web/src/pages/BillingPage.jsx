@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectsApi } from '../lib/api.js';
 import { billingApi } from '../lib/phase3Api.js';
 import Panel from '../components/Panel.jsx';
-import KpiCard from '../components/KpiCard.jsx';
+import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
 import StatusPill from '../components/StatusPill.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import PaymentReceivedPanel from '../components/PaymentReceivedPanel.jsx';
 
 const TABS = [
   { key: 'claims', label: 'Claims' },
@@ -29,7 +30,7 @@ const moneyCr = (v) => {
   return money(n);
 };
 const claimStatusLabel = (s) => {
-  if (s === 'Billed') return 'Paid';
+  if (s === 'Billed') return 'Billed';
   if (s === 'Ready for billing') return 'Awaiting payment';
   return s ?? '—';
 };
@@ -60,9 +61,10 @@ export default function BillingPage({ bootstrap }) {
   ), [claims.data]);
   const stageRows = stages.data?.items ?? [];
   const quoteRows = quotes.data?.items ?? [];
-  const stageBilled = stageRows.filter((r) => r.billingReadiness === 'Billed').length;
-  const stageReady = stageRows.filter((r) => r.billingReadiness === 'Ready for billing').length;
-  const stagePending = stageRows.filter((r) => r.billingReadiness === 'Pending').length;
+  const stageCard = (key, label, accent, status) => {
+    const counted = stageRows.filter((r) => r.billingReadiness === status);
+    return { key, label, accent, value: counted.length, empty: 'No stages', rows: counted.map((r) => ({ key: r._id, pid: r.project?._id ?? r.project, project: r.project, what: `${r.service} · ${r.stage}` })) };
+  };
   const stageFiltered = stageReadiness ? stageRows.filter((r) => r.billingReadiness === stageReadiness) : stageRows;
   const fmtShortDate = (v) => {
     if (!v) return '—';
@@ -74,6 +76,15 @@ export default function BillingPage({ bootstrap }) {
   const readinessLabel = (r) => (r.billingReadiness === 'Pending' ? 'Not yet' : (r.billingReadiness ?? '—'));
   const projectName = (id) => (projects.data?.items ?? []).find((p) => p._id === id)?.name ?? '—';
   const totalContract = overview.data?.contractValue ?? 0;
+  // The rows behind the two money cards, offered only while the loaded rows add up to the card.
+  const contractRows = quoteRows.filter((r) => Number(r.quotedFee ?? r.scopedTotal ?? 0) !== 0);
+  const contractDrop = overview.data && quotes.data && contractRows.reduce((s, r) => s + Number(r.quotedFee ?? r.scopedTotal), 0) === totalContract
+    ? contractRows.map((r) => ({ key: r.id, pid: r.id, project: r, what: `${r.name} · ${money(r.quotedFee ?? r.scopedTotal)}` }))
+    : undefined;
+  const invoicedRows = claimRows.filter((c) => c.status === 'Billed' || c.status === 'Ready for billing');
+  const invoicedDrop = overview.data && claims.data && invoicedRows.reduce((s, c) => s + Number(c.amount ?? 0), 0) === Number(overview.data.invoiced ?? 0)
+    ? invoicedRows.map((c) => ({ key: c._id, pid: c.project?._id, project: c.project, what: `${c.stage ?? 'Claim'} · ${money(c.amount)}` }))
+    : undefined;
   const claimColumns = useMemo(() => [
     { key: 'project', label: 'Project', render: (r) => r.project?.name ?? '—' },
     { key: 'branch', label: 'Branch', render: (r) => r.project?.branch ?? '—' },
@@ -100,17 +111,10 @@ export default function BillingPage({ bootstrap }) {
   return (
     <div id="view-billing">
       <div className="page-head"><div className="page-title">Billing</div><div className="page-sub">{isAdmin ? 'Company-wide claims and collections, across all branches' : 'Company-wide claims and collections across all branches.'}</div></div>
-      {isDirector ? (
-      <div className="kpi-grid cols-2">
-        <KpiCard label="Total contract value" value={money(totalContract)} accent="blueprint" />
-        <KpiCard label="Invoiced to date" value={money(overview.data?.invoiced)} accent="copper" />
-      </div>
-      ) : (
-      <div className="kpi-grid cols-2">
-        <KpiCard label="Total contract value" value={moneyCr(totalContract)} accent="blueprint" />
-        <KpiCard label="Invoiced to date" value={moneyCr(overview.data?.invoiced)} accent="copper" />
-      </div>
-      )}
+      <KpiDropGrid cards={[
+        { key: 'contract', label: 'Total contract value', value: (isDirector ? money : moneyCr)(totalContract), accent: 'blueprint', rows: contractDrop },
+        { key: 'invoiced', label: 'Invoiced to date', value: (isDirector ? money : moneyCr)(overview.data?.invoiced), accent: 'copper', rows: invoicedDrop, empty: 'No claims' },
+      ]} />
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
       {error && <div className="login-error" role="alert" style={{ display: 'block' }}>{error}</div>}
 
@@ -137,21 +141,24 @@ export default function BillingPage({ bootstrap }) {
               { key: 'stage', label: 'Milestone', render: (r) => r.stage ?? '—' },
               { key: 'amount', label: 'Amount', render: (r) => money(r.amount) },
               { key: 'status', label: 'Status', render: (r) => <StatusPill status={r.status}>{claimStatusLabel(r.status)}</StatusPill> },
+              // 24 Dec 2026: a claim counts as billed on the finance reports once it is marked here.
+              ...(canPostClaimOrStage ? [{ key: 'actions', label: 'Action', render: (r) => (r.status !== 'Billed' ? <button type="button" className="approve-btn" disabled={claimStatusMut.isPending} onClick={() => claimStatusMut.mutate({ id: r._id, status: 'Billed' })}>Mark billed</button> : '—') }] : []),
             ]}
             rows={recentClaims}
             emptyText="No billing claims have been entered."
           />
           )}
         </Panel>
+        {canPostClaimOrStage && <PaymentReceivedPanel projects={projects.data?.items ?? []} services={SERVICES_10} stages={STAGES_5} />}
       </>)}
 
       {tab === 'stages' && <>
         <Panel title="Project status — stage-wise" sub="Live stage per project & service. A completed stage that hasn't been billed yet is flagged “Ready” and the Billing team is notified automatically.">
-          <div className="kpi-grid cols-3">
-            <KpiCard label="Billed" value={stageBilled} accent="forest" />
-            <KpiCard label="Ready for billing" value={stageReady} accent="teal" />
-            <KpiCard label="Pending (stage in progress)" value={stagePending} accent="amber" />
-          </div>
+          <KpiDropGrid cards={[
+            stageCard('billed', 'Billed', 'forest', 'Billed'),
+            stageCard('ready', 'Ready for billing', 'teal', 'Ready for billing'),
+            stageCard('pending', 'Pending (stage in progress)', 'amber', 'Pending'),
+          ]} />
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12 }}>
             <span className="form-label">Filter by billing status</span>
             <select className="filter-select" value={stageReadiness} onChange={(e) => setStageReadiness(e.target.value)}>
