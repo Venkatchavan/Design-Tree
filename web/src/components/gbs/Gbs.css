@@ -137,3 +137,63 @@ textarea.form-input.gbs-text { min-height: 62px; resize: vertical; }
 .gbs-feed > li { padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px; overflow-wrap: anywhere; }
 .gbs-feed-row { margin-top: 3px; }
 .gbs-more { margin-top: 8px; font-size: 12.5px; }
+
+/* PM / Sr. Manager pages */
+.gbs-kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) { .gbs-kpis-5 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+.gbs-h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.gbs-pad { padding: 10px 18px; margin: 0; }
+.gbs-nowrap { white-space: nowrap; }
+.gbs-inline-link { display: inline; font-size: inherit; font-weight: 500; color: var(--blueprint-dark); }
+.gbs-task-title { font-size: 14.5px; overflow-wrap: anywhere; }
+.gbs-instr { margin-top: 8px; padding: 7px 10px; border-radius: var(--radius); background: var(--surface-alt); font-size: 13px; overflow-wrap: anywhere; }
+.gbs-progress { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; }
+.gbs-progress-track { flex: 0 1 160px; min-width: 80px; height: 8px; border-radius: 4px; background: var(--surface-alt); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.gbs-progress-track > span { display: block; height: 100%; background: var(--blueprint-dark); }
+.gbs-progress-text { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.gbs-undo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--forest-bg); color: var(--forest-dark); font-size: 13px; }
+.gbs-undo b { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .gbs-task-line .gbs-line-side { justify-content: flex-start; width: 100%; }
+}
+
+/* daily work */
+.gbs-dw { min-width: 0; }
+.gbs-dw-top { margin-bottom: 4px; }
+.gbs-dw-top > .gbs-field { max-width: 260px; }
+.gbs-dw-block { min-width: 0; margin: 14px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); }
+.gbs-dw-legend { padding: 0 6px; font-size: 14px; font-weight: 600; }
+.gbs-dw-activity { min-width: 0; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.gbs-dw-no { margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.gbs-dw-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gbs-dw-remarks { min-height: 96px; }
+.gbs-dw-revision { margin: 12px 0 4px; }
+.gbs-dw-revision summary { cursor: pointer; font-size: 13.5px; font-weight: 500; padding: 4px 0; }
+.gbs-dw-revision summary:focus-visible { outline: 2px solid var(--blueprint); outline-offset: 2px; }
+.gbs-dw-revision > .gbs-grid2 { margin-top: 8px; }
+.gbs-dw-total { margin: 14px 0 4px; font-size: 14px; outline: none; }
+.gbs-dw-total.over { color: var(--rust-dark); }
+.gbs-hint { margin-top: 2px; font-size: 11.5px; color: var(--ink-muted); }
+.gbs-field-error { margin-top: 3px; font-size: 12.5px; font-weight: 500; color: var(--rust-dark); overflow-wrap: anywhere; }
+p.gbs-field-error { margin: 6px 0 0; }
+.gbs-field [aria-invalid="true"] { border-color: var(--rust); }
+.gbs-count.over { color: var(--rust-dark); font-weight: 600; }
+.gbs-small { align-self: flex-start; margin-top: 8px; font-size: 12.5px; }
+.gbs-recent-table td.gbs-work-done { overflow-wrap: anywhere; min-width: 220px; }
+.gbs-recent-table td.gbs-act { text-align: right; white-space: nowrap; }
+.gbs-recent-table td.gbs-name { min-width: 160px; }
+@media (max-width: 720px) {
+  .gbs-recent-table td.gbs-act { text-align: left; }
+  .gbs-recent-table td.gbs-name { min-width: 0; }
+}
+@media (max-width: 560px) {
+  .gbs-task-line .gbs-stage-text { display: block; }
+  .gbs-task-line .gbs-comma { display: none; }
+}
+@media (min-width: 640px) { .gbs-dw-head { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .gbs-projects td.gbs-work-done { display: block; white-space: normal; min-width: 0; max-width: 100%; }
+  .gbs-projects td.gbs-work-done > * { white-space: normal; }
+  .gbs-projects td.gbs-work-done::before { display: block; margin-bottom: 2px; }
+}
+@media (max-width: 760px) { table.data.gbs-projects { white-space: normal; overflow-x: visible; } }

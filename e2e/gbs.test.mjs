@@ -121,6 +121,8 @@ test('menus and access: TD first, members first, everybody else unchanged; capab
     assert.deepEqual(roles.navFor(r.key), roles.navFor(r.key, { gbsTd: false, gbsMember: false, gbsLead: false }), `${r.key} menu is unchanged by default`);
     assert.ok(!roles.navFor(r.key).some((n) => /^gbs-(?!head)/.test(n.view)), r.key);
   }
+  // Projects open with ?project= on the page that shows them, so there is no separate project view.
+  for (const gone of ['gbs-project', 'gbs-my-project']) assert.ok(!roles.VIEWS[gone] && !roles.canAccess('technical_director', gone), `${gone} is gone`);
   const { gbsAccess } = await api2('utils/gbsAccess.js');
   assert.deepEqual(await gbsAccess({ id: f.cast.nupur.user, role: 'technical_director' }), { td: true, member: false, lead: false });
   assert.deepEqual(await gbsAccess({ id: f.cast.hvactd.user, role: 'technical_director' }), { td: false, member: false, lead: false });
@@ -298,6 +300,7 @@ test('rule 8 and the 24 h total: saving a day again replaces its Green Building 
   assert.ok(mine.some((e) => e.notes === 'Other form' && !e.gbs));
   const week = (await gbs('annie', `/me/work?from=${day(-3)}&to=${today()}`)).body;
   assert.deepEqual(week.days.filter((d) => d.date === date).map((d) => [d.totalHours, d.rows.length]), [[15, 2]]);
+  assert.equal(week.dayHours[date], 15, 'dayHours carries the day\'s hours from both forms, for the week total on the Daily Work page');
   assert.equal((await gbs('srmgr', `/me/work/${date}`)).body.totalHours, 0, 'another person\'s day is not mixed in');
   // A day that has an approved row cannot be replaced.
   const { WorkEntry } = await api2('models/WorkEntry.js');

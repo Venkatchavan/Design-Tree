@@ -157,7 +157,9 @@ function Move({ d }) {
   return (
     <>
       {p.onHold && !p.completedAt && (
-        <p className="gbs-banner" role="status">This project is on hold. Resume it to change its tasks, complete the stage or go back a stage.</p>
+        <p className="gbs-banner" role="status">{d.can.hold
+          ? 'This project is on hold. Resume it to change its tasks, complete the stage or go back a stage.'
+          : 'This project is on hold. Its tasks cannot be changed until the Technical Director resumes it.'}</p>
       )}
       {d.can.complete && (
         <section className="gbs-move" aria-labelledby="gbs-move-h">

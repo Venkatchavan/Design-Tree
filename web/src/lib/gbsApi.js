@@ -22,11 +22,19 @@ export const gbsApi = {
   done: (id, stage, key, body) => send('PUT', `/projects/${id}/tasks/${stage}/${encodeURIComponent(key)}/done`, body),
   report: (id, body) => send('POST', `/projects/${id}/reports`, body),
   update: (id, body) => send('POST', `/projects/${id}/updates`, body),
+  // PM / Sr. Manager / site coordinator
+  me: () => request(`${BASE}/me`),
+  workList: () => request(`${BASE}/me/work`),
+  workDay: (date) => request(`${BASE}/me/work/${date}`),
+  saveDay: (date, entries) => send('PUT', `/me/work/${date}`, { entries }),
 };
 
 const ROOT = 'gbs';
 export const useTd = () => useQuery({ queryKey: [ROOT, 'td'], queryFn: gbsApi.td, retry: false });
 export const useProject = (id) => useQuery({ queryKey: [ROOT, 'project', id], queryFn: () => gbsApi.project(id), enabled: !!id, retry: false });
+export const useMe = () => useQuery({ queryKey: [ROOT, 'me'], queryFn: gbsApi.me, retry: false });
+export const useWorkList = () => useQuery({ queryKey: [ROOT, 'work-list'], queryFn: gbsApi.workList, retry: false });
+export const useWorkDay = (date) => useQuery({ queryKey: [ROOT, 'work-day', date], queryFn: () => gbsApi.workDay(date), enabled: !!date, retry: false });
 export const usePeople = (enabled = true) => useQuery({ queryKey: [ROOT, 'people'], queryFn: gbsApi.people, enabled, staleTime: 5 * 60 * 1000, retry: false });
 
 // Runs one save at a time. A save that fails shows the server's words; a "changed by someone else" answer

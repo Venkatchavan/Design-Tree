@@ -66,7 +66,8 @@ export async function recent(ctx, from, to) {
     days.set(d.date, d);
   }
   for (const r of rows) days.get(r.date).rows.push(r);
-  return { from: start, to: end, days: [...days.values()].filter((d) => d.rows.length).sort((a, b) => b.date.localeCompare(a.date)) };
+  // dayHours: the hours of every day in the period from both DT-MIS forms, for the week total on the Daily Work page.
+  return { from: start, to: end, dayHours: Object.fromEntries([...days.values()].map((d) => [d.date, d.totalHours])), days: [...days.values()].filter((d) => d.rows.length).sort((a, b) => b.date.localeCompare(a.date)) };
 }
 
 export async function saveDay(ctx, day, body) {

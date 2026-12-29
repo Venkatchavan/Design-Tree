@@ -68,6 +68,12 @@ const GbsAllocationPage = lazy(() => import('./pages/GbsAllocationPage.jsx'))
 const GbsAttentionPage = lazy(() => import('./pages/GbsAttentionPage.jsx'))
 const GbsWorkloadPage = lazy(() => import('./pages/GbsWorkloadPage.jsx'))
 const GbsProjectsPage = lazy(() => import('./pages/GbsProjectsPage.jsx'))
+const GbsMyDashboardPage = lazy(() => import('./pages/GbsMyDashboardPage.jsx'))
+const GbsMyWorkPage = lazy(() => import('./pages/GbsMyWorkPage.jsx'))
+const GbsMyPendingPage = lazy(() => import('./pages/GbsMyPendingPage.jsx'))
+const GbsMyUpcomingPage = lazy(() => import('./pages/GbsMyUpcomingPage.jsx'))
+const GbsMyProjectsPage = lazy(() => import('./pages/GbsMyProjectsPage.jsx'))
+const GbsMyCompletedPage = lazy(() => import('./pages/GbsMyCompletedPage.jsx'))
 
 const VIEW_COMPONENTS = {
   'peer-dashboard': PeerDashboardPage,
@@ -140,6 +146,12 @@ const VIEW_COMPONENTS = {
   'gbs-attention': GbsAttentionPage,
   'gbs-workload': GbsWorkloadPage,
   'gbs-projects': GbsProjectsPage,
+  'gbs-my': GbsMyDashboardPage,
+  'gbs-my-work': GbsMyWorkPage,
+  'gbs-my-pending': GbsMyPendingPage,
+  'gbs-my-upcoming': GbsMyUpcomingPage,
+  'gbs-my-projects': GbsMyProjectsPage,
+  'gbs-my-completed': GbsMyCompletedPage,
 
 }
 

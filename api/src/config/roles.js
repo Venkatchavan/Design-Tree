@@ -147,19 +147,17 @@ export const VIEWS = {
   'gbs-attention': { path: '/green-building/attention', label: 'Needs Attention', sub: 'Overdue, due soon and ready to complete', phase: 4 },
   'gbs-workload': { path: '/green-building/workload', label: 'Team Workload', sub: 'Open tasks of each person in the current stages', phase: 4 },
   'gbs-projects': { path: '/green-building/projects', label: 'GBS Projects', sub: 'Every Green Building project', phase: 4 },
-  'gbs-project': { path: '/green-building/projects/:id', label: 'GBS Project', sub: 'Stage progress, team, tasks, daily work and history', via: 'gbs-projects', phase: 4 },
   'gbs-my': { path: '/green-building/my', label: 'GBS Dashboard', sub: 'My Green Building tasks', phase: 4 },
   'gbs-my-work': { path: '/green-building/my/daily-work', label: 'Daily Work', sub: 'Record daily work and task progress', phase: 4 },
   'gbs-my-pending': { path: '/green-building/my/pending', label: 'Pending from My Team', sub: 'Open tasks of the people in the projects I lead', phase: 4 },
   'gbs-my-upcoming': { path: '/green-building/my/upcoming', label: 'Upcoming Tasks', sub: 'Tasks allocated for later stages', phase: 4 },
   'gbs-my-projects': { path: '/green-building/my/projects', label: 'My Projects', sub: 'My role, stage, open tasks and target date', phase: 4 },
-  'gbs-my-project': { path: '/green-building/my/projects/:id', label: 'My Project', sub: 'Tick my tasks, post an update, log site reports', via: 'gbs-my-projects', phase: 4 },
   'gbs-my-completed': { path: '/green-building/my/completed', label: 'Completed', sub: 'Tasks I have finished', phase: 4 },
 };
 
 const GBS_TD_VIEWS = ['gbs-dashboard', 'gbs-allocation', 'gbs-attention', 'gbs-workload', 'gbs-projects'];
 const GBS_MEMBER_VIEWS = ['gbs-my', 'gbs-my-work', 'gbs-my-pending', 'gbs-my-upcoming', 'gbs-my-projects', 'gbs-my-completed'];
-const GBS_MODULE_VIEWS = [...GBS_TD_VIEWS, 'gbs-project', ...GBS_MEMBER_VIEWS, 'gbs-my-project'];
+const GBS_MODULE_VIEWS = [...GBS_TD_VIEWS, ...GBS_MEMBER_VIEWS];
 
 const BOARD_ROLES = [
   'founding_director',
