@@ -1,10 +1,11 @@
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import PeerDashboardPage from './pages/PeerDashboardPage.jsx';
 import DtPeerReviewPage from './pages/DtPeerReviewPage.jsx';
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { bootstrapApi, meApi } from './lib/api.js'
+import { ACTING_SPOC, SPOC_PREFIX } from './lib/actAs.js'
 import AppShell from './layout/AppShell.jsx'
 import LoginSkeleton from './components/LoginSkeleton.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
@@ -153,6 +154,9 @@ const EXTRA_ROUTES = [
   { key: 'team-detail', when: 'teams', parent: 'teams' },
 ]
 
+// 'SPOC' (opens /spoc) and 'Back to my dashboard' (opens /): the sidebar loads the page again.
+const FULL_LOAD_VIEWS = ['spoc-view', 'spoc-exit']
+
 function Splash() {
   return <LoginSkeleton />
 }
@@ -199,6 +203,8 @@ function ShellRoutes({ user }) {
   const seen = new Set()
   const allowedViews = bootstrap.nav
     .map((n) => n.view)
+    // 29 Dec 2026: the SPOC menu items are full page loads, not pages of this app.
+    .filter((v) => !FULL_LOAD_VIEWS.includes(v))
     .filter((v) => {
       if (seen.has(v)) return false
       seen.add(v)
@@ -278,8 +284,13 @@ function AuthGate() {
     queryFn: meApi,
     retry: false,
   })
+  // A login that is not allowed to work as SPOC (or a different person who signed in at /spoc) goes to the normal view.
+  const notAllowed = ACTING_SPOC && isError && error?.status === 403 && error?.data?.code === 'SPOC_VIEW_NOT_ALLOWED'
+  useEffect(() => {
+    if (notAllowed) window.location.replace('/')
+  }, [notAllowed])
 
-  if (isLoading) return <Splash />
+  if (isLoading || notAllowed) return <Splash />
   // Keyed by the login: a different user signing in on this browser gets a fresh
   // shell, never the previous person's mounted pages.
   if (!isError && data?.user) return <ShellRoutes key={data.user.id} user={data.user} />
@@ -289,7 +300,7 @@ function AuthGate() {
 export default function App() {
   return (
     <OfflineGate>
-      <BrowserRouter>
+      <BrowserRouter basename={ACTING_SPOC ? SPOC_PREFIX : undefined}>
         <Routes>
           <Route path="/certificate-request/:token" element={<PublicCertificatePage />} />
           <Route path="*" element={<AuthGate className="app-watermark" />} />

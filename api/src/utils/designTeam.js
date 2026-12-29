@@ -2,7 +2,7 @@ import { User } from '../models/User.js';
 import { Employee } from '../models/Employee.js';
 import { employeeOwnership } from './directorTeams.js';
 import { istDayKey } from '../config/attendance.js';
-import { eligibleSpocs } from './spocOptions.js';
+import { coordinatorSpocs } from './spocOptions.js';
 export const id = value => String(value?._id ?? value ?? '');
 export const DESIGN_STATUS = ['Active', 'On Hold', 'Delayed', 'Awaiting info', 'Ready for billing', 'Completed'];
 const positive = (value, fallback) => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
@@ -43,7 +43,8 @@ export async function designTeamScope(user) {
     isActive: true
   }).select('name email employee role').lean()]);
   const ownership = employeeOwnership(user, employees, users);
-  const coordinatorIds = new Set((await eligibleSpocs()).items.map(e => id(e)));
+  // 29 Dec 2026: the TD / TL logins that also act as SPOC are not part of Design Management's own team.
+  const coordinatorIds = new Set((await coordinatorSpocs()).items.map(e => id(e)));
   // 02 Nov 2026: Design Management and Coordination are one function. Every
   // eligible coordinator (SPOC) login sits under Design Management, so a head
   // sees all of them and their daily updates — not only saved reporting links.

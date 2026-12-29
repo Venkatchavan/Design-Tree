@@ -119,6 +119,7 @@ export default function AppShell({
         user={user}
         roleLabel={bootstrap.role.label}
         roleKey={bootstrap.role.key}
+        realRole={bootstrap.role.actual}
         onLogout={() => logout.mutate()}
         logoutPending={logout.isPending}
         collapsed={collapsed}
@@ -133,6 +134,7 @@ export default function AppShell({
           crumbs={crumbs}
           user={user}
           roleKey={bootstrap.role.key}
+          realRole={bootstrap.role.actual}
           canSearch={(bootstrap.nav ?? []).some((n) => n.view === 'dashboard')}
           onLogout={() => logout.mutate()}
           logoutPending={logout.isPending}

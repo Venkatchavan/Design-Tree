@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { meApi } from '../lib/api.js';
+import { ACTING_SPOC, SPOC_PREFIX } from '../lib/actAs.js';
 import { notificationsApi } from '../lib/phase4bApi.js';
 import { notificationCategory, defaultNotificationTab } from '../lib/notificationCategory.js';
 import { subscribeNotifications } from '../lib/realtime.js';
@@ -65,6 +66,16 @@ function pathForLink(link, role) {
     default:
       return null;
   }
+}
+
+// 29 Dec 2026: a TD / ATD / TL / PTL / Sr. TL who also acts as SPOC has no SPOC pages in the normal view.
+// SPOC-only alerts ("You are the SPOC for ...", architect revisions to the SPOC) open the SPOC view, which is
+// a full page load under /spoc. Everything else keeps the normal route above.
+function spocViewPathFor(link, role) {
+  if (!link?.view) return null;
+  if (link.view === 'my-coordination') return `${SPOC_PREFIX}/my-coordination`;
+  if (link.view === 'revision' && role !== 'team_lead') return `${SPOC_PREFIX}/my-coordination`;
+  return null;
 }
 
 function timeAgo(v) {
@@ -151,8 +162,22 @@ export default function NotifBell() {
     return () => document.removeEventListener('click', onDocClick);
   }, []);
 
+  // The menu of this login has the SPOC item (bootstrap), and we are not already in the SPOC view.
+  const spocPathFor = (link) => {
+    if (ACTING_SPOC) return null;
+    const hasSpoc = (queryClient.getQueryData(['bootstrap'])?.nav ?? []).some((item) => item.view === 'spoc-view');
+    return hasSpoc ? spocViewPathFor(link, myRole) : null;
+  };
+  // Mark the alert read first, then load the SPOC view (a page load would cancel the request).
+  const openSpocView = (path, id, unread) => {
+    setOpen(false);
+    Promise.resolve(unread && id ? readOne.mutateAsync(id) : null).catch(() => {}).finally(() => window.location.assign(path));
+  };
+
   function handleItem(n) {
     const id = n.id ?? n._id;
+    const spocPath = spocPathFor(n.link);
+    if (spocPath) { openSpocView(spocPath, id, !n.read); return; }
     if (!n.read && id) readOne.mutate(id);
     const path = pathForLink(n.link, myRole);
     if (path) {
@@ -195,6 +220,8 @@ export default function NotifBell() {
   // Warm app: the service worker posts a message. Cold start: it opens
   // /?nview=…&nid=…&nref=… which is consumed once the role is known.
   const openFromPush = (link, id) => {
+    const spocPath = spocPathFor(link);
+    if (spocPath) { openSpocView(spocPath, id, true); return; }
     if (id) readOne.mutate(id);
     const path = pathForLink(link, myRole);
     if (path) navigate(path);

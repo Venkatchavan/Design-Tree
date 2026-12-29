@@ -17,7 +17,10 @@ import { isMeaningfulReason, reasonMessage } from '../lib/reasonText.js';
 
 export const MAN_HOUR_NOTE = 'Man-hour entry is mandatory before you sign out.';
 
-export default function SignOutButton({ user, roleKey, className = 'nav-item' }) {
+// 29 Dec 2026: in the SPOC view roleKey is the SPOC role; the sign-out rules (man-hour gate, attendance reasons)
+// follow the login's real role, `realRole`.
+export default function SignOutButton({ user, roleKey, realRole, className = 'nav-item' }) {
+  const gateRole = realRole ?? roleKey;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -36,7 +39,7 @@ export default function SignOutButton({ user, roleKey, className = 'nav-item' })
   const [attendInfo, setAttendInfo] = useState(null);
   const [refreshErr, setRefreshErr] = useState('');
   useEffect(() => {
-    if (!attendOpen || isAttendanceExemptRole(roleKey)) return;
+    if (!attendOpen || isAttendanceExemptRole(gateRole)) return;
     let active = true;
     const refresh = async () => {
       try {
@@ -49,7 +52,7 @@ export default function SignOutButton({ user, roleKey, className = 'nav-item' })
     };
     refresh();const timer = setInterval(refresh, 10000);
     return () => { active = false;clearInterval(timer); };
-  }, [attendOpen, roleKey]);
+  }, [attendOpen, gateRole]);
   const elapsed = Number(attendInfo?.elapsedSeconds ?? Number(attendInfo?.durationHours) * 3600);
   const worked = Number.isFinite(elapsed) ? `${Math.floor(elapsed / 3600)}h ${Math.floor((elapsed % 3600) / 60)}m` : 'under 8 hours';
 
@@ -78,7 +81,7 @@ export default function SignOutButton({ user, roleKey, className = 'nav-item' })
   // early sign-out (under 8 hours) and extra hours (beyond 8 hours, or any Sunday / holiday work)
   // each need a reason. Exempt roles skip it entirely.
   async function checkAttendance() {
-    if (isAttendanceExemptRole(roleKey)) {
+    if (isAttendanceExemptRole(gateRole)) {
       await doLogout();
       return;
     }
@@ -133,7 +136,7 @@ export default function SignOutButton({ user, roleKey, className = 'nav-item' })
 
   async function handleClick() {
     // Exempt roles (directive + external + superuser): no own man-hour entry, sign out directly.
-    if (isManHourExemptRole(roleKey)) {
+    if (isManHourExemptRole(gateRole)) {
       await doLogout();
       return;
     }

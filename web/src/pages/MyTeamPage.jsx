@@ -620,7 +620,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   const isATD = role === 'assoc_technical_director' || mepDirector;
   // 27 Nov 2026: ATD, PTL and TL get the same dashboard features and permissions.
   const isLeadView = isTL || isATD;
-  const emailRows = teamRevisions.flatMap((r) => (r.emailLog ?? []).filter((line) => !/auto-notified/i.test(line)).map((line, i) => ({
+  const emailRows = teamRevisions.flatMap((r) => (r.emailLog ?? []).filter((line) => !/auto.notified/i.test(line)).map((line, i) => ({
     key: `${String(r._id ?? '')}-${i}`,
     revision: r.drawing ?? r.details ?? '—',
     project: projLabel(r.project),

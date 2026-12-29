@@ -11,6 +11,7 @@ export default function Topbar({
   crumbs,
   user,
   roleKey,
+  realRole,
   canSearch,
   onLogout,
   logoutPending,
@@ -175,7 +176,7 @@ export default function Topbar({
         )}
         <NotifBell />
         {roleKey ? (
-          <SignOutButton user={user} roleKey={roleKey} className="notif-bell" />
+          <SignOutButton user={user} roleKey={roleKey} realRole={realRole} className="notif-bell" />
         ) : (
           <button
             type="button"

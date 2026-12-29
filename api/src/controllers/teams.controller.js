@@ -118,7 +118,8 @@ export async function myTeams(req, res, next) {
     // Prefer the live DB role: JWTs are minted at login, so a recently
     // re-roled user still carries the old role in their cookie until they
     // sign in again.
-    const role = me?.role ?? req.user.role;
+    // 29 Dec 2026: in the SPOC view the role is the SPOC role, not the login's own.
+    const role = req.user.actingSpoc ? req.user.role : (me?.role ?? req.user.role);
     const memberSelect =
       'firstName lastName empId designation department branch status experience';
     const scoped = await directorTeams({ ...req.user, role });

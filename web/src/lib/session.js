@@ -1,6 +1,7 @@
 import { logoutApi } from './api.js';
 import { disconnectSocket } from './realtime.js';
 import { forgetPushOnLogout } from './push.js';
+import { ACTING_SPOC } from './actAs.js';
 
 export const PENDING_LOGOUT_KEY = 'datum-pending-logout';
 export const SUPER_ROLES = ['founding_director', 'working_director', 'executive_director'];
@@ -97,6 +98,8 @@ export async function performLogout(queryClient, body) {
   void forgetPushOnLogout();
   queryClient.setQueryData(['me'], null);
   resetUserCache(queryClient);
+  // 29 Dec 2026: the SPOC view lives under /spoc; signing out there lands on the normal sign-in page.
+  if (ACTING_SPOC) window.location.assign('/');
   return { ok: true };
 }
 

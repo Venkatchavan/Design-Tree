@@ -18,6 +18,7 @@ import {
   VIEWS,
   homeView,
   navFor,
+  spocViewNav,
   roleLabel,
   TRAVEL_MANAGER_ROLES,
   TRAVEL_WRITER_ROLES,
@@ -25,6 +26,7 @@ import {
 import { isTraveller } from '../utils/travelScope.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { requireRole } from '../middlewares/requireRole.js';
+import { canActAsSpoc } from '../utils/spocOptions.js';
 import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
 import { expandServiceCodes } from '../config/services.js';
 import { User } from '../models/User.js';
@@ -35,6 +37,38 @@ const router = Router();
 // sidebar and route guards from this instead of duplicating the registry.
 router.get('/bootstrap', requireAuth, async (req, res, next) => {
   try {
+  // 29 Dec 2026 (client PDF p6): the SPOC view of a TD / ATD / TL / PTL / Sr. TL of another service.
+  // Role SPOC, the coordinator menu without Leave & Travel, Employee support and Announcements, and
+  // none of the per-login extras (QA/QC, QS, BIM, area, finance, DT peer review, Design Management Head).
+  if (req.user.actingSpoc) {
+    return res.status(200).json({
+      roles: ROLES,
+      views: VIEWS,
+      role: { key: 'coordinator', label: 'SPOC', actual: req.user.actualRole },
+      home: 'dashboard',
+      nav: spocViewNav(),
+      capabilities: {
+        designTeam: false,
+        designMgmtHead: false,
+        ownServices: [],
+        stageTimeline: canAccess('coordinator', 'stage-timeline'),
+        finance: { team: null, dash: null },
+        projectDetail: canAccess('coordinator', 'project-detail'),
+        dtPeerReview: { read: false, allot: false },
+        travel: null,
+        spocView: true,
+      },
+      policy: {
+        attendance: {
+          lateCutoff: ATTENDANCE_LATE_CUTOFF,
+          standardHours: ATTENDANCE_STANDARD_HOURS,
+          timezone: ATTENDANCE_TIMEZONE,
+          extraHoursThreshold: EXTRA_HOURS_THRESHOLD,
+          exempt: isAttendanceExemptRole(req.user.actualRole),
+        },
+      },
+    });
+  }
   const designAccess = await designTeamAccess(req.user);
   const dtPr = await dtPrAccess(req.user);
   const qsAccess = await qsAllocationAccess(req.user);
@@ -69,6 +103,8 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     areaSft: area.allowed,
     financeTeam: finance.team,
     financeDash: finance.dash,
+    // 29 Dec 2026: TD / ATD / TL / PTL / Sr. TL of the other services get a SPOC menu item.
+    spocView: await canActAsSpoc(req.user),
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   // 15 Dec 2026: QA/QC TL, QS Head and BIM TL logins land on their service dashboard.
@@ -96,6 +132,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
       finance,
       projectDetail: canAccess(role, 'project-detail'),
       dtPeerReview: { read: dtPr.read, allot: dtPr.allot },
+      spocView: nav.some((item) => item.view === 'spoc-view'),
       travel: travelManager
         ? (TRAVEL_WRITER_ROLES.includes(role) ? 'manage' : 'read')
         : (traveller ? 'own' : null),

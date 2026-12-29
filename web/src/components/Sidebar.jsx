@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
+  ArrowLeft,
   BadgeCheck,
   Boxes,
   Briefcase,
@@ -49,6 +50,9 @@ import {
 } from 'lucide-react';
 import BrandLogo from './BrandLogo.jsx';
 import SignOutButton from './SignOutButton.jsx';
+
+// These two items load another page of the server (the SPOC view lives under /spoc), not a route of this app.
+const FULL_LOAD_VIEWS = ['spoc-view', 'spoc-exit'];
 
 function initials(name) {
   return (name ?? '')
@@ -155,8 +159,12 @@ function navIcon(view, label) {
       return Calculator;
     case 'area-sft':
       return Building2;
+    // 29 Dec 2026: 'spoc-view' (opens /spoc, the SPOC view of a TD / ATD / TL) and 'spoc-exit' (the way back).
     case 'my-coordination':
+    case 'spoc-view':
       return Handshake;
+    case 'spoc-exit':
+      return ArrowLeft;
     case 'my-work':
       return Briefcase;
     case 'my-meetings':
@@ -182,6 +190,7 @@ export default function Sidebar({
   user,
   roleLabel,
   roleKey,
+  realRole,
   onLogout,
   logoutPending,
   collapsed = false,
@@ -232,6 +241,10 @@ export default function Sidebar({
   }
 
   function go(item) {
+    if (FULL_LOAD_VIEWS.includes(item.view)) {
+      window.location.assign(item.path === '/spoc' ? '/spoc/' : item.path);
+      return;
+    }
     navigate(item.path);
     onClose?.();
   }
@@ -323,7 +336,7 @@ export default function Sidebar({
           <div className="sidebar-footer-role">{roleLabel}</div>
         </div>
         {roleKey ? (
-          <SignOutButton user={user} roleKey={roleKey} className="nav-item sidebar-logout" />
+          <SignOutButton user={user} roleKey={roleKey} realRole={realRole} className="nav-item sidebar-logout" />
         ) : (
           <button
             type="button"

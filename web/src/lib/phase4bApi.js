@@ -1,4 +1,5 @@
 import { API_BASE, request, toQuery, directoryList } from './api.js';
+import { actUrl } from './actAs.js';
 
 export const UNAVAILABLE_REASONS = [
   'Another scheduled meeting',
@@ -133,7 +134,7 @@ export const meetingsApi = {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
-  momDownloadUrl: (id) => `${API_BASE}/api/meetings/${id}/mom/download`,
+  momDownloadUrl: (id) => actUrl(`${API_BASE}/api/meetings/${id}/mom/download`),
   momDoc: async (id, files) => {
     const form = new FormData();
     for (const f of files) form.append('files', f);

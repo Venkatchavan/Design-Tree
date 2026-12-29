@@ -15,6 +15,7 @@ import {
 import { Bar } from 'react-chartjs-2';
 import { toast } from '../../lib/toast.js';
 import { API_BASE, projectsApi, bootstrapApi, meApi, employeesApi } from '../../lib/api.js';
+import { actUrl } from '../../lib/actAs.js';
 import { UNAVAILABLE_REASONS, meetingsApi } from '../../lib/phase4bApi.js';
 import {
   attendanceSummary,
@@ -870,7 +871,7 @@ export function MeetingDetailPanel({ meetingId, onClose, notify, canManage = fal
                 </div>
                 {meeting.category === 'Sudden' && meeting.reason && <><div className="form-label">Reason for sudden meeting</div><p style={{ fontSize: 13 }}>{meeting.reason}</p></>}
                 {meeting.agenda && <><div className="form-label">Agenda / purpose</div><p style={{ fontSize: 13 }}>{meeting.agenda}</p></>}
-                {(meeting.refDocs ?? []).length > 0 && <><div className="form-label">Reference documents</div><ul style={{ fontSize: 13, paddingLeft: 18 }}>{meeting.refDocs.map((d, i) => (<li key={i}><a href={`${API_BASE}/api/meetings/${idOf(meeting)}/file?index=${i}`} download>{String(d).split('/').pop()}</a></li>))}</ul></>}
+                {(meeting.refDocs ?? []).length > 0 && <><div className="form-label">Reference documents</div><ul style={{ fontSize: 13, paddingLeft: 18 }}>{meeting.refDocs.map((d, i) => (<li key={i}><a href={actUrl(`${API_BASE}/api/meetings/${idOf(meeting)}/file?index=${i}`)} download>{String(d).split('/').pop()}</a></li>))}</ul></>}
               </Panel>
 
               <AvailabilitySection meeting={meeting} />
@@ -1145,7 +1146,7 @@ function MomSection({ meeting, held, onSaved, notify }) {
         <div className="form-row"><label className="form-label">Next / follow-up meeting</label><input className="form-input" type="date" value={nextMeeting} onChange={(e) => setNextMeeting(e.target.value)} /></div>
         <div className="form-row"><label className="form-label">Upload MOM document</label><input type="file" onChange={(e) => setFiles([...(e.target.files ?? [])])} accept=".pdf,.doc,.docx,.xls,.xlsx" />{meeting?.momDoc && <div style={{ fontSize: 11.5 }}>Attached: {meeting.momDoc}</div>}</div>
       </div>
-      {meeting?.momDocPath && <p style={{ fontSize: 12.5 }}><a href={`${API_BASE}/api/meetings/${idOf(meeting)}/file?mom=true`} download>Download original MOM</a></p>}
+      {meeting?.momDocPath && <p style={{ fontSize: 12.5 }}><a href={actUrl(`${API_BASE}/api/meetings/${idOf(meeting)}/file?mom=true`)} download>Download original MOM</a></p>}
       {err && <div className="login-error" style={{ display: 'block' }}>{err}</div>}
       <button
         type="button"

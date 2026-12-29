@@ -2,6 +2,7 @@ import EmployeeSelect, { EmployeeFilter } from './EmployeeSelect.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { API_BASE, meApi, projectsApi } from '../lib/api.js';
+import { actUrl } from '../lib/actAs.js';
 import { UNAVAILABLE_REASONS, meetingsApi } from '../lib/phase4bApi.js';
 import {
   CONDUCTED_BY_BY_TYPE,
@@ -667,7 +668,7 @@ function MomSection({ meeting, manage, onSaved }) {
           </div>
           <div>
             <div className="form-label">Download</div>
-            {meeting?.momDocPath && <p><a href={`${API_BASE}/api/meetings/${meeting._id ?? meeting.id}/file?mom=true`} download>Download original MOM document</a></p>}
+            {meeting?.momDocPath && <p><a href={actUrl(`${API_BASE}/api/meetings/${meeting._id ?? meeting.id}/file?mom=true`)} download>Download original MOM document</a></p>}
             <a className="approve-btn" style={{ textDecoration: 'none', display: 'inline-block' }} href={meetingsApi.momDownloadUrl(meeting._id ?? meeting.id)} download>
               Download MOM
             </a>
@@ -731,7 +732,7 @@ function RefDocsSection({ meeting, manage, onSaved }) {
       ) : (
         <ul style={{ fontSize: 13, paddingLeft: 18 }}>
           {docs.map((d, i) => (
-            <li key={i}><a href={`${API_BASE}/api/meetings/${meeting._id}/file?index=${i}`} download>{String(d).split('/').pop()}</a></li>
+            <li key={i}><a href={actUrl(`${API_BASE}/api/meetings/${meeting._id}/file?index=${i}`)} download>{String(d).split('/').pop()}</a></li>
           ))}
         </ul>
       )}

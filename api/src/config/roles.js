@@ -136,6 +136,10 @@ export const VIEWS = {
   'tl-mapping': { path: '/design-management/tl-mapping', label: 'Service-wise TL mapping', sub: 'Team Leads per project and service · automatic Project Directory', phase: 4 },
   'escalations': { path: '/escalations', label: 'Escalation', sub: 'Raise, track and resolve SPOC escalations', phase: 4 },
   'settings': { path: '/settings', label: 'Settings', sub: 'Placeholder — no screen behind it yet', phase: 4 },
+  // 29 Dec 2026 (client PDF p6): TD / ATD / TL / PTL / Sr. TL of the services other than Structure also act as SPOC.
+  // 'spoc-view' opens the same app under /spoc by a full page load; 'spoc-exit' comes back. Neither is a page of the app.
+  'spoc-view': { path: '/spoc', label: 'SPOC', sub: 'Work as SPOC on the projects you coordinate', phase: 4 },
+  'spoc-exit': { path: '/', label: 'Back to my dashboard', sub: 'Leave the SPOC view', phase: 4 },
 };
 
 const BOARD_ROLES = [
@@ -441,7 +445,7 @@ export const TRAVEL_WRITER_ROLES = ['receptionist'];
 
 // Nav with resolved labels/paths for a role. `traveller` adds the personal
 // Travel Booking entry for a non-manager who has saved bookings.
-export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false, financeTeam = null, financeDash = null } = {}) {
+export function navFor(role, { spocView = false, traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false, financeTeam = null, financeDash = null } = {}) {
   // 24 Dec 2026: QS team leads work from the QS engineers' menu.
   let items = [...(NAV_BY_ROLE[role === 'team_lead' && qsMember && !qsHead ? 'qs' : role] ?? [])];
   // 15 Dec 2026: QA/QC TL, QS and BIM TL logins (per login, see utils/serviceLeads.js) get their
@@ -475,6 +479,11 @@ export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerRe
   if (travelVisible && !items.some(i => i.view === 'travel-booking')) items.push({ view: 'travel-booking' });
   // DT Peer Review log: Admin allotters, Srinivasa Rao and the allotted review team.
   if (dtPeerReview && !items.some(i => i.view === 'dt-peer-review')) items.push({ view: 'dt-peer-review' });
+  // 29 Dec 2026: the SPOC item sits right after Projects, or first when the menu has no Projects item.
+  if (spocView && !items.some((i) => i.view === 'spoc-view')) {
+    const at = items.findIndex((i) => i.view === 'dashboard' && i.label === 'Projects');
+    items.splice(at < 0 ? 0 : at + 1, 0, { view: 'spoc-view' });
+  }
   return items.map((item) => {
     const def = VIEWS[item.view];
     return {
@@ -483,6 +492,14 @@ export function navFor(role, { traveller = false, dtPeerReview = false, dtPeerRe
       path: def.path,
     };
   });
+}
+
+// 29 Dec 2026: the menu of the SPOC view: 'Back to my dashboard' and the coordinator items. Leave & Travel,
+// Employee support and Announcements stay in the person's own menu.
+const SPOC_VIEW_LEFT_OUT = ['leave-travel', 'employee-support', 'announcements'];
+export function spocViewNav() {
+  const items = navFor('coordinator').filter((item) => !SPOC_VIEW_LEFT_OUT.includes(item.view));
+  return [{ view: 'spoc-exit', label: VIEWS['spoc-exit'].label, path: VIEWS['spoc-exit'].path }, ...items];
 }
 
 // Roles that may create/update user logins (FD/WD superusers always can).

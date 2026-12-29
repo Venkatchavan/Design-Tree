@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/config.js';
 import { User } from '../models/User.js';
 import { OFFICE_ONLY, entryAllowed } from './entryAccess.js';
+import { canActAsSpoc } from '../utils/spocOptions.js';
 
 // 07 Dec 2026: a session is checked against the login it belongs to on every
 // request, not trusted from the token alone. Before this, the role inside the
@@ -39,6 +40,24 @@ export async function sessionUserFromPayload(payload) {
   return { id: String(user._id), email: user.email, role: user.role, publicAccess: user.publicAccess === true };
 }
 
+// 29 Dec 2026 (client PDF p6): a TD / ATD / TL / PTL / Sr. TL of a service other than Structure
+// can work as SPOC in the same app under /spoc. The browser sends "X-Act-As: spoc" on every API
+// request of that view (and "?as=spoc" on direct GET file links, which carry no headers).
+// Without it nothing changes for anyone.
+export const ACT_AS_SPOC = 'spoc';
+function actAsSpocRequested(req) {
+  const header = String(req.headers['x-act-as'] ?? '').trim().toLowerCase();
+  if (header) return header === ACT_AS_SPOC;
+  if (req.method === 'GET' || req.method === 'HEAD') return String(req.query?.as ?? '').trim().toLowerCase() === ACT_AS_SPOC;
+  return false;
+}
+
+// Requests that always follow the login's real role, even in the SPOC view: sign-out and
+// attendance rules, the man-hour sign-out gate, the person's own alerts and push devices.
+// (/api/auth/logout reads the cookie itself and never passes through requireAuth.)
+const REAL_ROLE_PATHS = [/^\/api\/attendance(\/|$)/, /^\/api\/spoc\/man-hours\/status$/, /^\/api\/notifications(\/|$)/, /^\/api\/push(\/|$)/];
+const followsRealRole = (req) => { const path = String(req.originalUrl ?? '').split('?')[0]; return REAL_ROLE_PATHS.some((re) => re.test(path)); };
+
 export async function requireAuth(req, res, next) {
   const token = req.cookies?.[config.cookieName];
   if (!token) {
@@ -54,6 +73,12 @@ export async function requireAuth(req, res, next) {
     const user = await sessionUserFromPayload(payload);
     if (!user) return res.status(401).json({ message: 'Not authenticated.' });
     if (!entryAllowed(req.headers, user)) return res.status(403).json(OFFICE_ONLY);
+    if (actAsSpocRequested(req) && !followsRealRole(req)) {
+      // The login keeps its own identity (id, email); only the role changes to the SPOC role.
+      if (!(await canActAsSpoc(user))) return res.status(403).json({ message: 'This login cannot work as SPOC.', code: 'SPOC_VIEW_NOT_ALLOWED' });
+      req.user = { ...user, role: 'coordinator', actualRole: user.role, actingSpoc: true };
+      return next();
+    }
     req.user = user;
     return next();
   } catch (err) {

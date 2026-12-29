@@ -1,4 +1,5 @@
 import { API_BASE } from './api.js';
+import { actUrl } from './actAs.js';
 
 async function upload(path, files, field = 'file', extra = {}) {
   const form = new FormData();
@@ -38,5 +39,5 @@ export const docsApi = {
 // Download links use plain anchors: same-origin requests carry the
 // HttpOnly auth cookie, so no fetch wrapper is needed.
 export function fileUrl(stored) {
-  return `${API_BASE}/api/documents/files/${stored}`;
+  return actUrl(`${API_BASE}/api/documents/files/${stored}`);
 }

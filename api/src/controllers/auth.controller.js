@@ -214,7 +214,10 @@ export async function me(req, res, next) {
     if (!user || !user.isActive) {
       return res.status(401).json({ message: 'Not authenticated.' });
     }
-    return res.status(200).json({ user: toPublicUser(user) });
+    // 29 Dec 2026: in the SPOC view the page sees the SPOC role; the real role stays in actualRole.
+    const publicUser = toPublicUser(user);
+    if (req.user.actingSpoc) return res.status(200).json({ user: { ...publicUser, role: req.user.role, actualRole: user.role, actingSpoc: true } });
+    return res.status(200).json({ user: publicUser });
   } catch (err) {
     return next(err);
   }

@@ -1,4 +1,5 @@
 import { API_BASE, request, toQuery } from './api.js';
+import { actUrl } from './actAs.js';
 
 // 15 Dec 2026: QA/QC Log work and the QA/QC Team Lead dashboard.
 const json = (method, body) => ({ method, body: JSON.stringify(body ?? {}) });
@@ -56,5 +57,5 @@ export const qaqcApi = {
 };
 
 // Plain anchors carry the HttpOnly cookie, like the other download links.
-export const qaqcFileUrl = (stored) => `${API_BASE}/api/qaqc/files/${stored}`;
-export const qaqcReportUrl = (type, format, params = {}) => `${API_BASE}/api/qaqc/reports/${type}${toQuery({ ...params, format })}`;
+export const qaqcFileUrl = (stored) => actUrl(`${API_BASE}/api/qaqc/files/${stored}`);
+export const qaqcReportUrl = (type, format, params = {}) => actUrl(`${API_BASE}/api/qaqc/reports/${type}${toQuery({ ...params, format })}`);

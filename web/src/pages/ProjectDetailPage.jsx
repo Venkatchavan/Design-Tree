@@ -835,7 +835,7 @@ export default function ProjectDetailPage({ bootstrap }) {
                 <option value={NO_SPOC} data-always="true">No SPOC (not required for this project)</option>
                 {(spocOptions.data?.items ?? []).map((e) => (
                   <option key={e._id} value={e._id}>
-                    {e.name} ({e.empId ?? '—'})
+                    {e.name} ({e.empId ?? '—'}){[e.designation, e.department, e.branch].filter(Boolean).length ? ' · ' + [e.designation, e.department, e.branch].filter(Boolean).join(' · ') : ''}
                   </option>
                 ))}
               </EmployeeSelect>
@@ -856,7 +856,7 @@ export default function ProjectDetailPage({ bootstrap }) {
               {spocOptions.isLoading && <p>Loading SPOCs…</p>}
               {spocOptions.isError && <div role="alert">{spocOptions.error.message} <button type="button" onClick={() => spocOptions.refetch()}>Retry SPOC list</button></div>}
               {!spocOptions.isLoading && !spocOptions.isError && !spocOptions.data?.items?.length && <p>No eligible SPOCs are available. Ask HR to check the SPOC role, active login and employee link.</p>}
-              <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Only active SPOC logins linked to eligible employee records appear. Other employee roles are excluded.</p>
+              <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Active SPOC (coordinator) logins, and the active Team Lead, PTL, Sr. TL, ATD and TD logins of the services other than Structure and Design Management, appear here when they are linked to an eligible employee record. Other roles are excluded. A person assigned from the second group works as SPOC from the SPOC item in their menu.</p>
                 </>
               )}
               {!singleService && !!spocOptions.data?.unavailable?.length && <details><summary>SPOC logins needing HR review ({spocOptions.data.unavailable.length})</summary><ul>{spocOptions.data.unavailable.map((item, index) => <li key={index}>{item.name}: {item.reason}</li>)}</ul></details>}
