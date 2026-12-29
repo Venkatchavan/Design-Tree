@@ -62,6 +62,12 @@ const ProjectWiseReportPage = lazy(() => import('./pages/ProjectWiseReportPage.j
 const ProjectCostPage = lazy(() => import('./pages/ProjectCostPage.jsx'))
 const QsRevisionsPage = lazy(() => import('./pages/QsRevisionsPage.jsx'))
 const TlMappingPage = lazy(() => import('./pages/TlMappingPage.jsx'))
+// 29 Dec 2026: Green Building, Technical Director pages
+const GbsDashboardPage = lazy(() => import('./pages/GbsDashboardPage.jsx'))
+const GbsAllocationPage = lazy(() => import('./pages/GbsAllocationPage.jsx'))
+const GbsAttentionPage = lazy(() => import('./pages/GbsAttentionPage.jsx'))
+const GbsWorkloadPage = lazy(() => import('./pages/GbsWorkloadPage.jsx'))
+const GbsProjectsPage = lazy(() => import('./pages/GbsProjectsPage.jsx'))
 
 const VIEW_COMPONENTS = {
   'peer-dashboard': PeerDashboardPage,
@@ -129,6 +135,11 @@ const VIEW_COMPONENTS = {
   'travel-booking-edit': TravelBookingActionPage,
   'travel-booking-reschedule': TravelBookingActionPage,
   'travel-booking-cancel': TravelBookingActionPage,
+  'gbs-dashboard': GbsDashboardPage,
+  'gbs-allocation': GbsAllocationPage,
+  'gbs-attention': GbsAttentionPage,
+  'gbs-workload': GbsWorkloadPage,
+  'gbs-projects': GbsProjectsPage,
 
 }
 

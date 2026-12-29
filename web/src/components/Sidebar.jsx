@@ -28,6 +28,7 @@ import {
   Siren,
   LayoutDashboard,
   Leaf,
+  ListChecks,
   LifeBuoy,
   LogOut,
   Luggage,
@@ -122,6 +123,26 @@ function navIcon(view, label) {
       return Boxes;
     case 'gbs-head':
       return Leaf;
+    // 29 Dec 2026: Green Building dashboards
+    case 'gbs-dashboard':
+    case 'gbs-my':
+      return Leaf;
+    case 'gbs-allocation':
+      return ClipboardList;
+    case 'gbs-attention':
+      return Siren;
+    case 'gbs-workload':
+    case 'gbs-my-pending':
+      return UsersRound;
+    case 'gbs-projects':
+    case 'gbs-my-projects':
+      return FolderKanban;
+    case 'gbs-my-work':
+      return PencilLine;
+    case 'gbs-my-upcoming':
+      return CalendarDays;
+    case 'gbs-my-completed':
+      return ListChecks;
     case 'peer-review-head':
     case 'dt-peer-review':
       return Eye;
@@ -322,8 +343,8 @@ export default function Sidebar({
                 onClick={() => go(item)}
               >
                 <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
-                {/* 24 Dec 2026: the long finance names wrap instead of being cut. */}
-                <span className="nav-label" style={item.view.startsWith('finance-') ? { whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.3 } : undefined}>{item.label}</span>
+                {/* 24 Dec 2026: the long finance names wrap instead of being cut (29 Dec: and the Green Building ones). */}
+                <span className="nav-label" style={/^(finance|gbs)-/.test(item.view) ? { whiteSpace: 'normal', textAlign: 'left', lineHeight: 1.3 } : undefined}>{item.label}</span>
               </button>
             </div>
           );
