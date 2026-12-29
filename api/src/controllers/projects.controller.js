@@ -101,7 +101,7 @@ export async function syncProjectLeadTeams(project, actorUserId, { services } = 
   // DT Peer Review for the Peer Review team; any Peer Review team made before is
   // retired below with the other services no longer allocated.
   const peerReview = (project.principalTeamLeads ?? []).some(row => row.approvalStatus !== 'Proposed' && isPeerReviewService(row.service))
-    || (project.activation?.teamLead && isPeerReviewService(project.activation?.service));
+    || ((project.activation?.teamLead || project.activation?.teamLeads?.length) && isPeerReviewService(project.activation?.service));
   if (peerReview && (!only || [...only].some(isPeerReviewService))) {
     const { ensurePeerReviewPackage } = await import('./dtPeerReview.controller.js');
     await ensurePeerReviewPackage(project._id, actorUserId);
@@ -928,8 +928,9 @@ export async function activateProject(req, res, next) {
     if (!project) return res.status(404).json({ message: 'Project not found.' });
 
     let allocation = null;
-    const teamLeadId = parsed.data.teamLead;
-    const noSpoc = parsed.data.noSpoc === true || !!teamLeadId;
+    // 28 Dec 2026: a service may have several Team Leads; the older single `teamLead` is a list of one.
+    const teamLeadIds = [...new Set((parsed.data.teamLeads?.length ? parsed.data.teamLeads : parsed.data.teamLead ? [parsed.data.teamLead] : []).map((v) => String(v).toLowerCase()))];
+    const noSpoc = parsed.data.noSpoc === true || teamLeadIds.length > 0;
     const wasActivated = project.activation?.status === 'Activated';
     const previousSpocId = project.activation?.spoc?.toString();
     // "No SPOC" is for projects that do not need a coordinator; it needs no coordinator at all.
@@ -940,11 +941,12 @@ export async function activateProject(req, res, next) {
         return res.status(400).json({ message: 'Select an active SPOC whose login is linked to an eligible employee. Ask HR to review a missing name or employee link.' });
       }
     }
-    if (teamLeadId) {
+    if (teamLeadIds.length) {
       const options = await allocationOptions();
       // 21 Dec 2026: the Design Management Head may pick any active employee of the service.
       const eligible = (await isDesignMgmtHead(req.user)) ? options.employees : options.teamLeads;
-      if (!eligible.some((lead) => String(lead._id) === String(teamLeadId))) {
+      const eligibleIds = new Set(eligible.map((lead) => String(lead._id).toLowerCase()));
+      if (!teamLeadIds.every((leadId) => eligibleIds.has(leadId))) {
         return res.status(400).json({ message: 'Select an active Team Lead for this service.' });
       }
     }
@@ -976,17 +978,23 @@ export async function activateProject(req, res, next) {
     // Single-service project: the selected Team Lead becomes the project's Team
     // Lead for that service (replacing the one this panel set before), which
     // creates the service team and shows the project on the Team Lead's side.
-    const priorLeadId = priorActivation.teamLead ? String(priorActivation.teamLead) : '';
+    const priorLeadIds = [...new Set((priorActivation.teamLeads?.length ? priorActivation.teamLeads : priorActivation.teamLead ? [priorActivation.teamLead] : []).map((v) => String(v).toLowerCase()))];
     const sameService = (a, b) => expandServices([a]).join('+') === expandServices([b]).join('+');
-    if (teamLeadId || priorLeadId) {
-      const lead = teamLeadId ? await Employee.findById(teamLeadId) : null;
-      if (teamLeadId && !lead) return res.status(400).json({ message: 'Team Lead not found.' });
-      const rows = (project.principalTeamLeads ?? [])
-        .map((row) => (row.toObject ? row.toObject() : row))
-        .filter((row) => !(priorLeadId && String(row.employee ?? '') === priorLeadId && sameService(row.service, priorActivation.service))
-          && !(teamLeadId && String(row.employee ?? '') === String(teamLeadId) && sameService(row.service, parsed.data.service)));
-      if (lead) {
+    if (teamLeadIds.length || priorLeadIds.length) {
+      const leads = teamLeadIds.length ? await Employee.find({ _id: { $in: teamLeadIds } }) : [];
+      const leadById = new Map(leads.map((lead) => [String(lead._id), lead]));
+      if (teamLeadIds.some((leadId) => !leadById.has(leadId))) return res.status(400).json({ message: 'Team Lead not found.' });
+      const existing = (project.principalTeamLeads ?? []).map((row) => (row.toObject ? row.toObject() : row));
+      const isPanelRow = (row) => priorLeadIds.includes(String(row.employee ?? '')) && sameService(row.service, priorActivation.service);
+      const isChosenRow = (row) => teamLeadIds.includes(String(row.employee ?? '')) && sameService(row.service, parsed.data.service);
+      // Only the rows this panel made before (and rows of the chosen people for this service) are replaced;
+      // every other row stays. A person who stays keeps what their row already carries (e.g. nominatedBy).
+      const rows = existing.filter((row) => !isPanelRow(row) && !isChosenRow(row));
+      for (const leadId of teamLeadIds) {
+        const lead = leadById.get(leadId);
+        const stays = existing.find((row) => String(row.employee ?? '') === leadId && isPanelRow(row) && sameService(row.service, parsed.data.service));
         rows.push({
+          ...(stays ?? {}),
           service: parsed.data.service,
           employee: lead._id,
           name: [lead.firstName, lead.lastName].filter(Boolean).join(' ') || lead.empId,
@@ -1004,11 +1012,13 @@ export async function activateProject(req, res, next) {
       activatedAt: wasActivated ? priorActivation.activatedAt : new Date(),
       spoc: coordinatorId ?? undefined,
       noSpoc,
-      service: teamLeadId ? parsed.data.service : undefined,
-      teamLead: teamLeadId ?? undefined,
+      service: teamLeadIds.length ? parsed.data.service : undefined,
+      // teamLead (the first person) stays for readers that know only one.
+      teamLead: teamLeadIds[0],
+      teamLeads: teamLeadIds,
     };
     await project.save();
-    if (teamLeadId || priorLeadId) await syncProjectLeadTeams(project, req.user?.id);
+    if (teamLeadIds.length || priorLeadIds.length) await syncProjectLeadTeams(project, req.user?.id);
 
     try {
       // 03 Dec 2026: TD → SPOC allocation notifies only the allocated SPOC (no
@@ -1016,18 +1026,21 @@ export async function activateProject(req, res, next) {
       const { notify, userIdsForEmployees, allocatedToYou } = await import('../models/Notification.js');
       // A Peer Review assignment is announced to the Peer Review team by
       // ensurePeerReviewPackage (DT Peer Review), not as a regular team allocation.
-      if (teamLeadId && isPeerReviewService(parsed.data.service)) {
+      if (teamLeadIds.length && isPeerReviewService(parsed.data.service)) {
         /* notified via DT Peer Review */
-      } else if (teamLeadId && (!wasActivated || String(teamLeadId) !== priorLeadId)) {
+      } else if (teamLeadIds.length) {
+        // Only the people newly added hear about it.
         const serviceLabel = expandServices([parsed.data.service]).join(' + ') || parsed.data.service;
-        await notify({
-          users: await userIdsForEmployees([teamLeadId]),
-          project: project._id,
-          link: { view: 'my-team', id: project._id.toString() },
-          title: allocatedToYou(project),
-          detail: `You are the Team Lead for ${serviceLabel} (${project.jobNumber || project.code}).`,
-          type: 'project-allocated',
-        });
+        for (const leadId of teamLeadIds.filter((leadId) => !wasActivated || !priorLeadIds.includes(leadId))) {
+          await notify({
+            users: await userIdsForEmployees([leadId]),
+            project: project._id,
+            link: { view: 'my-team', id: project._id.toString() },
+            title: allocatedToYou(project),
+            detail: `You are the Team Lead for ${serviceLabel} (${project.jobNumber || project.code}).`,
+            type: 'project-allocated',
+          });
+        }
       } else if (coordinatorId && (!wasActivated || coordinatorId !== previousSpocId)) {
         await notify({
           users: await userIdsForEmployees([coordinatorId]),

@@ -176,6 +176,8 @@ const projectSchema = new mongoose.Schema(
       // Single-service projects: the service and its Team Lead (no coordinator).
       service: { type: String, trim: true },
       teamLead: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
+      // 28 Dec 2026: every Team Lead chosen for the service; teamLead is the first of them.
+      teamLeads: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Employee' }],
     },
     // Team finalisation: Design Management Head confirms the discipline
     // teams (SPOC/PTL/TL/designers/engineers/drafting-BIM/QAQC/peer/QS)

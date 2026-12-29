@@ -108,7 +108,7 @@ export async function ptlHierarchyProjects(employeeId) {
   if (chain.length) {
     const chainSet = new Set(chain);
     const [projects, teams, dashboards] = await Promise.all([
-      Project.find({ status: { $in: OPEN_STATUSES } }).select('principalTeamLeads.employee principalTeamLeads.nominatedBy principalTeamLeads.approvalStatus principalTeamLeads.service activation.teamLead activation.service').lean(),
+      Project.find({ status: { $in: OPEN_STATUSES } }).select('principalTeamLeads.employee principalTeamLeads.nominatedBy principalTeamLeads.approvalStatus principalTeamLeads.service activation.teamLead activation.teamLeads activation.service').lean(),
       Team.find({ active: { $ne: false }, lead: { $in: chain } }).select('projects').lean(),
       ServiceDashboard.find({ technicalDirector: { $exists: true, $ne: '' } }).select('project technicalDirector').lean(),
     ]);
@@ -116,7 +116,7 @@ export async function ptlHierarchyProjects(employeeId) {
     const out = new Set();
     for (const p of projects) {
       // 07 Dec 2026: Peer Review assignments live under DT Peer Review, not here.
-      if (chainSet.has(id(p.activation?.teamLead)) && !isPeerReviewService(p.activation?.service)) out.add(id(p));
+      if ([p.activation?.teamLead, ...(p.activation?.teamLeads ?? [])].some((t) => chainSet.has(id(t))) && !isPeerReviewService(p.activation?.service)) out.add(id(p));
       for (const r of p.principalTeamLeads ?? []) {
         if (r.approvalStatus === 'Proposed' || isPeerReviewService(r.service)) continue;
         if (chainSet.has(id(r.employee)) || (r.nominatedBy && chainSet.has(resolve(r.nominatedBy)))) out.add(id(p));

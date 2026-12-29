@@ -45,3 +45,24 @@ export default function EmployeeSelect({employees=[],getValue=employeeId,childre
    return <select {...selectProps}>{visible}{selected.filter(v=>v&&!values.has(String(v))).map(v=><option key={'saved:'+v} value={v} disabled>{employeeName(employees.find(e=>String(getValue(e))===String(v)))||`Saved selection (${v})`}</option>)}</select>;
  }}</EmployeeFilter>;
 }
+
+// 28 Dec 2026: tick several people at once ("they will allot multiple people for a project").
+// Same search / branch / service filtering as EmployeeSelect (EmployeeFilter + filterEmployees);
+// ticked people stay in the list whatever the filter says and show above it as removable chips.
+// `nameFor(id)` names a ticked person who is not among `employees` (e.g. no longer a candidate).
+export function EmployeeCheckList({employees=[],value=[],onChange,getValue=employeeId,label='Employee',nameFor,disabled=false,serviceChoices=null,serviceValue='',onServiceChange,allBranches}) {
+ const uid=useId();const picked=value.map(String);
+ const nameOf=id=>employeeName(employees.find(e=>String(getValue(e))===id))||nameFor?.(id)||'Saved selection';
+ const toggle=id=>onChange(picked.includes(id)?picked.filter(v=>v!==id):[...picked,id]);
+ return <EmployeeFilter employees={employees} selectedIds={picked} getId={getValue} label={label} disabled={disabled} serviceChoices={serviceChoices} serviceValue={serviceValue} onServiceChange={onServiceChange} allBranches={allBranches}>{shown=><>
+  <div aria-live="polite" style={{fontSize:12.5,fontWeight:600,marginBottom:4}}>{picked.length} selected</div>
+  {picked.length>0&&<ul style={{display:'flex',flexWrap:'wrap',gap:6,listStyle:'none',margin:'0 0 6px',padding:0}}>{picked.map(id=><li key={id}><button type="button" className="approve-btn" disabled={disabled} aria-label={`Remove ${nameOf(id)}`} onClick={()=>toggle(id)} style={{padding:'2px 8px',fontSize:12}}>{nameOf(id)} ×</button></li>)}</ul>}
+  <div role="group" aria-label={`${label} list`} style={{maxHeight:220,overflowY:'auto',border:'1px solid var(--border)',borderRadius:6,padding:8}}>
+   {shown.length===0&&<div style={{fontSize:13,color:'var(--ink-muted)'}}>No one matches the search or filters.</div>}
+   {shown.map(e=>{const key=String(getValue(e));const r=employeeRecord(e)??{};return <label key={key} htmlFor={uid+key} style={{display:'flex',gap:8,alignItems:'flex-start',fontSize:13,padding:'4px 0',cursor:disabled?'default':'pointer'}}>
+    <input id={uid+key} type="checkbox" checked={picked.includes(key)} disabled={disabled} onChange={()=>toggle(key)} style={{marginTop:2,flex:'none'}} />
+    <span style={{minWidth:0,overflowWrap:'anywhere'}}>{employeeName(e)} ({r.empId??'—'}){r.designation?` · ${r.designation}`:''}</span>
+   </label>;})}
+  </div>
+ </>}</EmployeeFilter>;
+}

@@ -204,9 +204,11 @@ export const activateProjectSchema = z
     // Single-service project: the service and its Team Lead (no coordinator).
     service: z.enum(['STR', 'HVAC', 'ELE', 'PHE', 'FIRE', 'Peer Review', 'MEP', 'STR BIM', 'MEP BIM', 'STR Peer Review', 'MEP Peer Review', 'MEPF', 'GBS', 'SHM', 'QMSE']).optional(),
     teamLead: objectId.optional(),
+    // 28 Dec 2026: several Team Leads for the one service (teamLead stays for older callers).
+    teamLeads: z.array(objectId).max(50).optional(),
   })
   .strict()
-  .refine((v) => !v.teamLead || !!v.service, { message: 'Select the service for the Team Lead.' });
+  .refine((v) => !(v.teamLead || v.teamLeads?.length) || !!v.service, { message: 'Select the service for the Team Lead.' });
 
 // PUT /api/projects/:id/team-confirmation — DMH confirms discipline teams
 // and optionally shares the details back to Admin.

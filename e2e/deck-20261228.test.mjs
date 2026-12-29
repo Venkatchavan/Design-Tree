@@ -1,0 +1,146 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { startLocalFixture } from './local-fixture.mjs';
+
+// 28 Dec 2026: client PDF p4 - "Give the checkbox option for all services, because they will
+// allot multiple people for a project." The project page can name several Team Leads for one service.
+let f; const cookies = {}; const people = {};
+const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const call = async (who, path, method = 'GET', body) => {
+  const r = await fetch(f.base + path, { method, headers: { 'Content-Type': 'application/json', ...(who && { Cookie: cookies[who] }) }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+};
+const activate = (project, body) => call('td', `/api/projects/${project._id}/activate`, 'POST', body);
+const fresh = (key) => f.models.Project.create({ name: `Multi ${key}`, code: `D28-${key}`, jobNumber: `KA-D28-${key}`, services: ['STR'], branch: 'Test HQ' });
+const ids = (rows) => rows.map((r) => String(r.employee)).sort();
+const welcomes = async (who, project) => (await call(who, '/api/notifications')).data.items
+  .filter((n) => n.project === String(project._id) && /has been allocated to you/.test(n.title ?? '')).length;
+const oid = (v) => new f.models.Project.base.Types.ObjectId(v);
+const reload = (project) => f.models.Project.findById(project._id).lean();
+
+before(async () => {
+  f = await startLocalFixture();
+  const { User, Employee } = f.models;
+  const hash = (await User.findById(f.cast.tl.user).select('+passwordHash')).passwordHash;
+  for (const key of ['tl2', 'tl3', 'tl4']) {
+    const e = await Employee.create({ empId: `D28-${key}`, firstName: key, lastName: 'Lead', designation: 'Team Lead', department: 'Structure', branch: 'Test HQ' });
+    const u = await User.create({ name: `${key} Lead`, email: `${key}@datum-test.example`, role: 'team_lead', employee: e._id, passwordHash: hash });
+    f.cast[key] = { email: u.email, employee: String(e._id), user: String(u._id) };
+  }
+  for (const key of ['td', 'tl2', 'tl3', 'tl4', 'engineer']) {
+    const r = await fetch(f.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: f.cast[key].email, password: f.password }) });
+    assert.equal(r.status, 200, key);
+    cookies[key] = r.headers.get('set-cookie').split(';')[0];
+    people[key] = f.cast[key].employee;
+  }
+});
+after(async () => f?.stop());
+
+test('two Team Leads for one service: two rows, both see the project, both are told', async () => {
+  const p = await fresh('TWO');
+  const r = await activate(p, { service: 'STR', teamLeads: [people.tl2, people.tl3] });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const saved = await reload(p);
+  assert.equal(saved.activation.status, 'Activated');
+  assert.equal(saved.activation.noSpoc, true);
+  assert.equal(saved.activation.service, 'STR');
+  assert.deepEqual(saved.activation.teamLeads.map(String), [people.tl2, people.tl3]);
+  assert.equal(String(saved.activation.teamLead), people.tl2, 'teamLead stays the first person for older readers');
+  assert.equal(saved.principalTeamLeads.length, 2);
+  assert.ok(saved.principalTeamLeads.every((row) => row.service === 'STR' && row.role === 'Team Lead' && row.approvalStatus === 'Approved'));
+  assert.deepEqual(ids(saved.principalTeamLeads), [people.tl2, people.tl3].sort());
+  // Same convention as two rows of one service in the Team allocation form: one service team, the first lead leads, the rest are members.
+  const team = await f.models.Team.findOne({ allocationProject: p._id, allocationService: /struct/i, active: true }).lean();
+  assert.equal(String(team.lead), people.tl2);
+  assert.deepEqual(team.members.map((m) => String(m.employee)), [people.tl3]);
+  for (const who of ['tl2', 'tl3']) {
+    assert.equal((await call(who, `/api/projects/${p._id}`)).status, 200, `${who} opens the project`);
+    assert.equal(await welcomes(who, p), 1, `${who} is notified once`);
+  }
+  assert.equal((await call('engineer', `/api/projects/${p._id}`)).status, 404, 'someone who was not chosen still cannot open it');
+});
+
+test('changing to one of them plus a new one: the removed person loses the row, only the new one is told', async () => {
+  const p = await fresh('CHG');
+  await f.models.Project.updateOne({ _id: p._id }, { $set: { principalTeamLeads: [{ service: 'HVAC', employee: f.cast.tl.employee, name: 'Other service lead', role: 'Principal Team Lead', approvalStatus: 'Approved', nominatedBy: 'Director X' }] } });
+  assert.equal((await activate(p, { service: 'STR', teamLeads: [people.tl2, people.tl3] })).status, 200);
+  // A nomination recorded on a person who stays must survive the next save.
+  await f.models.Project.updateOne({ _id: p._id, 'principalTeamLeads.employee': people.tl3 }, { $set: { 'principalTeamLeads.$.nominatedBy': 'Nominator Y' } });
+  const told = { tl2: await welcomes('tl2', p), tl3: await welcomes('tl3', p), tl4: await welcomes('tl4', p) };
+  assert.deepEqual(told, { tl2: 1, tl3: 1, tl4: 0 });
+
+  const r = await activate(p, { service: 'STR', teamLeads: [people.tl3, people.tl4] });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const saved = await reload(p);
+  assert.deepEqual(saved.activation.teamLeads.map(String), [people.tl3, people.tl4]);
+  assert.equal(String(saved.activation.teamLead), people.tl3);
+  const rows = saved.principalTeamLeads;
+  assert.deepEqual(ids(rows.filter((row) => row.service === 'STR')), [people.tl3, people.tl4].sort());
+  assert.ok(!rows.some((row) => String(row.employee) === people.tl2), 'the removed person has no row');
+  assert.equal(rows.find((row) => String(row.employee) === people.tl3).nominatedBy, 'Nominator Y');
+  const other = rows.find((row) => row.service === 'HVAC');
+  assert.ok(other && other.nominatedBy === 'Director X' && String(other.employee) === f.cast.tl.employee, 'another service row is untouched');
+  assert.equal(await welcomes('tl2', p), 1, 'the removed person gets nothing new');
+  assert.equal(await welcomes('tl3', p), 1, 'the person who stays is not told again');
+  assert.equal(await welcomes('tl4', p), 1, 'the newly added person is told');
+  const team = await f.models.Team.findOne({ allocationProject: p._id, allocationService: /struct/i, active: true }).lean();
+  assert.equal(String(team.lead), people.tl3);
+  assert.deepEqual(team.members.map((m) => String(m.employee)), [people.tl4]);
+  assert.equal((await call('tl2', `/api/projects/${p._id}`)).status, 404, 'the removed person no longer sees the project');
+  assert.equal((await call('tl4', `/api/projects/${p._id}`)).status, 200);
+});
+
+test('a single teamLead (older body) still works and is stored as a list of one', async () => {
+  const p = await fresh('LEGACY');
+  const r = await activate(p, { service: 'STR', teamLead: people.tl2 });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const saved = await reload(p);
+  assert.deepEqual(saved.activation.teamLeads.map(String), [people.tl2]);
+  assert.equal(String(saved.activation.teamLead), people.tl2);
+  assert.deepEqual(ids(saved.principalTeamLeads), [people.tl2]);
+  assert.equal(await welcomes('tl2', p), 1);
+  // A project activated before teamLeads existed (only teamLead on the document) is replaced cleanly.
+  const old = await fresh('OLDDOC');
+  await f.models.Project.collection.updateOne({ _id: old._id }, { $set: { status: 'Active', 'activation.status': 'Activated', 'activation.noSpoc': true, 'activation.service': 'STR', 'activation.teamLead': oid(people.tl2), principalTeamLeads: [{ service: 'STR', employee: oid(people.tl2), name: 'tl2 Lead', role: 'Team Lead', approvalStatus: 'Approved' }] } });
+  const moved = await activate(old, { service: 'STR', teamLeads: [people.tl3, people.tl4] });
+  assert.equal(moved.status, 200, JSON.stringify(moved.data));
+  assert.deepEqual(ids((await reload(old)).principalTeamLeads), [people.tl3, people.tl4].sort());
+});
+
+test('someone who is not an eligible Team Lead is refused, and nothing is saved', async () => {
+  const p = await fresh('BAD');
+  const r = await activate(p, { service: 'STR', teamLeads: [people.tl2, people.engineer] });
+  assert.equal(r.status, 400, JSON.stringify(r.data));
+  const saved = await reload(p);
+  assert.notEqual(saved.activation?.status, 'Activated');
+  assert.equal((saved.principalTeamLeads ?? []).length, 0);
+  assert.equal(await welcomes('tl2', p), 0);
+  assert.equal((await activate(p, { service: 'STR', teamLead: people.engineer })).status, 400);
+  assert.equal((await activate(p, { teamLeads: [people.tl2] })).status, 400, 'the service is required');
+  assert.equal((await activate(p, { service: 'STR', teamLeads: ['not-an-id'] })).status, 400);
+  assert.equal((await activate(p, { service: 'STR', teamLeads: Array(51).fill(people.tl2) })).status, 400, 'at most 50');
+});
+
+test('the same person listed twice is stored once and told once', async () => {
+  const p = await fresh('DUP');
+  const r = await activate(p, { service: 'STR', teamLeads: [people.tl3, people.tl3, people.tl3.toUpperCase(), people.tl2], teamLead: people.tl3 });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const saved = await reload(p);
+  assert.deepEqual(saved.activation.teamLeads.map(String), [people.tl3, people.tl2]);
+  assert.equal(saved.principalTeamLeads.length, 2);
+  assert.equal(await welcomes('tl3', p), 1);
+});
+
+test('the project page offers the checkbox list for every service, SMEPF keeps its one SPOC', () => {
+  const page = src('web/src/pages/ProjectDetailPage.jsx');
+  assert.match(page, /<EmployeeCheckList/);
+  assert.match(page, /teamLeads: teamLeadIds/);
+  assert.match(page, /Team Lead\$\{teamLeadIds\.length > 1 \? 's' : ''\}/);
+  assert.match(page, /Change Team Leads/);
+  assert.match(page, /\{ coordinator: spocId \}/);
+  assert.match(page, /No SPOC \(not required for this project\)/);
+  const list = src('web/src/components/EmployeeSelect.jsx');
+  assert.match(list, /export function EmployeeCheckList/);
+  assert.match(list, /type="checkbox"/);
+});

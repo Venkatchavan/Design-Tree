@@ -1,4 +1,4 @@
-import EmployeeSelect from '../components/EmployeeSelect.jsx';
+import EmployeeSelect, { EmployeeCheckList } from '../components/EmployeeSelect.jsx';
 import { SpocContacts, ProjectEdit, ProjectHold } from '../components/ProjectUpdates.jsx';
 import StageApprovalPanel from '../components/StageApprovalPanel.jsx';
 import SpocMeetings from '../components/meetings/SpocMeetings.jsx';
@@ -267,7 +267,7 @@ export default function ProjectDetailPage({ bootstrap }) {
   const [locOpen, setLocOpen] = useState(false);
   const [spocId, setSpocId] = useState('');
   const [allocService, setAllocService] = useState(SMEPF);
-  const [teamLeadId, setTeamLeadId] = useState('');
+  const [teamLeadIds, setTeamLeadIds] = useState([]);
   const [changingSpoc, setChangingSpoc] = useState(false);
   const [top, setTop] = useState(() => (bootstrap?.role?.key === 'coordinator' ? 'coordinator' : SERVICE_ONLY_TABS[0].key));
   const [coord, setCoord] = useState('overview');
@@ -343,7 +343,7 @@ export default function ProjectDetailPage({ bootstrap }) {
       queryClient.invalidateQueries({ queryKey: ['projects-stats'] });
       queryClient.invalidateQueries({ queryKey: ['project-team', id] });
       setSpocId('');
-      setTeamLeadId('');
+      setTeamLeadIds([]);
       setAllocService(SMEPF);
       setChangingSpoc(false);
     },
@@ -407,14 +407,14 @@ export default function ProjectDetailPage({ bootstrap }) {
     || activationSpoc
     || (teamQ.isLoading || (project.activation?.spoc && employees.isLoading) ? 'Loading…' : 'Not allocated');
   const currentSpocKey = project.activation?.noSpoc ? NO_SPOC : idOf(project.activation?.spoc);
-  const activationTeamLead = idOf(project.activation?.teamLead);
+  // 28 Dec 2026: a service can have several Team Leads (activation.teamLeads); older projects have the one teamLead.
+  const activationLeadIds = [...new Set((project.activation?.teamLeads?.length ? project.activation.teamLeads : project.activation?.teamLead ? [project.activation.teamLead] : []).map(idOf).filter(Boolean))];
   // 21 Dec 2026: Santosh (Design Management Head) picks from every employee of the service.
   const allTeamLeads = (isDmh ? teamLeadOptions.data?.employees : teamLeadOptions.data?.teamLeads) ?? [];
   // Team Leads of the selected service; if none carry that service on their
   // record, every Team Lead is offered so the allocation is never blocked.
   const serviceTeamLeads = allTeamLeads.filter((t) => SERVICE_PATTERNS[allocService]?.test(`${t.department ?? ''} ${t.designation ?? ''}`));
   const teamLeadCandidates = serviceTeamLeads.length ? serviceTeamLeads : allTeamLeads;
-  const teamLeadName = (t) => [t.firstName, t.lastName].filter(Boolean).join(' ') || t.empId;
   const pid = String(id);
   const ofProject =(items) => (items ?? []).filter((r) => idOf(r.project) === pid);
   const stages = ofProject(stagesQ.data?.items);
@@ -804,34 +804,44 @@ export default function ProjectDetailPage({ bootstrap }) {
       <Panel title="Open this project for a team">
         {(isAdmin || isTD) && (project.activation?.status !== 'Activated' || changingSpoc) ? (
           <>
-            <div className="form-row" style={{ maxWidth: 360 }}>
-              <label className="form-label" htmlFor="pd-spoc">{singleService ? 'Team Lead' : 'SPOC (coordinator)'}</label>
+            <div className="form-row" style={{ maxWidth: singleService ? 520 : 360 }}>
+              {singleService
+                ? <div className="form-label" id="pd-tl-label">Team Leads (tick everyone who will lead this service)</div>
+                : <label className="form-label" htmlFor="pd-spoc">SPOC (coordinator)</label>}
+              {singleService ? (
+                <EmployeeCheckList
+                  employees={teamLeadCandidates}
+                  value={teamLeadIds}
+                  onChange={setTeamLeadIds}
+                  nameFor={employeeLabel}
+                  serviceChoices={ALL_SERVICES}
+                  allBranches={isDmh ? branchOptionItems(branchOptionsQ.data) : undefined}
+                  serviceValue={allocService}
+                  onServiceChange={(value) => { setAllocService(value); setSpocId(''); setTeamLeadIds([]); }}
+                  disabled={teamLeadOptions.isLoading || teamLeadOptions.isError}
+                />
+              ) : (
               <EmployeeSelect
-                employees={singleService ? teamLeadCandidates : (spocOptions.data?.items ?? [])}
+                employees={spocOptions.data?.items ?? []}
                 serviceChoices={ALL_SERVICES}
                 allBranches={isDmh ? branchOptionItems(branchOptionsQ.data) : undefined}
                 serviceValue={allocService}
-                onServiceChange={(value) => { setAllocService(value); setSpocId(''); setTeamLeadId(''); }}
+                onServiceChange={(value) => { setAllocService(value); setSpocId(''); setTeamLeadIds([]); }}
                 id="pd-spoc"
                 className="filter-select"
-                value={singleService ? teamLeadId : spocId}
-                onChange={(e) => (singleService ? setTeamLeadId(e.target.value) : setSpocId(e.target.value))}
-                disabled={singleService ? (teamLeadOptions.isLoading || teamLeadOptions.isError) : (spocOptions.isLoading || spocOptions.isError)}
+                value={spocId}
+                onChange={(e) => setSpocId(e.target.value)}
+                disabled={spocOptions.isLoading || spocOptions.isError}
               >
                 <option value="">Select…</option>
-                {!singleService && <option value={NO_SPOC} data-always="true">No SPOC (not required for this project)</option>}
-                {singleService
-                  ? teamLeadCandidates.map((t) => (
-                    <option key={t._id} value={t._id}>
-                      {teamLeadName(t)} ({t.empId ?? '—'}){isDmh && t.designation ? ` · ${t.designation}` : ''}
-                    </option>
-                  ))
-                  : (spocOptions.data?.items ?? []).map((e) => (
-                    <option key={e._id} value={e._id}>
-                      {e.name} ({e.empId ?? '—'})
-                    </option>
-                  ))}
+                <option value={NO_SPOC} data-always="true">No SPOC (not required for this project)</option>
+                {(spocOptions.data?.items ?? []).map((e) => (
+                  <option key={e._id} value={e._id}>
+                    {e.name} ({e.empId ?? '—'})
+                  </option>
+                ))}
               </EmployeeSelect>
+              )}
               {singleService ? (
                 <>
                   {teamLeadOptions.isLoading && <p>Loading Team Leads…</p>}
@@ -839,8 +849,8 @@ export default function ProjectDetailPage({ bootstrap }) {
                   {!teamLeadOptions.isLoading && !teamLeadOptions.isError && !teamLeadCandidates.length && <p>No Team Leads are available.</p>}
                   <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
                     {/peer review/i.test(String(allocService ?? '').trim())
-                      ? 'A Peer Review project is listed under DT Peer Review for the Peer Review team, not in the Team Lead\'s own project list.'
-                      : 'A single-service project goes straight to that service\'s Team Lead. No coordinator is needed.'}
+                      ? `A Peer Review project is listed under DT Peer Review for the Peer Review team, not in the ${teamLeadIds.length > 1 ? 'Team Leads\' own project lists' : 'Team Lead\'s own project list'}.`
+                      : `A single-service project goes straight to that service's ${teamLeadIds.length > 1 ? 'Team Leads' : 'Team Lead'}. No coordinator is needed.`}
                   </p>
                 </>
               ) : (
@@ -857,18 +867,18 @@ export default function ProjectDetailPage({ bootstrap }) {
               <div className="login-error" role="alert" style={{ display: 'block' }}>{activate.error.message}</div>
             )}
             {singleService ? (
-              <button type="button" className="btn-primary" disabled={activate.isPending || teamLeadOptions.isLoading || teamLeadOptions.isError || (teamLeadId === activationTeamLead && allocService === project.activation?.service) || !teamLeadCandidates.some((t) => String(t._id) === teamLeadId)} onClick={() => activate.mutate({ service: allocService, teamLead: teamLeadId })}>
-                {activate.isPending ? 'Saving…' : changingSpoc ? 'Save Team Lead' : 'Assign Team Lead'}
+              <button type="button" className="btn-primary" disabled={activate.isPending || teamLeadOptions.isLoading || teamLeadOptions.isError || !teamLeadIds.length || teamLeadIds.length > 50 || !teamLeadIds.every((leadId) => teamLeadCandidates.some((t) => String(t._id) === leadId)) || (allocService === project.activation?.service && teamLeadIds.length === activationLeadIds.length && teamLeadIds.every((leadId) => activationLeadIds.includes(leadId)))} onClick={() => activate.mutate({ service: allocService, teamLeads: teamLeadIds })}>
+                {activate.isPending ? 'Saving…' : `${changingSpoc ? 'Save' : 'Assign'} Team Lead${teamLeadIds.length > 1 ? 's' : ''}`}
               </button>
             ) : (
               <button type="button" className="btn-primary" disabled={activate.isPending || spocOptions.isLoading || spocOptions.isError || spocId === currentSpocKey || !(spocId === NO_SPOC || (spocOptions.data?.items ?? []).some(employee => employee._id === spocId))} onClick={() => activate.mutate(spocId === NO_SPOC ? { noSpoc: true } : { coordinator: spocId })}>
                 {activate.isPending ? 'Saving…' : changingSpoc ? 'Save SPOC' : 'Assign SPOC'}
               </button>
             )}
-            {changingSpoc && <button type="button" className="approve-btn" style={{ marginLeft: 8 }} disabled={activate.isPending} onClick={() => { setChangingSpoc(false); setSpocId(''); setTeamLeadId(''); setAllocService(SMEPF); }}>Cancel</button>}
+            {changingSpoc && <button type="button" className="approve-btn" style={{ marginLeft: 8 }} disabled={activate.isPending} onClick={() => { setChangingSpoc(false); setSpocId(''); setTeamLeadIds([]); setAllocService(SMEPF); }}>Cancel</button>}
             <p style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
               {singleService
-                ? 'Assigning the Team Lead activates the project for that service and notifies the Team Lead.'
+                ? (teamLeadIds.length > 1 ? 'Assigning the Team Leads activates the project for that service and notifies each newly added Team Lead.' : 'Assigning the Team Lead activates the project for that service and notifies the Team Lead.')
                 : 'Assigning the SPOC activates the project and opens the SPOC workspace. Choose No SPOC if this project does not need one.'}
             </p>
           </>
@@ -877,10 +887,10 @@ export default function ProjectDetailPage({ bootstrap }) {
             <p style={{ fontSize: 13.5 }}>
               Activated{project.activation?.activatedAt ? ` on ${fmtDate(project.activation.activatedAt)}` : ''}.
             </p>
-            {activationTeamLead ? (
+            {activationLeadIds.length ? (
               <>
                 <p style={{ fontSize: 13.5 }}><strong>Service:</strong> {allocationServiceLabel(project.activation?.service)}</p>
-                <p style={{ fontSize: 13.5 }}><strong>Team Lead:</strong> {employeeLabel(project.activation?.teamLead) || 'Loading…'}</p>
+                <p style={{ fontSize: 13.5 }}><strong>{activationLeadIds.length > 1 ? 'Team Leads' : 'Team Lead'}:</strong> {activationLeadIds.map((leadId) => employeeLabel(leadId)).filter(Boolean).join(', ') || 'Loading…'}</p>
               </>
             ) : (
               <p style={{ fontSize: 13.5 }}>
@@ -889,11 +899,11 @@ export default function ProjectDetailPage({ bootstrap }) {
             )}
             {(isAdmin || isTD) && (
               <button type="button" className="approve-btn" onClick={() => {
-                if (activationTeamLead) { setAllocService(project.activation?.service || SMEPF); setTeamLeadId(activationTeamLead); setSpocId(''); }
-                else { setAllocService(SMEPF); setSpocId(currentSpocKey); setTeamLeadId(''); }
+                if (activationLeadIds.length) { setAllocService(project.activation?.service || SMEPF); setTeamLeadIds(activationLeadIds); setSpocId(''); }
+                else { setAllocService(SMEPF); setSpocId(currentSpocKey); setTeamLeadIds([]); }
                 setChangingSpoc(true);
               }}>
-                {activationTeamLead ? 'Change Team Lead' : 'Change SPOC'}
+                {activationLeadIds.length ? (activationLeadIds.length > 1 ? 'Change Team Leads' : 'Change Team Lead') : 'Change SPOC'}
               </button>
             )}
           </>

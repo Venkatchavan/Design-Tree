@@ -81,7 +81,7 @@ async function assignments(user, project, service) {
   // TD / Design Management Head approval. A project without a SPOC (activated
   // with "No SPOC", or a single-service project run by a Team Lead) is completed
   // by the TD / ATD of the service or the Design Management Head instead.
-  const noSpocProject = !project.activation?.spoc && (!!project.activation?.noSpoc || (!!project.activation?.teamLead && allocations.length === 0));
+  const noSpocProject = !project.activation?.spoc && (!!project.activation?.noSpoc || ((!!project.activation?.teamLead || !!project.activation?.teamLeads?.length) && allocations.length === 0));
   let dmh = user.role === 'design_mgmt_head';
   if (noSpocProject && !spoc && !dmh && !directorAccess.department) {
     dmh = STAGE_FINAL_APPROVER_EMAILS.includes(String(user.email ?? (await User.findById(user.id).select('email').lean())?.email ?? '').trim().toLowerCase());
