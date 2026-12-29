@@ -14,6 +14,7 @@ import {
 } from '../middlewares/requireRole.js';
 import {
   CREATOR_ROLES,
+  requireSpocAssigner,
   activateProject,
   createProject,
   getProject,
@@ -131,7 +132,7 @@ router.put(
 // 03 Dec 2026: the Team Lead (PTL/TL, or an ATD leading the service) picks the
 // project's team members after the SPOC allocates the project to them.
 router.put('/:id/lead-team', requireRole('team_lead', 'assoc_technical_director'), saveLeadTeamMembers);
-router.post('/:id/activate', requireRole('admin_billing', 'technical_director'), activateProject);
+router.post('/:id/activate', requireRole('admin_billing', 'technical_director'), requireSpocAssigner, activateProject);
 router.put(
   '/:id/team-confirmation',
   requireRole('design_mgmt_head', 'technical_director'),

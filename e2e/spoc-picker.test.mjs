@@ -12,7 +12,7 @@ after(async()=>{await f?.stop()});
 async function call(role,path,method='GET',body){const r=await fetch(f.base+path,{method,headers:{Cookie:cookies[role],...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()}}
 test('activation rejects a real employee who has no active SPOC login before any writes',async()=>{
  const p=await f.models.Project.create({name:'Eligibility guard',code:'SPOC-GUARD',services:['STR']});
- const r=await call('td',`/api/projects/${p._id}/activate`,'POST',{coordinator:f.cast.engineer.employee});
+ const r=await call('admin',`/api/projects/${p._id}/activate`,'POST',{coordinator:f.cast.engineer.employee});
  assert.equal(r.status,400);assert.notEqual((await f.models.Project.findById(p._id)).activation?.status,'Activated');
  assert.equal(await f.models.SpocAllocation.countDocuments({project:p._id}),0);
 });
@@ -32,8 +32,8 @@ test('SPOC picker includes only eligible linked coordinators, all pages, with re
 });
 test('activation requires an eligible SPOC and preserves approved allocation and workspace access',async()=>{
  const p=await f.models.Project.create({name:'Eligible activation',code:'SPOC-ACTIVATE',services:['STR']});
- assert.equal((await call('td',`/api/projects/${p._id}/activate`,'POST',{})).status,400);
- const r=await call('td',`/api/projects/${p._id}/activate`,'POST',{coordinator:f.cast.spoc.employee});
+ assert.equal((await call('admin',`/api/projects/${p._id}/activate`,'POST',{})).status,400);
+ const r=await call('admin',`/api/projects/${p._id}/activate`,'POST',{coordinator:f.cast.spoc.employee});
  assert.equal(r.status,200);assert.equal(r.data.project.activation.status,'Activated');assert.equal(r.data.allocation.status,'Approved');
  assert.equal(String(r.data.allocation.coordinator),f.cast.spoc.employee);
 });
@@ -42,7 +42,7 @@ test('role corrections appear on the next list read and stale eligibility is rej
  assert((await call('td','/api/employees/spoc-options')).data.items.some(e=>e._id===f.cast.engineer.employee));
  await f.models.User.findByIdAndUpdate(f.cast.engineer.user,{role:'engineer_drafter'});
  const p=await f.models.Project.create({name:'Stale picker',code:'SPOC-STALE',services:['STR']});
- assert.equal((await call('td',`/api/projects/${p._id}/activate`,'POST',{coordinator:f.cast.engineer.employee})).status,400);
+ assert.equal((await call('admin',`/api/projects/${p._id}/activate`,'POST',{coordinator:f.cast.engineer.employee})).status,400);
  assert.equal(await f.models.SpocAllocation.countDocuments({project:p._id}),0);
 });
 test('exited, conflicting and multiply linked SPOC identities are excluded without changing records',async()=>{

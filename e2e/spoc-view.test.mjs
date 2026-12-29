@@ -138,7 +138,7 @@ test('the helper text on the project page says who appears and the options show 
 
 let P1, P2, notifications;
 const fresh = (key, extra = {}) => f.models.Project.create({ name: `SPOC view ${key}`, code: `SV-${key}`, jobNumber: `KA-SV-${key}`, services: ['SMEPF'], branch: 'Test HQ', ...extra });
-const activate = (project, body) => call('td', `/api/projects/${project._id}/activate`, { method: 'POST', body });
+const activate = (project, body) => call('admin', `/api/projects/${project._id}/activate`, { method: 'POST', body });
 
 test('assigning an HVAC TL as SPOC through activate works; ineligible people are still refused', async () => {
   P1 = await fresh('ONE');

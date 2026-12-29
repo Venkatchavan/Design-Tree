@@ -11,7 +11,7 @@ const call = async (who, path, method = 'GET', body) => {
   const r = await fetch(f.base + path, { method, headers: { 'Content-Type': 'application/json', ...(who && { Cookie: cookies[who] }) }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, data: await r.json().catch(() => ({})) };
 };
-const activate = (project, body) => call('td', `/api/projects/${project._id}/activate`, 'POST', body);
+const activate = (project, body) => call('admin', `/api/projects/${project._id}/activate`, 'POST', body);
 const fresh = (key) => f.models.Project.create({ name: `Multi ${key}`, code: `D28-${key}`, jobNumber: `KA-D28-${key}`, services: ['STR'], branch: 'Test HQ' });
 const ids = (rows) => rows.map((r) => String(r.employee)).sort();
 const welcomes = async (who, project) => (await call(who, '/api/notifications')).data.items

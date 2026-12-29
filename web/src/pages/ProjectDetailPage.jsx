@@ -284,6 +284,8 @@ export default function ProjectDetailPage({ bootstrap }) {
   const isSpoc = role === 'coordinator';
   const isTD = role === 'technical_director';
   const isDmh = !!bootstrap?.capabilities?.designMgmtHead;
+  // 29 Dec 2026: among the Technical Directors only the Design Management Head (Santosh) assigns the SPOC.
+  const canAssignSpoc = isAdmin || (isTD && isDmh);
   // 22 Dec 2026: Structural leads (the QS Allocation menu, not QS or management logins) start a BOQ request here.
   const navViews = (bootstrap?.nav ?? []).map((n) => n.view);
   const canAllocateBoq = navViews.includes('qs-allocation') && !navViews.includes('qs-head-dashboard') && !navViews.includes('my-qs-works');
@@ -308,7 +310,7 @@ export default function ProjectDetailPage({ bootstrap }) {
   const spocOptions = useQuery({
     queryKey: ['eligible-spocs'],
     queryFn: employeesApi.spocOptions,
-    enabled: (isAdmin || isTD) && (q.data?.project?.activation?.status !== 'Activated' || changingSpoc),
+    enabled: canAssignSpoc && (q.data?.project?.activation?.status !== 'Activated' || changingSpoc),
     retry: false,
     refetchInterval: 10000,
   });
@@ -316,7 +318,7 @@ export default function ProjectDetailPage({ bootstrap }) {
   const teamLeadOptions = useQuery({
     queryKey: ['allocation-options'],
     queryFn: employeesApi.allocationOptions,
-    enabled: (isAdmin || isTD) && singleService && (q.data?.project?.activation?.status !== 'Activated' || changingSpoc),
+    enabled: canAssignSpoc && singleService && (q.data?.project?.activation?.status !== 'Activated' || changingSpoc),
     retry: false,
   });
   const stagesQ = useQuery({ queryKey: ['project-stages', id], queryFn: () => billingApi.stages({ project: id }), enabled: !!id, retry: false, refetchInterval: role === 'coordinator' ? 10_000 : false });
@@ -800,7 +802,7 @@ export default function ProjectDetailPage({ bootstrap }) {
       ) : (
         <>
       <Panel title="Open this project for a team">
-        {(isAdmin || isTD) && (project.activation?.status !== 'Activated' || changingSpoc) ? (
+        {canAssignSpoc && (project.activation?.status !== 'Activated' || changingSpoc) ? (
           <>
             <div className="form-row" style={{ maxWidth: singleService ? 520 : 360 }}>
               {singleService
@@ -895,7 +897,7 @@ export default function ProjectDetailPage({ bootstrap }) {
                 <strong>SPOC:</strong> {project.activation?.noSpoc ? 'No SPOC (not required for this project)' : assignedSpocLabel}
               </p>
             )}
-            {(isAdmin || isTD) && (
+            {canAssignSpoc && (
               <button type="button" className="approve-btn" onClick={() => {
                 if (activationLeadIds.length) { setAllocService(project.activation?.service || SMEPF); setTeamLeadIds(activationLeadIds); setSpocId(''); }
                 else { setAllocService(SMEPF); setSpocId(currentSpocKey); setTeamLeadIds([]); }
@@ -906,7 +908,7 @@ export default function ProjectDetailPage({ bootstrap }) {
             )}
           </>
         ) : (
-          <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>Team opening is managed by Admin.</p>
+          <p style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>{isTD ? 'The SPOC is not assigned yet. The Design Management Head assigns it.' : 'Team opening is managed by Admin.'}</p>
         )}
         <PortalAccessPanel projectId={id} initialIds={project.portalUsers ?? []} isAdmin={isAdmin} />
       </Panel>

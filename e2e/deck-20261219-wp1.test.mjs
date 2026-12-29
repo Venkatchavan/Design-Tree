@@ -55,10 +55,10 @@ test('S39: activation accepts the new single-service options and routes peer-rev
   const { Project } = f.models;
   for (const service of ['STR Peer Review', 'MEP', 'MEP BIM']) {
     const p = await Project.create({ name: `wp1 ${service}`, code: `WP1-${service.replace(/\s/g, '')}`, services: ['STR'] });
-    const r = await call('td', `/api/projects/${p._id}/activate`, 'POST', { service, teamLead: f.cast.tl.employee });
+    const r = await call('santosh', `/api/projects/${p._id}/activate`, 'POST', { service, teamLead: f.cast.tl.employee });
     assert.equal(r.status, 200, `${service}: ${JSON.stringify(r.data)}`);
   }
-  const bad = await call('td', `/api/projects/${f.other}/activate`, 'POST', { service: 'NOPE', teamLead: f.cast.tl.employee });
+  const bad = await call('santosh', `/api/projects/${f.other}/activate`, 'POST', { service: 'NOPE', teamLead: f.cast.tl.employee });
   assert.equal(bad.status, 400);
 });
 

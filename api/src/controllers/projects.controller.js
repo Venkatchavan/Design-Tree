@@ -923,7 +923,17 @@ export async function saveTeamLeads(req, res, next) {
   }
 }
 
-// POST /api/projects/:id/activate — Admin or Technical Director activates the
+// 29 Dec 2026: of the Technical Directors only the Design Management Head (Santosh) assigns the SPOC.
+export async function requireSpocAssigner(req, res, next) {
+  try {
+    if (req.user?.role !== 'technical_director' || (await isTlMappingHead(req.user))) return next();
+    return res.status(403).json({ message: 'Only the Design Management Head can assign the SPOC.' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// POST /api/projects/:id/activate — Admin or the Design Management Head activates the
 // project and assigns the confirmed SPOC. Idempotent: re-activation re-confirms/assigns.
 export async function activateProject(req, res, next) {
   try {

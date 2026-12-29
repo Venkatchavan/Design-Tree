@@ -36,12 +36,12 @@ test('S2/S9: new services are accepted; only the Design Management Head may pick
   const { Project } = f.models;
   for (const service of ['MEPF', 'SHM', 'GBS', 'QMSE']) {
     const p = await Project.create({ name: `S2 ${service}`, code: `D21-${service}`, jobNumber: `KA-${service}`, services: ['STR'] });
-    const r = await call('td', `/api/projects/${p._id}/activate`, 'POST', { service, teamLead: f.cast.tl.employee });
+    const r = await call('admin', `/api/projects/${p._id}/activate`, 'POST', { service, teamLead: f.cast.tl.employee });
     assert.equal(r.status, 200, JSON.stringify(r.data));
   }
   const p = await Project.create({ name: 'S9', code: 'D21-S9', jobNumber: 'KA-S9', services: ['FIRE'] });
-  const other = await call('td', `/api/projects/${p._id}/activate`, 'POST', { service: 'FIRE', teamLead: people.fire });
-  assert.equal(other.status, 400, 'other directors still pick Team Leads only');
+  const other = await call('admin', `/api/projects/${p._id}/activate`, 'POST', { service: 'FIRE', teamLead: people.fire });
+  assert.equal(other.status, 400, 'Admin still picks Team Leads only');
   const ok = await call('santosh', `/api/projects/${p._id}/activate`, 'POST', { service: 'FIRE', teamLead: people.fire });
   assert.equal(ok.status, 200, JSON.stringify(ok.data));
 });

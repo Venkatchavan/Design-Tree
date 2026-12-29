@@ -3,6 +3,7 @@ import { entryDocumentsUpload, attachEntryDocuments, downloadEntryDocument, spoc
 import { FOLLOW_UP_WRITERS, completeFollowUp, createFollowUp, followUpOptions, listFollowUpActivity, listFollowUps, reopenFollowUp, respondFollowUp, updateFollowUp } from '../controllers/spocFollowUp.controller.js';
 import { createPeerReviewComment, listPeerReviewAssignees, listPeerReviewComments, respondPeerReviewComment, updatePeerReviewComment } from '../controllers/peerReviewComment.controller.js';
 import { Router } from 'express';
+import { requireSpocAssigner } from '../controllers/projects.controller.js';
 import { requireAuth } from '../middlewares/auth.js';
 import {
   requireInternal,
@@ -36,11 +37,13 @@ router.post(
 router.post(
   '/allocations',
   requireRole('coordinator', 'design_mgmt_head', 'team_lead', 'technical_director'),
+  requireSpocAssigner,
   recordAllocation,
 );
 router.patch(
   '/allocations/:id',
   requireRole('design_mgmt_head', 'admin_billing', 'technical_director'),
+  requireSpocAssigner,
   setAllocationStatus,
 );
 // SPOC dashboard: add services to an allocated project / revise a service with its date.
