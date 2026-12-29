@@ -29,6 +29,7 @@ export function isManHourExemptRole(role) {
     isDirectiveRole(role) ||
     role === 'superuser' ||
     role === 'receptionist' ||
+    role === 'finance_member' ||
     role === 'client' ||
     role === 'architect'
   );
@@ -40,6 +41,7 @@ export const ATTENDANCE_EXEMPT_ROLES = [
   ...DIRECTIVE_ROLES,
   'superuser',
   'receptionist',
+  'finance_member',
   'client',
   'architect',
 ];

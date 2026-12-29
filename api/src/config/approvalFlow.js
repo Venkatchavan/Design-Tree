@@ -15,6 +15,7 @@ const TL_STAGE_EXEMPT_ROLES = [
   'founding_director',
   'working_director',
   'admin_billing',
+  'finance_member', // 29 Dec 2026: the finance team members were Admin logins.
   'hr',
   'executive_director',
   'associate_director',

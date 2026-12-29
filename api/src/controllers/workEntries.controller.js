@@ -22,7 +22,8 @@ import { REASON_MESSAGE, isMeaningfulReason, reasonMessage } from '../utils/reas
 // Roles that use the simple hours + notes update form (no project picker): the
 // controller falls back to the login email's employee and the Internal /
 // non-billable project for them.
-const SIMPLE_UPDATE_ROLES = ['admin_billing', 'receptionist'];
+// 29 Dec 2026: the finance team members use the same form (they were Admin logins).
+const SIMPLE_UPDATE_ROLES = ['admin_billing', 'receptionist', 'finance_member'];
 
 export async function directorEntryScope(user, team) {
   const scoped = await directorTeams(user);

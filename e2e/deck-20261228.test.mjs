@@ -52,6 +52,7 @@ before(async () => {
     cookies[key] = r.headers.get('set-cookie').split(';')[0];
     people[key] = f.cast[key].employee;
   }
+  await setupFinanceTeam();
 });
 after(async () => f?.stop());
 
@@ -260,4 +261,148 @@ test('five parallel creates get five different, consecutive DT ids', async () =>
   assert.equal(new Set(ids).size, 5, ids.join(', '));
   assert.ok(ids.every((id) => /^DT-\d{2}-\d{4}$/.test(id)), ids.join(', '));
   assert.deepEqual(ids.map((id) => Number(id.split('-')[2])).sort((a, b) => a - b), [1, 2, 3, 4, 5].map((i) => start + i));
+});
+
+// 29 Dec 2026: client deck p8, p10 - Sachin (Travel, Bills & Reimbursements) and Shantha (Purchase Order
+// Management) lose the Admin menu; only their finance page, Update Work Progress, Leave & Travel and
+// Employee support stay (Announcements was not marked). Their logins move to the Finance Team role.
+const FINANCE_ONLY = {
+  sachin: ['finance-bills', 'admin-work-update', 'leave-travel', 'employee-support', 'announcements'],
+  shantha: ['finance-po', 'admin-work-update', 'leave-travel', 'employee-support', 'announcements'],
+};
+const ADMIN_NAV = ['dashboard', 'dashboard', 'billing', 'certificates', 'teams', 'branches', 'transmittal', 'admin-work-update', 'leave-travel', 'employee-support', 'my-meetings'];
+const HR_NAV = ['dashboard', 'dashboard', 'certificates', 'teams', 'hr', 'branches', 'transmittal-log', 'admin-work-update', 'leave-travel', 'meetings', 'employee-support'];
+const views = async (who) => (await call(who, '/api/meta/bootstrap')).data.nav.map((n) => n.view);
+const login = async (key) => {
+  const r = await fetch(f.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: f.cast[key].email, password: f.password }) });
+  assert.equal(r.status, 200, `login ${key}`);
+  return r.headers.get('set-cookie').split(';')[0];
+};
+
+async function setupFinanceTeam() {
+  const { User, Employee } = f.models;
+  const hash = (await User.findById(f.cast.tl.user).select('+passwordHash')).passwordHash;
+  for (const [key, email, first] of [['sachin', 'billspayable@designtreeconsultants.com', 'Sachin'], ['shantha', 'shantha@designtreeconsultants.com', 'Shantha']]) {
+    const e = await Employee.create({ empId: `D28-${key}`, firstName: first, lastName: 'Finance', designation: 'Finance Executive', department: 'Admin', branch: 'Test HQ' });
+    const u = await User.create({ name: `${first} Finance`, email, role: 'finance_member', employee: e._id, passwordHash: hash });
+    f.cast[key] = { email: u.email, employee: String(e._id), user: String(u._id) };
+  }
+  const hrEmployee = await Employee.create({ empId: 'D28-hr', firstName: 'Hr', lastName: 'Person', designation: 'HR', department: 'HR', branch: 'Test HQ' });
+  const hr = await User.create({ name: 'Hr Person', email: 'hr28@datum-test.example', role: 'hr', employee: hrEmployee._id, passwordHash: hash });
+  f.cast.hr28 = { email: hr.email, employee: String(hrEmployee._id), user: String(hr._id) };
+  await f.models.Project.create({ name: 'Internal / Non-billable', code: 'D28-INTERNAL', branch: 'Test HQ', status: 'Active' });
+  for (const key of ['admin', 'sachin', 'shantha', 'hr28']) cookies[key] = await login(key);
+}
+
+test('finance team menus: exactly the finance page, Update Work Progress, Leave & Travel, Employee support and Announcements', async () => {
+  for (const who of ['sachin', 'shantha']) {
+    const boot = (await call(who, '/api/meta/bootstrap')).data;
+    assert.deepEqual(boot.nav.map((n) => n.view), FINANCE_ONLY[who], who);
+    assert.equal(boot.role.key, 'finance_member');
+    assert.equal(boot.home, FINANCE_ONLY[who][0], 'lands on the finance dashboard they run');
+    assert.deepEqual(boot.nav.map((n) => n.label), [who === 'sachin' ? 'Travel, Bills & Reimbursements' : 'Purchase Order Management', 'Update Work Progress', 'Leave & Travel', 'Employee support', 'Announcements']);
+    for (const gone of ['Dashboard', 'Projects', 'Billing', 'Completion Certificates', 'Teams', 'Branches', 'Transmittal', 'Project Area Variance', 'Meetings']) assert.ok(!boot.nav.some((n) => n.label === gone), `${who} has no ${gone}`);
+    assert.equal(boot.capabilities.stageTimeline, false);
+  }
+  // The other Admin logins are untouched.
+  const roles = await import(new URL('../api/src/config/roles.js', import.meta.url).href);
+  assert.deepEqual(roles.NAV_BY_ROLE.admin_billing.map((i) => i.view), ADMIN_NAV);
+  assert.deepEqual(roles.NAV_BY_ROLE.hr.map((i) => i.view), HR_NAV);
+  assert.deepEqual(roles.NAV_BY_ROLE.finance_member.map((i) => i.view), ['admin-work-update', 'leave-travel', 'employee-support']);
+  assert.equal(roles.homeView('finance_member'), 'admin-work-update');
+  assert.ok(roles.NAV_BY_ROLE.finance_member.some((i) => i.view === roles.homeView('finance_member')), 'the role home is in its menu');
+  const admin = await views('admin');
+  assert.deepEqual(admin.filter((v) => !['area-sft', 'travel-booking'].includes(v)), [...ADMIN_NAV, 'announcements']);
+  assert.ok(!admin.includes('finance-po') && !admin.includes('finance-bills'));
+  assert.equal((await call('admin', '/api/meta/bootstrap')).data.home, 'dashboard');
+});
+
+test('a finance team login can save a work update, apply for leave and open employee support', async () => {
+  for (const who of ['sachin', 'shantha']) {
+    const saved = await call(who, '/api/work-entries', 'POST', { hours: 4, notes: `Work update by ${who}` });
+    assert.equal(saved.status, 201, JSON.stringify(saved.data));
+    assert.equal(String(saved.data.entry.employee), f.cast[who].employee);
+    const list = await call(who, '/api/work-entries?mine=true');
+    assert.equal(list.status, 200);
+    assert.ok(list.data.items.some((e) => e.notes === `Work update by ${who}`), 'shows under My submissions');
+
+    const leave = await call(who, '/api/leave-travel/leave', 'POST', { leaveType: 'Casual', from: '2027-01-12', to: '2027-01-13', reason: 'Family' });
+    assert.equal(leave.status, 201, JSON.stringify(leave.data));
+    assert.deepEqual(leave.data.item.flowStages, ['hr'], 'HR approves, as for Admin; no Team Lead step');
+    assert.equal(leave.data.item.status, 'Pending HR');
+    assert.ok((await call(who, '/api/leave-travel/leave/mine')).data.items.some((l) => l.leaveType === 'Casual'));
+    for (const path of ['/api/leave-travel/travel/mine', '/api/leave-travel/allowances/mine', '/api/leave-travel/holidays', '/api/projects?status=Active', `/api/employees/${f.cast[who].employee}`]) assert.equal((await call(who, path)).status, 200, path);
+
+    const ticket = await call(who, '/api/support', 'POST', { kind: 'query', subject: `Query from ${who}`, details: 'Please check' });
+    assert.equal(ticket.status, 201, JSON.stringify(ticket.data));
+    assert.ok((await call(who, '/api/support/mine')).data.items.some((t) => t.subject === `Query from ${who}`));
+  }
+});
+
+test('a finance team login reaches the finance page API and its own permissions only', async () => {
+  const bills = await call('sachin', '/api/finance-team/meta');
+  assert.equal(bills.status, 200, JSON.stringify(bills.data));
+  assert.ok(bills.data.access.bills && !bills.data.access.po && !bills.data.access.manage);
+  assert.equal((await call('sachin', '/api/finance-team/trips')).status, 200);
+  assert.equal((await call('sachin', '/api/finance-team/po')).status, 403);
+  const po = await call('shantha', '/api/finance-team/meta');
+  assert.equal(po.status, 200, JSON.stringify(po.data));
+  assert.ok(po.data.access.po && !po.data.access.bills);
+  assert.equal((await call('shantha', '/api/finance-team/po')).status, 200);
+  assert.equal((await call('shantha', '/api/finance-team/trips')).status, 403);
+  // The Admin login holds no finance permission of its own.
+  assert.equal((await call('admin', '/api/finance-team/meta')).status, 403);
+});
+
+test('Admin APIs answer 403 to a finance team login, and still work for Admin', async () => {
+  const gets = ['/api/billing/claims', '/api/billing/quoted-fees', '/api/projects/stats', '/api/projects/next-code', '/api/projects/next-job-number', '/api/certificates', '/api/certificates/templates/all', '/api/certificates/requests/all',
+    '/api/transmittals', '/api/transmittals/export', '/api/transmittal-register', '/api/teams/company-directory', '/api/teams/lead-teams', '/api/attendance', '/api/users', '/api/employees/spoc-options', '/api/employees/allocation-options',
+    '/api/leave-travel/travel/log', '/api/meta/geocode?q=Bangalore'];
+  for (const who of ['sachin', 'shantha']) {
+    for (const path of gets) assert.equal((await call(who, path)).status, 403, `${who} GET ${path}`);
+    for (const [path, body] of [['/api/projects', { name: 'x' }], ['/api/branches', { name: 'x' }], ['/api/transmittals', {}], ['/api/leave-travel/holidays', { name: 'x', date: '2027-01-26' }], ['/api/users', {}], ['/api/certificates', {}], ['/api/transmittal-register', {}], ['/api/billing/claims', {}]]) {
+      assert.equal((await call(who, path, 'POST', body)).status, 403, `${who} POST ${path}`);
+    }
+  }
+  for (const path of ['/api/billing/claims', '/api/certificates', '/api/transmittals', '/api/users', '/api/teams/company-directory', '/api/attendance']) assert.equal((await call('admin', path)).status, 200, `admin GET ${path}`);
+});
+
+test('a finance team login signs out without man-hours, exactly like Admin', async () => {
+  const roles = await import(new URL('../api/src/config/roles.js', import.meta.url).href);
+  const attendance = await import(new URL('../api/src/config/attendance.js', import.meta.url).href);
+  assert.ok(roles.MAN_HOUR_EXEMPT_ROLES.includes('finance_member') && roles.MAN_HOUR_EXEMPT_ROLES.includes('admin_billing'));
+  assert.ok(attendance.isAttendanceExemptRole('finance_member'));
+  const session = src('web/src/lib/session.js');
+  assert.match(session, /role === 'finance_member'/);
+  assert.match(session, /'receptionist',\r?\n\s+'finance_member',/);
+  for (const who of ['sachin', 'shantha']) {
+    const fresh = await login(who);
+    const as = (path, method = 'GET', body) => fetch(f.base + path, { method, headers: { 'Content-Type': 'application/json', Cookie: fresh }, body: body ? JSON.stringify(body) : undefined });
+    assert.equal((await (await as('/api/spoc/man-hours/status')).json()).required, false, 'no man-hour entry is required');
+    assert.equal((await (await as('/api/meta/bootstrap')).json()).policy.attendance.exempt, true);
+    const status = await (await as('/api/attendance/status')).json();
+    assert.equal(status.exempt, true);
+    assert.equal((await as('/api/attendance/reason', 'PATCH', { earlyLogoutReason: 'x' })).status, 200);
+    const out = await as('/api/auth/logout', 'POST', {});
+    assert.equal(out.status, 200, await out.text());
+  }
+});
+
+test('leave and support requests of a finance team login are handled like an Admin login', async () => {
+  const { LeaveRequest } = await import(new URL('../api/src/models/LeaveRequest.js', import.meta.url).href);
+  const approval = await import(new URL('../api/src/config/approvalFlow.js', import.meta.url).href);
+  assert.ok(approval.isTlStageExempt('finance_member') && approval.isTlStageExempt('admin_billing'));
+  // Even when seated in a team with a Team Lead, the request goes straight to HR.
+  await f.models.Team.updateOne({ name: 'Assigned Structural team' }, { $push: { members: { employee: f.cast.sachin.employee } } });
+  const made = await call('sachin', '/api/leave-travel/leave', 'POST', { leaveType: 'Sick', from: '2027-02-01', to: '2027-02-01' });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  assert.deepEqual((await LeaveRequest.findById(made.data.item._id).lean()).flowStages, ['hr']);
+  // HR decides it.
+  const queue = (await call('hr28', '/api/leave-travel/approvals/queue')).data.leave;
+  assert.ok(queue.some((l) => l._id === made.data.item._id), 'HR sees it in the approvals queue');
+  const decided = await call('hr28', `/api/leave-travel/leave/${made.data.item._id}/decision`, 'PATCH', { status: 'Approved', remarks: 'Approved' });
+  assert.equal(decided.status, 200, JSON.stringify(decided.data));
+  assert.equal(decided.data.item.status, 'Approved');
+  // Nobody with a finance team login can decide leave.
+  assert.equal((await call('sachin', `/api/leave-travel/leave/${made.data.item._id}/decision`, 'PATCH', { status: 'Approved' })).status, 403);
 });

@@ -137,6 +137,7 @@ function isDirectiveRole(role) {
     'founding_director',
     'working_director',
     'admin_billing',
+    'finance_member', // 29 Dec 2026: the finance team members were Admin logins; HR stays their approver.
     'hr',
     'executive_director',
     'associate_director',

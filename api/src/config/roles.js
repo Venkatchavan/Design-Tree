@@ -23,7 +23,8 @@ export const DIRECTIVE_ROLES = [
 // Roles exempt from the man-hour sign-out gate (directive + external + superuser).
 // Superuser only provisions employees/logins (HR view) and has no own entry.
 // The receptionist books travel only and logs no project man-hours.
-export const MAN_HOUR_EXEMPT_ROLES = [...DIRECTIVE_ROLES, 'receptionist', 'client', 'architect', 'superuser'];
+// 29 Dec 2026: the finance team members (Purchase Orders; Travel, Bills & Reimbursements) were Admin logins, which are exempt, and stay so.
+export const MAN_HOUR_EXEMPT_ROLES = [...DIRECTIVE_ROLES, 'receptionist', 'finance_member', 'client', 'architect', 'superuser'];
 
 export const ROLES = [
   { key: 'founding_director', label: 'Founding Director', designation: 'Founding Director', home: 'dashboard' },
@@ -46,7 +47,7 @@ export const ROLES = [
   { key: 'design_mgmt_head', label: 'Design Management Head', designation: 'Design Management Head', home: 'my-team' },
   { key: 'finance', label: 'Finance', designation: 'Finance Head', home: 'finance' },
   // 24 Dec 2026: runs Purchase Order Management or Travel, Bills & Reimbursements (per login, utils/financeAccess.js).
-  { key: 'finance_member', label: 'Finance Team', designation: 'Finance Executive', home: 'update-work-progress' },
+  { key: 'finance_member', label: 'Finance Team', designation: 'Finance Executive', home: 'admin-work-update' },
   { key: 'qaqc_head', label: 'QA/QC Specifications Head', designation: 'QA/QC Specifications Head', home: 'qaqc-tl' },
   { key: 'bim_head', label: 'BIM Head', designation: 'BIM Head', home: 'bim-head' },
   { key: 'gbs_head', label: 'GBS Head', designation: 'GBS Head', home: 'gbs-head' },
@@ -360,10 +361,13 @@ export const NAV_BY_ROLE = {
   { view: 'my-meetings' },
   ],
   // The purchase order or bills dashboard is added per login (navFor finance).
+  // 29 Dec 2026 (client deck p8, p10): the two finance team logins (Sachin, Shantha) moved here from Admin.
+  // Only the finance page, Update Work Progress (the simple Admin form), Leave & Travel and Employee support
+  // stay (Announcements is added for every internal role); no Dashboard, Projects, Billing, Certificates,
+  // Teams, Branches, Transmittal, Project Area Variance or Meetings.
   finance_member: [
-    { view: 'update-work-progress' },
+    { view: 'admin-work-update' },
     { view: 'leave-travel' },
-    { view: 'my-meetings' },
     { view: 'employee-support' },
   ],
   // 24 Dec 2026: QA/QC Specifications removed; My team (navFor qaqcLead) carries the Discrepancy log.
