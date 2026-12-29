@@ -117,7 +117,8 @@ export async function exportTable(name, spec) {
   await saveWorkbook(wb, name);
 }
 
-// Consolidated report columns in the order of the client's layout (section 6).
+// Consolidated report columns in the order of the client's layout (section 6). 29 Dec 2026: travel has no column
+// of its own any more (H still includes it) and Other Overheads reads Administrative Expenses.
 export const REPORT_COLUMNS = [
   ['A', 'Sum of Fee Billed'],
   ['B', 'Sum of Team Cost with Supporting Dept Cost'],
@@ -125,8 +126,7 @@ export const REPORT_COLUMNS = [
   ['F', 'Net Fee After Total Manpower Cost'],
   ['C', 'Sum of Operating Expenses'],
   ['G', 'Net Fee after Manpower and OP Exp'],
-  ['T', 'Travel Expenses'],
-  ['O', 'Other Overheads'],
+  ['O', 'Administrative Expenses'],
   ['H', 'Net Fee after All Expenses'],
 ];
 

@@ -148,7 +148,7 @@ export default function ConsolidatedSection() {
           </table>
         </div>
       </div>
-      <p className="fin-note">Click any amount for the drill-down. Team rows are rounded first; every total is the sum of the rows shown.</p>
+      <p className="fin-note">Click any amount for the drill-down. Team rows are rounded first; every total is the sum of the rows shown. Net Fee after All Expenses also includes travel.</p>
     </>
   );
 }
