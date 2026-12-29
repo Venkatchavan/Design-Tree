@@ -268,9 +268,9 @@ test('importing the same file twice changes nothing; repeats inside a file and c
   assert.equal((await run(row)).results[0].message, 'Already in DT-MIS.');
   const cancelled = await call('receptionist', '/' + made.data.item._id + '/cancel', 'POST', { expectedVersion: made.data.item.__v, reason: 'Booked by mistake' });
   assert.equal(cancelled.status, 200, JSON.stringify(cancelled.data));
-  const again = await run(row);
-  assert.equal(again.imported, 0);
-  assert.match(again.results[0].message, /was cancelled in DT-MIS/);
+  const recreated = await run(row);
+  assert.equal(recreated.imported, 0);
+  assert.match(recreated.results[0].message, /was cancelled in DT-MIS/);
 });
 
 test('the activity log records who, when, which file and each trip in words', async () => {
