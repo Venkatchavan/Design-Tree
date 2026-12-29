@@ -55,6 +55,7 @@ import qsWorksRoutes from './routes/qsWorks.routes.js';
 import areaRoutes from './routes/area.routes.js';
 import financeTeamRoutes from './routes/financeTeam.routes.js';
 import financeDashRoutes from './routes/financeDash.routes.js';
+import gbsRoutes from './routes/gbs.routes.js';
 import bimTlRoutes from './routes/bimTl.routes.js';
 import bimEngineerRoutes from './routes/bimEngineer.routes.js';
 
@@ -145,6 +146,7 @@ export function createApp() {
   app.use('/api/area', areaRoutes);
   app.use('/api/finance-team', financeTeamRoutes);
   app.use('/api/finance-dash', financeDashRoutes);
+  app.use('/api/gbs', gbsRoutes);
   app.use('/api/bim-tl', bimTlRoutes);
   app.use('/api/bim-engineer', bimEngineerRoutes);
   app.use('/api/push', pushRoutes);

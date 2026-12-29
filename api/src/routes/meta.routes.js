@@ -5,6 +5,7 @@ import { qsAllocationAccess } from '../controllers/qsAllocation.controller.js';
 import { serviceLeads } from '../utils/serviceLeads.js';
 import { areaAccess } from '../utils/areaAccess.js';
 import { financeAccess } from '../utils/financeAccess.js';
+import { gbsContext } from '../utils/gbsAccess.js';
 import {
   ATTENDANCE_LATE_CUTOFF,
   ATTENDANCE_STANDARD_HOURS,
@@ -53,6 +54,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
         ownServices: [],
         stageTimeline: canAccess('coordinator', 'stage-timeline'),
         finance: { team: null, dash: null },
+        gbs: { td: false, member: false, lead: false },
         projectDetail: canAccess('coordinator', 'project-detail'),
         dtPeerReview: { read: false, allot: false },
         travel: null,
@@ -75,6 +77,8 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   const leads = await serviceLeads(req.user);
   const area = await areaAccess(req.user);
   const finance = await financeAccess(req.user);
+  // 29 Dec 2026: Green Building dashboards (TD of GBS; PM / Sr. Manager / site coordinators; Project Leads).
+  const gbs = await gbsContext(req.user);
   // 19 Dec 2026: team leads only see and edit their own service's project tabs.
   const loginUser = await User.findById(req.user.id).select('employee').populate('employee', 'department headOfDepartments').lean();
   const emp = loginUser?.employee;
@@ -103,12 +107,18 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     areaSft: area.allowed,
     financeTeam: finance.team,
     financeDash: finance.dash,
+    gbsTd: gbs.access.td,
+    gbsMember: gbs.access.member,
+    gbsLead: gbs.access.lead,
     // 29 Dec 2026: TD / ATD / TL / PTL / Sr. TL of the other services get a SPOC menu item.
     spocView: await canActAsSpoc(req.user),
   });
   // The role's home may be swapped out of this login's nav (Peer Review allotters).
   // 15 Dec 2026: QA/QC TL, QS Head and BIM TL logins land on their service dashboard.
-  const home = role === 'peer_reviewer' && dtPr.allot ? 'dt-peer-review'
+  const home = gbs.access.td ? 'gbs-dashboard'
+    // Members land on the Green Building dashboard only when they belong to the GBS department.
+    : gbs.access.member && gbs.dept ? 'gbs-my'
+    : role === 'peer_reviewer' && dtPr.allot ? 'dt-peer-review'
     : leads.qaqcLead ? 'qaqc-tl'
     : leads.qsHead ? 'qs-head-dashboard'
     // 22 Dec 2026: QS engineers land on My QS Works.
@@ -130,6 +140,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
       stageTimeline: canAccess(role, 'stage-timeline'),
       // KPI dropdown rows link to project pages only for logins that can open them.
       finance,
+      gbs: gbs.access,
       projectDetail: canAccess(role, 'project-detail'),
       dtPeerReview: { read: dtPr.read, allot: dtPr.allot },
       spocView: nav.some((item) => item.view === 'spoc-view'),

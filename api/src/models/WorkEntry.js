@@ -58,6 +58,21 @@ const workEntrySchema = new mongoose.Schema(
     // Required when the day's total logged hours exceed 8 (extra hours).
     extraHoursReason: { type: String, trim: true },
     documents: [{ name: String, file: String }],
+    // 29 Dec 2026: set only on rows saved through the Green Building daily work form (services/gbs/work.js).
+    gbs: {
+      type: new mongoose.Schema(
+        {
+          service: { type: String, trim: true },
+          taskKey: { type: String, trim: true },
+          taskStage: { type: Number },
+          revisionNo: { type: String, trim: true },
+          requestedBy: { type: String, trim: true },
+          reason: { type: String, trim: true },
+          order: { type: Number },
+        },
+        { _id: false },
+      ),
+    },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     decidedAt: { type: Date },

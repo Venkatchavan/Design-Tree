@@ -140,7 +140,26 @@ export const VIEWS = {
   // 'spoc-view' opens the same app under /spoc by a full page load; 'spoc-exit' comes back. Neither is a page of the app.
   'spoc-view': { path: '/spoc', label: 'SPOC', sub: 'Work as SPOC on the projects you coordinate', phase: 4 },
   'spoc-exit': { path: '/', label: 'Back to my dashboard', sub: 'Leave the SPOC view', phase: 4 },
+  // 29 Dec 2026: Green Building dashboards. Per login (utils/gbsAccess.js): the Technical Director of GBS, and the
+  // PM / Sr. Manager / site coordinators. Each API checks the same flags. The labels say GBS only where the menu already has the word.
+  'gbs-dashboard': { path: '/green-building', label: 'GBS Dashboard', sub: 'Green Building projects by stage and status', phase: 4 },
+  'gbs-allocation': { path: '/green-building/allocation', label: 'Task Allocation', sub: 'Choose the Project Lead and allocate the tasks of each stage', phase: 4 },
+  'gbs-attention': { path: '/green-building/attention', label: 'Needs Attention', sub: 'Overdue, due soon and ready to complete', phase: 4 },
+  'gbs-workload': { path: '/green-building/workload', label: 'Team Workload', sub: 'Open tasks of each person in the current stages', phase: 4 },
+  'gbs-projects': { path: '/green-building/projects', label: 'GBS Projects', sub: 'Every Green Building project', phase: 4 },
+  'gbs-project': { path: '/green-building/projects/:id', label: 'GBS Project', sub: 'Stage progress, team, tasks, daily work and history', via: 'gbs-projects', phase: 4 },
+  'gbs-my': { path: '/green-building/my', label: 'GBS Dashboard', sub: 'My Green Building tasks', phase: 4 },
+  'gbs-my-work': { path: '/green-building/my/daily-work', label: 'Daily Work', sub: 'Record daily work and task progress', phase: 4 },
+  'gbs-my-pending': { path: '/green-building/my/pending', label: 'Pending from My Team', sub: 'Open tasks of the people in the projects I lead', phase: 4 },
+  'gbs-my-upcoming': { path: '/green-building/my/upcoming', label: 'Upcoming Tasks', sub: 'Tasks allocated for later stages', phase: 4 },
+  'gbs-my-projects': { path: '/green-building/my/projects', label: 'My Projects', sub: 'My role, stage, open tasks and target date', phase: 4 },
+  'gbs-my-project': { path: '/green-building/my/projects/:id', label: 'My Project', sub: 'Tick my tasks, post an update, log site reports', via: 'gbs-my-projects', phase: 4 },
+  'gbs-my-completed': { path: '/green-building/my/completed', label: 'Completed', sub: 'Tasks I have finished', phase: 4 },
 };
+
+const GBS_TD_VIEWS = ['gbs-dashboard', 'gbs-allocation', 'gbs-attention', 'gbs-workload', 'gbs-projects'];
+const GBS_MEMBER_VIEWS = ['gbs-my', 'gbs-my-work', 'gbs-my-pending', 'gbs-my-upcoming', 'gbs-my-projects', 'gbs-my-completed'];
+const GBS_MODULE_VIEWS = [...GBS_TD_VIEWS, 'gbs-project', ...GBS_MEMBER_VIEWS, 'gbs-my-project'];
 
 const BOARD_ROLES = [
   'founding_director',
@@ -445,7 +464,7 @@ export const TRAVEL_WRITER_ROLES = ['receptionist'];
 
 // Nav with resolved labels/paths for a role. `traveller` adds the personal
 // Travel Booking entry for a non-manager who has saved bookings.
-export function navFor(role, { spocView = false, traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false, financeTeam = null, financeDash = null } = {}) {
+export function navFor(role, { spocView = false, traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false, financeTeam = null, financeDash = null, gbsTd = false, gbsMember = false, gbsLead = false } = {}) {
   // 24 Dec 2026: QS team leads work from the QS engineers' menu.
   let items = [...(NAV_BY_ROLE[role === 'team_lead' && qsMember && !qsHead ? 'qs' : role] ?? [])];
   // 15 Dec 2026: QA/QC TL, QS and BIM TL logins (per login, see utils/serviceLeads.js) get their
@@ -484,6 +503,9 @@ export function navFor(role, { spocView = false, traveller = false, dtPeerReview
     const at = items.findIndex((i) => i.view === 'dashboard' && i.label === 'Projects');
     items.splice(at < 0 ? 0 : at + 1, 0, { view: 'spoc-view' });
   }
+  // 29 Dec 2026: Green Building. The TD of GBS and the team members get their pages first; the existing items stay below.
+  if (gbsTd) items.unshift(...GBS_TD_VIEWS.map((view) => ({ view })));
+  else if (gbsMember) items.unshift(...GBS_MEMBER_VIEWS.filter((view) => gbsLead || view !== 'gbs-my-pending').map((view) => ({ view })));
   return items.map((item) => {
     const def = VIEWS[item.view];
     return {
@@ -520,6 +542,8 @@ export function canAccess(role, view, { designMgmtHead = false } = {}) {
   if (view === 'qs-allocation') return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   // 15 Dec 2026: per-login service dashboards; each API enforces its own flag.
   if (['qaqc-tl', 'qs-head-dashboard', 'my-qs-works', 'qs-revisions', 'area-sft', 'bim-tl', 'bim-engineer', 'finance-po', 'finance-bills'].includes(view)) return INTERNAL_ROLES.includes(role) && role !== 'superuser';
+  // 29 Dec 2026: Green Building is per login; Admin and the directors have no access (the APIs check utils/gbsAccess.js).
+  if (GBS_MODULE_VIEWS.includes(view)) return INTERNAL_ROLES.includes(role) && !isSuperRole(role) && !['superuser', 'admin_billing'].includes(role);
   if (view === 'travel-booking') return TRAVEL_MANAGER_ROLES.includes(role);
   if (view.startsWith('travel-booking-')) return TRAVEL_WRITER_ROLES.includes(role);
   // Retain the existing DMH workflow API while its menu moves under My Team.
