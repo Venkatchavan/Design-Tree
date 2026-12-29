@@ -1,7 +1,9 @@
 // 24 Dec 2026: Travel Expenses, Bills & Reimbursements (Bills Payable dashboard).
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { financeTeamApi } from '../lib/financeTeamApi.js';
 import { BILL_STATUS_FILTERS, DEPARTMENTS, billCards, billsView, filterBills, fmtDate, payables, plural } from '../lib/financeTeamRules.js';
+import ExcelImportDialog from '../components/ExcelImportDialog.jsx';
 import Tabs from '../components/Tabs.jsx';
 import AccessDialog from '../components/financeteam/AccessDialog.jsx';
 import { BillActivity, BillSummary, ClaimsTab, ClientTab, ListTab, TransactionsTab, TravelTab, VerifyTab } from '../components/financeteam/BillViews.jsx';
@@ -12,8 +14,9 @@ import DecisionDialog from '../components/financeteam/DecisionDialog.jsx';
 import Toolbar from '../components/financeteam/Toolbar.jsx';
 import TripForm from '../components/financeteam/TripForm.jsx';
 import VerifyDialog from '../components/financeteam/VerifyDialog.jsx';
+import { BILL_TYPES } from '../components/financeteam/importFields.js';
 import { billSheets, billTabTables, verifyRows } from '../components/financeteam/sheets.js';
-import { useMeta, useRecords } from '../components/financeteam/util.js';
+import { useMeta, useRecords, useRefresh } from '../components/financeteam/util.js';
 import '../components/financeteam/FinanceTeam.css';
 
 const BLANK = { q: '', from: '', to: '', employee: '', project: '', department: '', status: '' };
@@ -35,6 +38,8 @@ function Dashboard({ meta, head }) {
   const [showVerified, setShowVerified] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [access, setAccess] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const refresh = useRefresh();
 
   const loaded = !!(trips.data && claims.data && clientClaims.data);
   const data = { trips: trips.data?.items ?? [], claims: claims.data?.items ?? [], clientClaims: clientClaims.data?.items ?? [] };
@@ -87,7 +92,7 @@ function Dashboard({ meta, head }) {
           {add('client', '+ Client claim')}
         </div>
       </div>
-      <Toolbar area="bills" filters={filters} dirty={Object.values(filters).some(Boolean)} canDownload={perms.download} report={report}
+      <Toolbar area="bills" filters={filters} dirty={Object.values(filters).some(Boolean)} canDownload={perms.download} report={report} onImport={perms.import ? () => setImporting(true) : undefined}
         onChange={(k, v) => setFilters((f) => ({ ...f, [k]: v }))} onClear={() => setFilters(BLANK)} searchHint="Employee, claim number, project…" summary={summary}
         selects={[
           ['employee', 'Employee', 'All employees', distinct('employeeName')],
@@ -131,6 +136,7 @@ function Dashboard({ meta, head }) {
       {shown?.type === 'verify' && <VerifyDialog trip={shown.record} meta={meta} onClose={close} />}
       {shown?.type === 'review' && <DecisionDialog kind={KIND[shown.kind]} record={shown.record} onClose={close} />}
       {access && <AccessDialog onClose={() => setAccess(false)} />}
+      {importing && <ExcelImportDialog title="Import travel, bills and reimbursements" types={BILL_TYPES} send={financeTeamApi.importRows} onClose={() => setImporting(false)} onImported={refresh} />}
     </>
   );
 }

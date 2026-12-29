@@ -80,6 +80,8 @@ export async function store(doc, duplicate) {
     throw err;
   }
 }
+// A dry run checks the record the way a save would and saves nothing.
+export const keep = (doc, options, duplicate) => (options.dry ? doc.validate() : store(doc, duplicate));
 export function shape(doc) {
   const o = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
   o.files = (o.files ?? []).map((f) => ({ _id: f._id, name: f.name, size: f.size, type: f.type, at: f.at, byName: f.byName }));
@@ -97,6 +99,8 @@ const show = (field, v) => {
   return String(v).slice(0, 500);
 };
 export const addLine = (doc, c, action, extra = {}) => doc.history.push({ at: new Date(), by: c.userId, byName: c.name, action, ...extra });
+// The first history line. An import writes "Imported from <file> (...)" where a normal save writes "Created (...)".
+export const createdLine = (options, detail) => `${options.note ?? 'Created'}${detail ? ` (${detail})` : ''}`;
 
 const plain = (v) => (v && typeof v.toObject === 'function' ? v.toObject() : v);
 const equal = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
@@ -134,14 +138,15 @@ export async function issueNumber(Model, code, day) {
   const counter = await Counter.findOneAndUpdate({ name: counterName(prefix) }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after' });
   return numberOf(prefix, counter.seq);
 }
-export async function saveNumbered(Model, doc, code, day, typed, label) {
+export async function saveNumbered(Model, doc, code, day, typed, label, dry = false) {
   if (typed) {
     doc.number = typed.toUpperCase();
     if (await Model.exists({ number: doc.number, _id: { $ne: doc._id } })) throw fail(409, `${label} ${doc.number} already exists. Use another number, or leave it blank to get the next one.`);
   } else {
-    doc.number = await issueNumber(Model, code, day);
+    // A dry run does not use up a number.
+    doc.number = dry ? 'DRY-RUN' : await issueNumber(Model, code, day);
   }
-  await store(doc, `${label} ${doc.number} already exists. Use another number, or leave it blank to get the next one.`);
+  await keep(doc, { dry }, `${label} ${doc.number} already exists. Use another number, or leave it blank to get the next one.`);
 }
 
 // ---- DT-MIS projects and employees -------------------------------------------------
@@ -285,14 +290,14 @@ export async function checkDoublePay(doc) {
   throw fail(409, 'The balance of that trip has already been paid. A travel balance claim would pay it twice.');
 }
 
-export async function settleClient(c, doc, changes, wasStatus) {
+export async function settleClient(c, doc, changes, wasStatus, dry = false) {
   if (!doc.employeeName) throw fail(400, 'Enter the employee name.');
   if (!doc.client) throw fail(400, 'Enter the client name.');
   if (doc.hospitality !== 'Yes') doc.items = [];
   else if (!doc.items.length) throw fail(400, 'Choose at least one kind of hospitality the client provided.');
   checkPaid(c, doc, changes, wasStatus);
   if (doc.status === 'Closed' && doc.paymentStatus !== 'Paid') throw fail(409, 'A client claim can be closed only after its payment is marked Paid.');
-  if (doc.status !== 'Pending' && !doc.number) {
+  if (doc.status !== 'Pending' && !doc.number && !dry) {
     doc.number = await issueNumber(ClientClaim, 'RC', today());
     doc.raisedOn = today();
     addLine(doc, c, `Raised as ${doc.number}`);

@@ -10,6 +10,8 @@ export const financeTeamApi = {
   list: (kind) => request(`${BASE}/${kind}`),
   create: (kind, body) => send('POST', `/${kind}`, body),
   update: (kind, id, body) => send('PUT', `/${kind}/${id}`, body),
+  // Rows read from an Excel file: { fileName, dryRun, rows: [{ row, values }] } -> { results, imported }.
+  importRows: (kind, body) => send('POST', `/${kind}/import`, body),
   decide: (kind, id, body) => send('POST', `/${kind}/${id}/decision`, body),
   verify: (id, body) => send('POST', `/trips/${id}/verify`, body),
   complete: (id, body) => send('POST', `/po/${id}/complete`, body),

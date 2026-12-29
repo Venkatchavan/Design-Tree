@@ -146,3 +146,13 @@ export const settingsSchema = z.object({
   bills: member.optional(),
   limits: z.object({ poApprovalDays: days, claimApprovalDays: days, billVerifyDays: days, paymentDays: days }).strict().optional(),
 }).strict();
+
+// 29 Dec 2026: rows read from an Excel file. `values` carry the human text; services/financeImport.js turns them into the bodies above.
+export const importSchema = z.object({
+  fileName: z.string({ message: 'The file name is missing.' }).trim().min(1, 'The file name is missing.').max(200, 'The file name is too long.'),
+  dryRun: z.boolean({ message: 'Say whether this is a check only.' }),
+  rows: z.array(z.object({
+    row: z.number({ message: 'A row number is missing.' }).int().positive('A row number is missing.'),
+    values: z.record(z.string(), z.unknown(), { message: 'A row has no values.' }),
+  }).strict(), { message: 'There are no rows to import.' }).min(1, 'There are no rows to import.').max(500, 'Import at most 500 rows at a time.'),
+}).strict();

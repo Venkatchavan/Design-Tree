@@ -7,7 +7,8 @@ import { User } from '../models/User.js';
 // Finance dashboard. The menus and every finance API read this one function.
 // The two members named by the client; Access & Permissions can move the work to another login.
 export const DEFAULT_MEMBER_EMAILS = { po: 'shantha@designtreeconsultants.com', bills: 'billspayable@designtreeconsultants.com' };
-const ALL = { edit: true, approve: true, pay: true, download: true, verify: true };
+// `import` is for adding many records from an Excel file: the members with entry, the directors and the Finance Head.
+const ALL = { edit: true, approve: true, pay: true, download: true, verify: true, import: true };
 const id = (v) => String(v?._id ?? v ?? '');
 
 export async function getTeamConfig() {
@@ -25,7 +26,7 @@ export async function financeAccess(user) {
   if (!user?.id || ['client', 'architect', 'superuser'].includes(user.role)) return none;
   if (user.role === 'finance' || isSuperRole(user.role)) {
     // 29 Dec 2026: the Finance Head only approves, verifies, pays and downloads; entering or editing records
-    // (and attaching documents) is for the members and the directors. `manage` stays so Access & Permissions still works.
+    // (and attaching documents) is for the members and the directors, but an Excel import is allowed. `manage` stays so Access & Permissions still works.
     const mine = user.role === 'finance' ? { ...ALL, edit: false } : ALL;
     return {
       team: { po: { ...mine }, bills: { ...mine }, manage: user.role !== 'executive_director', log: true },
@@ -36,7 +37,7 @@ export async function financeAccess(user) {
   const member = (area) => {
     const m = config[area];
     if (!m.active || id(m.user) !== String(user.id)) return null;
-    return { edit: !!m.edit, approve: !!m.approve, pay: !!m.pay, download: !!m.download, verify: !!m.verify };
+    return { edit: !!m.edit, approve: !!m.approve, pay: !!m.pay, download: !!m.download, verify: !!m.verify, import: !!m.edit };
   };
   const po = member('po');
   const bills = member('bills');

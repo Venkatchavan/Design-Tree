@@ -76,6 +76,8 @@ export function createApp() {
   app.use('/api/peer-board', express.json({ limit: '8mb' }));
   // Finance uploads (sales register, employee cost) carry up to 5000 rows.
   app.use('/api/finance-dash', express.json({ limit: '8mb' }));
+  // 29 Dec 2026: Excel imports of up to 500 rows (purchase orders, travel bills, travel bookings).
+  app.use(['/api/finance-team', '/api/travel-bookings'], express.json({ limit: '2mb' }));
   // Salesforce push batches (up to 900 records) are larger than the 100 kB default;
   // keep the raw bytes for the HMAC check.
   app.use('/api/integrations/salesforce/push', express.json({ limit: '10mb', verify: (req, _res, buf) => { req.rawBody = buf; } }));

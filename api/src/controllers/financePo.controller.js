@@ -2,9 +2,10 @@
 import { Employee } from '../models/Employee.js';
 import { PurchaseOrder } from '../models/finance/PurchaseOrder.js';
 import {
-  addLine, applyChanges, areaContext, checkApprovalChange, checkVersion, diff, empName, fail, findRecord, handle,
+  addLine, applyChanges, areaContext, checkApprovalChange, checkVersion, createdLine, diff, empName, fail, findRecord, handle,
   need, parse, peekNumber, projectFields, refuseServerFields, saveNumbered, shape, stampApproval, store, tellHead, tellMember, today,
 } from '../services/financeTeam.js';
+import { importer } from '../services/financeImport.js';
 import { fmtDate, money } from '../utils/financeTeamRules.js';
 import { completeSchema, decisionSchema, poSchema, poUpdateSchema } from '../validation/financeTeam.schema.js';
 
@@ -48,11 +49,10 @@ export const get = handle(async (req, res) => {
   res.json({ item: shape(await findRecord(PurchaseOrder, req.params.id, 'Purchase order')) });
 });
 
-export const create = handle(async (req, res) => {
-  const c = await areaContext(req.user, 'po');
-  need(c, 'edit', 'You do not have permission to create purchase orders.');
-  refuseServerFields(c, req.body);
-  const { out, reason, number } = await fields(parse(poSchema, req.body));
+// Saves one new purchase order. `options` is for an Excel import: dry (check only, save nothing), note (first history line),
+// hold (no alert for this record) and before (called with the record just before it is numbered and saved).
+async function makePo(c, input, options = {}) {
+  const { out, reason, number } = await fields(parse(poSchema, input));
   const po = new PurchaseOrder({ ...out, issueDate: out.issueDate || today(), createdBy: c.userId, createdByName: c.name });
   checkDates(po);
   checkApprovalChange(c, 'Pending', po.approvalStatus);
@@ -62,11 +62,20 @@ export const create = handle(async (req, res) => {
     if (po.completedOn) throw notApproved('Completed');
   }
   stampApproval(po, c, po.approvalStatus, reason);
-  addLine(po, c, `Created (${money(po.amount)}, ${po.approvalStatus})`);
-  await saveNumbered(PurchaseOrder, po, 'PO', po.issueDate, number, 'PO number');
-  if (po.approvalStatus === 'In Review') await tellHead(c, po, `PO ${po.number} is waiting for your approval`, about(po));
-  res.status(201).json({ item: shape(po) });
+  addLine(po, c, createdLine(options, `${money(po.amount)}, ${po.approvalStatus}`));
+  await options.before?.(po);
+  await saveNumbered(PurchaseOrder, po, 'PO', po.issueDate, number, 'PO number', options.dry);
+  if (po.approvalStatus === 'In Review' && !options.dry && !options.hold) await tellHead(c, po, `PO ${po.number} is waiting for your approval`, about(po));
+  return po;
+}
+
+export const create = handle(async (req, res) => {
+  const c = await areaContext(req.user, 'po');
+  need(c, 'edit', 'You do not have permission to create purchase orders.');
+  refuseServerFields(c, req.body);
+  res.status(201).json({ item: shape(await makePo(c, req.body)) });
 });
+export const importPos = importer('po', makePo);
 
 export const update = handle(async (req, res) => {
   const c = await areaContext(req.user, 'po');

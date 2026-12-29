@@ -18,6 +18,12 @@ router.get('/settings', team.getSettings);
 router.put('/settings', team.saveSettings);
 router.get('/settings/users', team.searchLogins);
 
+// 29 Dec 2026: Excel imports, before the /:id routes.
+router.post('/po/import', po.importPos);
+router.post('/trips/import', bills.importTrips);
+router.post('/claims/import', bills.importClaims);
+router.post('/client-claims/import', bills.importClientClaims);
+
 router.route('/po').get(po.list).post(po.create);
 router.route('/po/:id').get(po.get).put(po.update);
 router.post('/po/:id/decision', po.decide);

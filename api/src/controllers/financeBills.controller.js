@@ -5,10 +5,11 @@ import { FinanceTrip } from '../models/finance/FinanceTrip.js';
 import { Reimbursement } from '../models/finance/Reimbursement.js';
 import {
   DONE, SETTLED, addLine, applyChanges, approveTrip, areaContext, checkApprovalChange, checkDoublePay, checkVersion, claimAlerts,
-  clearApproval, diff, eligibleNow, employeeFields, fail, findRecord, handle, headOfVerified, incomplete, linkedTo, need, parse,
+  clearApproval, createdLine, diff, eligibleNow, employeeFields, fail, findRecord, handle, headOfVerified, incomplete, keep, linkedTo, need, parse,
   partyFields, peekNumber, projectFields, reapprovalDue, refuseServerFields, reopenTrips, saveNumbered, sendBack, setStatus,
   settleClaim, settleClient, shape, stampApproval, store, tellMember, today, tripAbout, viewOf,
 } from '../services/financeTeam.js';
+import { importer } from '../services/financeImport.js';
 import { EXPENSE_TYPES, checklist, fmtDate, money, tripAmounts } from '../utils/financeTeamRules.js';
 import {
   claimSchema, claimUpdateSchema, clientSchema, clientUpdateSchema, decisionSchema, tripSchema, tripUpdateSchema, verifySchema,
@@ -64,11 +65,10 @@ function checkTrip(trip, c) {
   }
 }
 
-export const createTrip = handle(async (req, res) => {
-  const c = await areaContext(req.user, 'bills');
-  need(c, 'edit', 'You do not have permission to add trips.');
-  refuseServerFields(c, req.body);
-  const { travelBookingId, status, ...body } = parse(tripSchema, req.body);
+// The make... functions save one new record. `options` is for an Excel import: dry (check only, save nothing), note (first
+// history line), hold (no alert for this record) and before (called with the record just before it is saved).
+async function makeTrip(c, input, options = {}) {
+  const { travelBookingId, status, ...body } = parse(tripSchema, input);
   if (status === 'Approved' && !c.perms.approve) throw fail(403, 'Only the Finance Head can approve a settlement.');
   const trip = new FinanceTrip({ createdBy: c.userId, createdByName: c.name });
   for (const [k, v] of Object.entries(await tripFields(body))) trip.set(k, v);
@@ -82,10 +82,19 @@ export const createTrip = handle(async (req, res) => {
   const check = checklist(trip.toObject());
   if (DONE.includes(status)) throw incomplete(check, status);
   trip.status = status === 'In Review' || check.done > 0 ? 'In Review' : 'Pending';
-  addLine(trip, c, travelBookingId ? 'Created from a DT-MIS travel booking' : 'Created');
-  await store(trip, used);
-  res.status(201).json({ item: shape(trip) });
+  addLine(trip, c, travelBookingId ? 'Created from a DT-MIS travel booking' : createdLine(options));
+  await options.before?.(trip);
+  await keep(trip, options, used);
+  return trip;
+}
+
+export const createTrip = handle(async (req, res) => {
+  const c = await areaContext(req.user, 'bills');
+  need(c, 'edit', 'You do not have permission to add trips.');
+  refuseServerFields(c, req.body);
+  res.status(201).json({ item: shape(await makeTrip(c, req.body)) });
 });
+export const importTrips = importer('trips', makeTrip);
 
 export const updateTrip = handle(async (req, res) => {
   const c = await areaContext(req.user, 'bills');
@@ -207,11 +216,8 @@ export const decideTrip = handle(async (req, res) => {
   res.json({ item: shape(trip) });
 });
 
-export const createClaim = handle(async (req, res) => {
-  const c = await areaContext(req.user, 'bills');
-  need(c, 'edit', 'You do not have permission to add claims.');
-  refuseServerFields(c, req.body);
-  const { number, reason, ...body } = parse(claimSchema, req.body);
+async function makeClaim(c, input, options = {}) {
+  const { number, reason, ...body } = parse(claimSchema, input);
   if (body.approvedAmount && !c.perms.approve) throw fail(403, 'Only the Finance Head can enter an approved amount.');
   const { out } = await partyFields(body, null, []);
   const doc = new Reimbursement({ ...out, submittedOn: out.submittedOn || today(), createdBy: c.userId, createdByName: c.name });
@@ -220,11 +226,20 @@ export const createClaim = handle(async (req, res) => {
   stampApproval(doc, c, doc.approvalStatus, reason);
   await settleClaim(c, doc, [{ field: 'paymentStatus' }, ...(out.approvedAmount ? [{ field: 'approvedAmount', to: out.approvedAmount }] : [])], 'Pending');
   await checkDoublePay(doc);
-  addLine(doc, c, `Created (${money(doc.amount)}, ${doc.approvalStatus})`);
-  await saveNumbered(Reimbursement, doc, 'EC', doc.submittedOn, number, 'Claim number');
-  await claimAlerts(c, doc, 'Pending', `Claim ${doc.number}`, doc.amount);
-  res.status(201).json({ item: shape(doc) });
+  addLine(doc, c, createdLine(options, `${money(doc.amount)}, ${doc.approvalStatus}`));
+  await options.before?.(doc);
+  await saveNumbered(Reimbursement, doc, 'EC', doc.submittedOn, number, 'Claim number', options.dry);
+  if (!options.dry && !options.hold) await claimAlerts(c, doc, 'Pending', `Claim ${doc.number}`, doc.amount);
+  return doc;
+}
+
+export const createClaim = handle(async (req, res) => {
+  const c = await areaContext(req.user, 'bills');
+  need(c, 'edit', 'You do not have permission to add claims.');
+  refuseServerFields(c, req.body);
+  res.status(201).json({ item: shape(await makeClaim(c, req.body)) });
 });
+export const importClaims = importer('claims', makeClaim);
 
 export const updateClaim = handle(async (req, res) => {
   const c = await areaContext(req.user, 'bills');
@@ -279,11 +294,8 @@ export const decideClaim = handle(async (req, res) => {
 
 const tripClient = ['client', 'travelFrom', 'travelTo'];
 
-export const createClientClaim = handle(async (req, res) => {
-  const c = await areaContext(req.user, 'bills');
-  need(c, 'edit', 'You do not have permission to add client claims.');
-  refuseServerFields(c, req.body);
-  const { reason, ...body } = parse(clientSchema, req.body);
+async function makeClientClaim(c, input, options = {}) {
+  const { reason, ...body } = parse(clientSchema, input);
   const { out, project } = await partyFields(body, null, tripClient);
   out.client = out.client || project?.client;
   const doc = new ClientClaim({ ...out, createdBy: c.userId, createdByName: c.name });
@@ -296,13 +308,23 @@ export const createClientClaim = handle(async (req, res) => {
     const others = await ClientClaim.find({ trip: doc.trip }).lean();
     doc.eligibleAmount = tripAmounts(trip, [...others, doc.toObject()]).eligible;
   }
-  addLine(doc, c, 'Created');
-  await settleClient(c, doc, [{ field: 'paymentStatus' }], 'Pending');
-  await store(doc, 'That client claim number already exists. Save again.');
+  addLine(doc, c, createdLine(options));
+  await settleClient(c, doc, [{ field: 'paymentStatus' }], 'Pending', options.dry);
+  await options.before?.(doc);
+  await keep(doc, options, 'That client claim number already exists. Save again.');
+  if (options.dry) return doc;
   await reopenTrips(c, before);
-  await claimAlerts(c, doc, 'Pending', `Client claim for ${doc.client}`, doc.eligibleAmount);
-  res.status(201).json({ item: shape(doc) });
+  if (!options.hold) await claimAlerts(c, doc, 'Pending', `Client claim for ${doc.client}`, doc.eligibleAmount);
+  return doc;
+}
+
+export const createClientClaim = handle(async (req, res) => {
+  const c = await areaContext(req.user, 'bills');
+  need(c, 'edit', 'You do not have permission to add client claims.');
+  refuseServerFields(c, req.body);
+  res.status(201).json({ item: shape(await makeClientClaim(c, req.body)) });
 });
+export const importClientClaims = importer('client-claims', makeClientClaim);
 
 export const updateClientClaim = handle(async (req, res) => {
   const c = await areaContext(req.user, 'bills');

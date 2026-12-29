@@ -3,15 +3,17 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { financeTeamApi } from '../lib/financeTeamApi.js';
 import { PO_BUCKETS, PO_STATUS_FILTERS, filterPos, fmtDate, poCards, withPoState } from '../lib/financeTeamRules.js';
+import ExcelImportDialog from '../components/ExcelImportDialog.jsx';
 import Tabs from '../components/Tabs.jsx';
 import AccessDialog from '../components/financeteam/AccessDialog.jsx';
 import { Cards, ErrorLine, TabLabel } from '../components/financeteam/common.jsx';
 import DecisionDialog from '../components/financeteam/DecisionDialog.jsx';
 import PoForm from '../components/financeteam/PoForm.jsx';
 import { PoActivity, PoRegister, PoSummary } from '../components/financeteam/PoViews.jsx';
+import { PO_TYPES } from '../components/financeteam/importFields.js';
 import Toolbar from '../components/financeteam/Toolbar.jsx';
 import { poSheets, poTabTables } from '../components/financeteam/sheets.js';
-import { useAction, useMeta, useRecords } from '../components/financeteam/util.js';
+import { useAction, useMeta, useRecords, useRefresh } from '../components/financeteam/util.js';
 import '../components/financeteam/FinanceTeam.css';
 
 const BLANK = { q: '', from: '', to: '', project: '', vendor: '', requestedBy: '', status: '' };
@@ -38,7 +40,9 @@ function Dashboard({ meta, head }) {
   const [form, setForm] = useState(null);
   const [review, setReview] = useState(null);
   const [access, setAccess] = useState(false);
+  const [importing, setImporting] = useState(false);
   const { error, run } = useAction();
+  const refresh = useRefresh();
 
   const all = withPoState(query.data?.items ?? [], meta.today, meta.config.limits);
   const list = filterPos(all, filters);
@@ -81,7 +85,7 @@ function Dashboard({ meta, head }) {
           {perms.edit && <button type="button" className="btn-primary" onClick={() => setForm({ record: null })}>+ Purchase order</button>}
         </div>
       </div>
-      <Toolbar area="po" filters={filters} dirty={Object.values(filters).some(Boolean)} canDownload={perms.download} report={report}
+      <Toolbar area="po" filters={filters} dirty={Object.values(filters).some(Boolean)} canDownload={perms.download} report={report} onImport={perms.import ? () => setImporting(true) : undefined}
         onChange={(k, v) => setFilters((f) => ({ ...f, [k]: v }))} onClear={() => setFilters(BLANK)} searchHint="PO number, vendor, project…"
         summary={`${list.length} of ${all.length} purchase orders`}
         selects={[
@@ -122,6 +126,7 @@ function Dashboard({ meta, head }) {
       )}
       {review && <DecisionDialog kind="po" record={review} onClose={close} />}
       {access && <AccessDialog onClose={() => setAccess(false)} />}
+      {importing && <ExcelImportDialog title="Import purchase orders" types={PO_TYPES} send={financeTeamApi.importRows} onClose={() => setImporting(false)} onImported={refresh} />}
     </>
   );
 }

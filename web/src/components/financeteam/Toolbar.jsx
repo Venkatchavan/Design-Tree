@@ -3,8 +3,8 @@ import { financeTeamApi } from '../../lib/financeTeamApi.js';
 import { ErrorLine } from './common.jsx';
 import { downloadCsv, downloadExcel, printTab } from './util.js';
 
-// Filter bar with the three downloads. `selects` are [key, label, any-text, options].
-export default function Toolbar({ area, filters, onChange, onClear, dirty, searchHint, selects, summary, canDownload, report }) {
+// Filter bar with the three downloads and, when `onImport` is given, an Import button. `selects` are [key, label, any-text, options].
+export default function Toolbar({ area, filters, onChange, onClear, dirty, searchHint, selects, summary, canDownload, report, onImport }) {
   const [error, setError] = useState(null);
   const set = (key) => (e) => onChange(key, e.target.value);
   // Asks the server first, so a permission withdrawn a moment ago applies at once.
@@ -40,11 +40,12 @@ export default function Toolbar({ area, filters, onChange, onClear, dirty, searc
           <span className="ft-muted" aria-live="polite">{summary}</span>
           <button type="button" className="approve-btn" disabled={!dirty} onClick={onClear}>Clear filters</button>
         </div>
-        {canDownload && (
+        {(canDownload || onImport) && (
           <div className="ft-buttons">
-            <button type="button" className="approve-btn" onClick={() => download('excel')}>Download Excel report</button>
-            <button type="button" className="approve-btn" onClick={() => download('csv')}>Download this tab (CSV)</button>
-            <button type="button" className="approve-btn" onClick={() => download('print')}>Print / PDF</button>
+            {onImport && <button type="button" className="approve-btn" onClick={onImport}>Import</button>}
+            {canDownload && <button type="button" className="approve-btn" onClick={() => download('excel')}>Download Excel report</button>}
+            {canDownload && <button type="button" className="approve-btn" onClick={() => download('csv')}>Download this tab (CSV)</button>}
+            {canDownload && <button type="button" className="approve-btn" onClick={() => download('print')}>Print / PDF</button>}
           </div>
         )}
       </div>
