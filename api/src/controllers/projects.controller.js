@@ -122,7 +122,14 @@ export async function syncProjectLeadTeams(project, actorUserId, { services } = 
     // Deterministic lead: the row the SPOC marked as team lead, else the first
     // team_lead login in saved row order (not database order).
     const ordered = [...rows.filter((row) => /^team lead$/i.test(String(row.role ?? '').trim())), ...rows];
-    const lead = ordered.map((row) => String(row.employee)).find((id) => leadIds.has(id));
+    let lead = ordered.map((row) => String(row.employee)).find((id) => leadIds.has(id));
+    // 28 Dec 2026: a TD / ATD recorded as the Team lead (client PDF p5) leads the team when no
+    // team_lead login is on it; with a team_lead login on the service, that person still leads.
+    if (!lead) {
+      const directors = await User.find({ employee: { $in: ids }, role: { $in: ['technical_director', 'assoc_technical_director'] } }).select('employee').lean();
+      const directorIds = new Set(directors.map((u) => String(u.employee)));
+      lead = rows.filter((row) => /^team lead$/i.test(String(row.role ?? '').trim())).map((row) => String(row.employee)).find((id) => directorIds.has(id));
+    }
     await Team.findOneAndUpdate(
       { allocationProject: project._id, allocationService: service },
       {

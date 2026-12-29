@@ -28,7 +28,25 @@ before(async () => {
     const u = await User.create({ name: `${key} Lead`, email: `${key}@datum-test.example`, role: 'team_lead', employee: e._id, passwordHash: hash });
     f.cast[key] = { email: u.email, employee: String(e._id), user: String(u._id) };
   }
-  for (const key of ['td', 'tl2', 'tl3', 'tl4', 'engineer']) {
+  // 28 Dec 2026: Technical Directors of the other services (client PDF p5).
+  const md = (await Employee.findById(f.cast.md.employee)).firstName;
+  const tds = [
+    ['tdelec', 'Technical Director', 'Electrical', 'technical_director'],
+    ['tdfire', 'Technical Director - Fire', '', 'technical_director'],
+    ['tdstr', 'Technical Director', 'Structure', 'technical_director'],
+    ['tddm', 'Technical Director', 'Design Management', 'technical_director'],
+    ['atdelec', 'Associate Technical Director', 'Electrical', 'assoc_technical_director'],
+  ];
+  for (const [key, designation, department, role] of tds) {
+    const e = await Employee.create({ empId: `D28-${key}`, firstName: key, lastName: 'Director', designation, department, branch: 'Test HQ', reportingManager: `${md} Workflow` });
+    const u = await User.create({ name: `${key} Director`, email: `${key}@datum-test.example`, role, employee: e._id, passwordHash: hash });
+    f.cast[key] = { email: u.email, employee: String(e._id), user: String(u._id) };
+  }
+  // Someone under the Electrical TD, and a standing team the TD leads.
+  const under = await Employee.create({ empId: 'D28-under', firstName: 'Under', lastName: 'Elec', designation: 'Design Engineer', department: 'Electrical', branch: 'Test HQ', director: 'tdelec Director' });
+  f.cast.under = { employee: String(under._id) };
+  await f.models.Team.create({ name: 'Elec standing', service: 'ELE', branch: 'Test HQ', lead: f.cast.tdelec.employee, members: [{ employee: f.cast.engineer.employee }] });
+  for (const key of ['td', 'dmh', 'tdelec', 'tdfire', 'tl2', 'tl3', 'tl4', 'engineer']) {
     const r = await fetch(f.base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: f.cast[key].email, password: f.password }) });
     assert.equal(r.status, 200, key);
     cookies[key] = r.headers.get('set-cookie').split(';')[0];
@@ -143,4 +161,60 @@ test('the project page offers the checkbox list for every service, SMEPF keeps i
   const list = src('web/src/components/EmployeeSelect.jsx');
   assert.match(list, /export function EmployeeCheckList/);
   assert.match(list, /type="checkbox"/);
+});
+
+const rowFor = (employee, service = 'Electrical') => ({ service, employee, name: 'x', role: 'Team lead', nominatedBy: 'Director X', approvalStatus: 'Approved' });
+const optionIds = async () => { const o = (await call('dmh', '/api/employees/allocation-options')).data; return { o, leads: o.teamLeads.map((t) => t._id), directors: o.directors.map((t) => t._id) }; };
+
+test('Team allocation: Technical Directors of the other services are Team leads as well as Directors', async () => {
+  const { o, leads, directors } = await optionIds();
+  for (const key of ['tdelec', 'tdfire']) {
+    assert.ok(leads.includes(f.cast[key].employee), `${key} is a Team lead option`);
+    assert.ok(directors.includes(f.cast[key].employee), `${key} stays a Director option`);
+  }
+  assert.ok(!leads.includes(f.cast.tdstr.employee), 'a Structure TD is not added');
+  assert.ok(!leads.includes(f.cast.tddm.employee), 'Design Management is not a service');
+  assert.ok(directors.includes(f.cast.tdstr.employee) && directors.includes(f.cast.tddm.employee));
+  assert.ok(!leads.includes(f.cast.td.employee), 'the Structural TD of the fixture is unchanged');
+  assert.ok(leads.includes(f.cast.atdelec.employee) && leads.includes(f.cast.atd.employee), 'ATDs stay listed');
+  assert.ok(leads.includes(f.cast.tl.employee) && leads.includes(f.cast.tl2.employee), 'Team Leads stay listed');
+  const entry = o.teamLeads.find((t) => t._id === f.cast.tdelec.employee);
+  assert.equal(entry.role, 'technical_director');
+  // Only themselves and the standing team they lead, not the people who report up to them.
+  assert.deepEqual([...entry.team].sort(), [f.cast.tdelec.employee, f.cast.engineer.employee].sort());
+  assert.ok(!entry.team.includes(f.cast.under.employee));
+  assert.equal(entry.director?._id, f.cast.md.employee, 'the nearest director above');
+  assert.deepEqual(o.teamLeads.find((t) => t._id === f.cast.tdfire.employee).team, [f.cast.tdfire.employee]);
+});
+
+test('a Technical Director is also eligible as the single-service Team Lead of the project panel', async () => {
+  const p = await fresh('TDACT');
+  const r = await activate(p, { service: 'ELE', teamLeads: [people.tdelec, people.tl2] });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+});
+
+test('recording a Technical Director as the Team lead: row saved, team led by them, project in their My team', async () => {
+  const p = await fresh('TDREC');
+  const saved = await call('dmh', `/api/projects/${p._id}/team-leads`, 'PUT', { principalTeamLeads: [rowFor(people.tdelec)] });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  const rows = (await reload(p)).principalTeamLeads;
+  assert.equal(rows.length, 1);
+  assert.equal(String(rows[0].employee), people.tdelec);
+  assert.equal(rows[0].role, 'Team lead');
+  const team = await f.models.Team.findOne({ allocationProject: p._id, active: true }).lean();
+  assert.equal(String(team.lead), people.tdelec, 'the only lead is a TD, so the TD leads the team');
+  const mine = (await call('tdelec', '/api/teams/mine')).data.items;
+  assert.ok(mine.some((t) => t.projects.some((x) => String(x._id) === String(p._id))), 'shows in the TD\'s My team');
+  assert.equal((await call('tdelec', `/api/projects/${p._id}`)).status, 200);
+  assert.equal(await welcomes('tdelec', p), 1);
+});
+
+test('with a team_lead login on the same service, that person still leads and the TD is a member', async () => {
+  const p = await fresh('TDMIX');
+  const r = await call('dmh', `/api/projects/${p._id}/team-leads`, 'PUT', { principalTeamLeads: [rowFor(people.tdfire, 'Fire'), rowFor(people.tl2, 'Fire')] });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const team = await f.models.Team.findOne({ allocationProject: p._id, active: true }).lean();
+  assert.equal(String(team.lead), people.tl2);
+  assert.deepEqual(team.members.map((m) => String(m.employee)), [people.tdfire]);
+  assert.ok((await call('tdfire', '/api/teams/mine')).data.items.some((t) => t.projects.some((x) => String(x._id) === String(p._id))));
 });
