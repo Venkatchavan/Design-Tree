@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { startLocalFixture } from './local-fixture.mjs';
 
 // 28 Dec 2026: client PDF p4 - "Give the checkbox option for all services, because they will
@@ -405,4 +405,71 @@ test('leave and support requests of a finance team login are handled like an Adm
   assert.equal(decided.data.item.status, 'Approved');
   // Nobody with a finance team login can decide leave.
   assert.equal((await call('sachin', `/api/leave-travel/leave/${made.data.item._id}/decision`, 'PATCH', { status: 'Approved' })).status, 403);
+});
+
+// 29 Dec 2026: client PDF p9 - the automatic notice for a logged revision is removed for Yamuna, Shantha,
+// Chandra Shekar, Sachin, Jeevan, Raghavendra (Admin) and Mitra, Mithun (ED). It goes to the four founding
+// directors, Jayashree's admin@ login, the directors the Design Management Head nominated for the service on
+// that project, and the project's own team. The "Auto-notified" column is no longer shown.
+test('a revision notifies exactly the four directors, admin@, the nominated director and the project team (mail and bell)', async () => {
+  const { User, Employee, Project, Team } = f.models;
+  const hash = (await User.findById(f.cast.tl.user).select('+passwordHash')).passwordHash;
+  const make = async (key, email, role, extra = {}) => {
+    const e = await Employee.create({ empId: `D28R-${key}`, firstName: key, lastName: 'Revision', designation: role, department: 'Admin', branch: 'Test HQ', ...extra });
+    const u = await User.create({ name: `${key} Revision`, email, role, employee: e._id, passwordHash: hash });
+    f.cast[key] = { email, employee: String(e._id), user: String(u._id) };
+    cookies[key] = await login(key);
+  };
+  const D = '@designtreeconsultants.com';
+  // The four directors, under any role; the admin@ login; the logins that must stay silent.
+  await make('reddy', `reddy${D}`, 'founding_director');
+  await make('prasanna', `prasanna${D}`, 'working_director');
+  await make('pruthviraj', `pruthviraj${D}`, 'executive_director');
+  await make('manjunath', `manjunath${D}`, 'engineer_drafter');
+  await make('jayashree', `admin${D}`, 'admin_billing');
+  await make('yamuna', `yamuna${D}`, 'admin_billing');
+  await make('mitra', `mitra${D}`, 'executive_director');
+  await make('mithun', `mithun${D}`, 'executive_director');
+  cookies.tl = await login('tl');
+  for (const key of ['md', 'wd', 'ed', 'admin', 'tdstr', 'tl2']) cookies[key] ??= await login(key);
+
+  // tdelec is nominated by the Design Management Head for Structure on this project; tdstr is above the
+  // Team Lead in the reporting chain but was not nominated.
+  await Employee.updateOne({ _id: f.cast.tl.employee }, { reportingManager: 'tdstr Director' });
+  const project = await Project.create({ name: 'Revision notice', code: 'D28-REV', jobNumber: 'KA-D28-REV', services: ['STR'], branch: 'Test HQ', status: 'Active',
+    principalTeamLeads: [{ employee: f.cast.tl.employee, service: 'STR', role: 'Team Lead', nominatedBy: 'tdelec Director', approvalStatus: 'Approved' }] });
+  await Team.create({ name: 'Revision notice Structural', service: 'STR', branch: 'Test HQ', lead: f.cast.tl.employee, projects: [project._id], members: [{ employee: f.cast.engineer.employee }, { employee: f.cast.qs.employee }] });
+
+  const made = await call('tl', '/api/work/revisions', 'POST', { project: String(project._id), details: 'Beam size changed', service: 'STR', raisedBy: 'Internal', drawing: 'REV-1' });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  const told = made.data.item.autoNotified.map((a) => a.email).sort();
+  const expected = [`reddy${D}`, `prasanna${D}`, `pruthviraj${D}`, `manjunath${D}`, `admin${D}`, f.cast.tdelec.email, f.cast.tl.email, f.cast.engineer.email, f.cast.qs.email].sort();
+  assert.deepEqual(told, expected);
+  const label = (email) => made.data.item.autoNotified.find((a) => a.email === email).label;
+  assert.equal(label(`admin${D}`), 'Admin');
+  assert.equal(label(f.cast.tdelec.email), 'TD');
+  assert.equal(label(f.cast.tl.email), 'Team lead');
+  assert.ok(!(made.data.item.emailLog ?? []).some((l) => /auto-notified/i.test(l)), 'the mail log carries no auto-notified lines');
+
+  // The bell: the same people (the author, tl, is not told about their own entry), nobody else.
+  const bell = async (who) => (await call(who, '/api/notifications')).data.items.filter((n) => n.type === 'revision' && n.project === String(project._id));
+  const bellKeys = ['reddy', 'prasanna', 'pruthviraj', 'manjunath', 'jayashree', 'tdelec', 'engineer', 'qs'];
+  for (const key of bellKeys) {
+    cookies[key] ??= await login(key);
+    assert.equal((await bell(key)).length, 1, `${key} gets the bell`);
+  }
+  const silent = ['yamuna', 'mitra', 'mithun', 'md', 'wd', 'ed', 'admin', 'tdstr', 'tl2', 'tl'];
+  for (const key of silent) assert.equal((await bell(key)).length, 0, `${key} gets no bell`);
+  const { Notification } = await import(new URL('../api/src/models/Notification.js', import.meta.url).href);
+  const rows = await Notification.find({ project: project._id, type: 'revision' }).lean();
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].roles, [], 'no role broadcast, so no push to a whole role either');
+});
+
+test('no Auto-notified text anywhere in web/src and the component is gone', () => {
+  const walk = (dir) => readdirSync(new URL(dir, import.meta.url), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(dir + d.name + '/') : [dir + d.name]));
+  const files = walk('../web/src/').filter((p) => /.(jsx?|css)$/.test(p));
+  assert.ok(files.length > 50);
+  for (const p of files) assert.doesNotMatch(readFileSync(new URL(p, import.meta.url), 'utf8'), /auto-?notified|RevisionNotified/i, p);
+  assert.throws(() => src('web/src/components/RevisionNotified.jsx'));
 });

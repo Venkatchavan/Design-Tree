@@ -44,14 +44,17 @@ test('S1: roster rows carry a source flag; team members are "team"', async () =>
   assert.equal(eng?.source, 'team');
 });
 
-test('S2: a TL revision auto-notifies Founding/Working Director, Admin and the STR team', async () => {
+// 29 Dec 2026: the director/admin list changed (see deck-20261228.test.mjs); the STR team stays notified.
+test('S2: a TL revision auto-notifies the STR team and only the admin@ Admin; other directors and Admin logins are not told', async () => {
   const r = await call('tl', '/api/work/revisions', 'POST', { project: f.project, details: 'S2 check', service: 'STR', raisedBy: 'Internal' });
   assert.equal(r.status, 201);
   const emails = r.data.item.autoNotified.map((a) => `${a.label}:${a.email}`);
   const labels = r.data.item.autoNotified.map((a) => a.label);
-  assert.ok(labels.includes('Admin'), 'admin notified ' + emails);
-  assert.ok(labels.includes('Founding Director'));
-  assert.ok(labels.includes('Working Director'));
+  // The fixture's logins (md@, wd, admin@datum-test.example) are not the four founding directors or admin@.
+  assert.ok(!labels.includes('Admin'), 'other Admin logins are not told ' + emails);
+  assert.ok(!labels.includes('Founding Director'));
+  assert.ok(!labels.includes('Working Director'));
+  assert.ok(labels.includes('Team lead'), 'the STR team lead is told ' + emails);
   const eng = r.data.item.autoNotified.find((a) => a.email === f.cast.engineer.email);
   assert.ok(eng, 'engineer notified ' + emails);
 });

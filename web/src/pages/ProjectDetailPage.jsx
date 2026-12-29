@@ -25,7 +25,6 @@ import PeerReviewComments from '../components/PeerReviewComments.jsx';
 import AreaVarianceLog from '../components/AreaVarianceLog.jsx';
 import { ALL_SERVICES, SMEPF } from '../lib/allServices.js';
 import { branchOptionItems, useBranchOptions } from '../lib/branches.js';
-import RevisionNotified from '../components/RevisionNotified.jsx';
 import ProjectDeliverables from '../components/ProjectDeliverables.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
@@ -488,7 +487,6 @@ export default function ProjectDetailPage({ bootstrap }) {
                 { key: 'desc', label: 'Description', render: (r) => r.details ?? '—' },
                 { key: 'reason', label: 'Reason', render: (r) => r.raisedBy ?? '—' },
                 { key: 'service', label: 'Service', render: (r) => r.service || '—' },
-                { key: 'notified', label: 'Auto-notified', render: (r) => <RevisionNotified revision={r} /> },
               ]}
               rows={g.rows}
               emptyText="No revisions logged."

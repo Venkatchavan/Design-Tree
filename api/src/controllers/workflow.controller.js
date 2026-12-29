@@ -382,8 +382,8 @@ export async function createRevision(req, res, next) {
       ),
     ];
     const people = await Employee.find({ _id: { $in: employeeIds } }).select('firstName lastName email').lean();
-    // 13 Nov 2026: service-wise, project-specific heads (PTL / ATD / TD / AD) of
-    // the revision's service, plus every ED and Founding Director.
+    // 29 Dec 2026: the four founding directors, the Admin login, the directors the
+    // Design Management Head nominated for the service, and the project's own team.
     const { expandServiceCodes } = await import('../config/services.js');
     const { revisionRecipients } = await import('../utils/revisionRecipients.js');
     const { sendMail, mailLogLine } = await import('../services/mailer.js');
@@ -424,7 +424,6 @@ export async function createRevision(req, res, next) {
       const service = h.services.join(', ');
       if (empId && notified.has(empId)) { autoNotified.push({ name, email, label: h.label, service, emailed: false }); continue; }
       const result = await sendMail({ to: [email], subject, text: body });
-      emailLog.push(mailLogLine(result, `${name} (${h.label}, ${service}) — auto-notified`));
       autoNotified.push({ name, email, label: h.label, service, emailed: result.sent });
     }
     const doc = await Revision.create({
@@ -439,8 +438,9 @@ export async function createRevision(req, res, next) {
       const assignees = await userIdsForEmployees(employeeIds);
       const headUsers = heads.map((h) => String(h.user?._id ?? '')).filter(Boolean);
       const recipients = [...new Set([...assignees, ...headUsers])].filter((u) => u !== String(req.user.id));
+      // 29 Dec 2026: users only. A role broadcast would reach every Team Lead of every
+      // project; the project's own leads are already in the list.
       await notify({
-        roles: ['team_lead'],
         users: recipients,
         project: parsed.data.project,
         link: { view: 'revision', id: String(doc._id) },

@@ -5,6 +5,7 @@ import { Team } from '../models/Team.js';
 import { SpocAllocation } from '../models/SpocAllocation.js';
 import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
 import { serviceKey } from './stageTimeline.js';
+import { FOUNDING_DIRECTORS } from '../config/leadership.js';
 
 // 09 Dec 2026: the Project Directory is built automatically from the project's
 // own data — leadership, the project SPOC, the Team Leads mapped per service,
@@ -52,8 +53,8 @@ export async function buildDirectory(projectId) {
     await loginPerson('Managing Director', leaders.find(u => u.role === 'founding_director')),
     await loginPerson('Jt. Managing Director', leaders.find(u => u.role === 'working_director')),
     // 19 Dec 2026: the two Directors are listed after the Jt. Managing Director (static rows, no lookup).
-    person('Director', null, { name: 'B.E. Pruthviraj', designation: 'Director', email: 'pruthviraj@designtreeconsultants.com', branch: 'DT-Karnataka' }),
-    person('Director', null, { name: 'B. Manjunath', designation: 'Director', email: 'manjunath@designtreeconsultants.com', branch: 'DT-Karnataka' }),
+    person('Director', null, { name: FOUNDING_DIRECTORS.pruthviraj.name, designation: 'Director', email: FOUNDING_DIRECTORS.pruthviraj.email, branch: 'DT-Karnataka' }),
+    person('Director', null, { name: FOUNDING_DIRECTORS.manjunath.name, designation: 'Director', email: FOUNDING_DIRECTORS.manjunath.email, branch: 'DT-Karnataka' }),
     await loginPerson('Design Management Head', designMgmt.find(u => STAGE_FINAL_APPROVER_EMAILS.includes(u.email)) ?? designMgmt[0]),
     person('Project SPOC', lookup(spocId)),
   ];

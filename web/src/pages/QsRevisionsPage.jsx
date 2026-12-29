@@ -4,7 +4,6 @@ import { projectsApi } from '../lib/api.js';
 import { revisionsApi } from '../lib/workApi.js';
 import DataTable from '../components/DataTable.jsx';
 import Panel from '../components/Panel.jsx';
-import RevisionNotified from '../components/RevisionNotified.jsx';
 import StatusPill, { statusTone } from '../components/StatusPill.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { RevisionEntryPanel } from './MyTeamPage.jsx';
@@ -46,7 +45,6 @@ export default function QsRevisionsPage({ bootstrap, viewKey = 'qs-revisions' })
                 { key: 'raised', label: 'Raised', render: (r) => day(r.dateRaised ?? r.createdAt) },
                 { key: 'due', label: 'Resubmission due', render: (r) => day(r.resubmissionDue) },
                 { key: 'status', label: 'Status', render: (r) => (r.status ? <StatusPill tone={statusTone(r.status)}>{r.status}</StatusPill> : '—') },
-                { key: 'notified', label: 'Auto-notified', render: (r) => <RevisionNotified revision={r} /> },
               ]}
             />
           )}

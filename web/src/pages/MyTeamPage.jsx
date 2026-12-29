@@ -43,7 +43,6 @@ import KpiCard from '../components/KpiCard.jsx';
 import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import ReportingTeamPanel from '../components/ReportingTeamPanel.jsx';
 import TeamStageHoursPanel from '../components/TeamStageHoursPanel.jsx';
-import RevisionNotified from '../components/RevisionNotified.jsx';
 import ClientRfiPanel from '../components/ClientRfiPanel.jsx';
 import { serviceNames } from '../lib/services.js';
 import { useReportingTeam } from '../lib/reportingTeam.js';
@@ -621,7 +620,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
   const isATD = role === 'assoc_technical_director' || mepDirector;
   // 27 Nov 2026: ATD, PTL and TL get the same dashboard features and permissions.
   const isLeadView = isTL || isATD;
-  const emailRows = teamRevisions.flatMap((r) => (r.emailLog ?? []).map((line, i) => ({
+  const emailRows = teamRevisions.flatMap((r) => (r.emailLog ?? []).filter((line) => !/auto-notified/i.test(line)).map((line, i) => ({
     key: `${String(r._id ?? '')}-${i}`,
     revision: r.drawing ?? r.details ?? '—',
     project: projLabel(r.project),
@@ -1010,8 +1009,6 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                       { key: 'cleared', label: 'Approved', render: (r) => fmtDate(r.clearedAt) },
                       { key: 'leadNote', label: 'Lead instruction', render: (r) => r.leadNote ?? '—' },
                       { key: 'service', label: 'Service', render: (r) => r.service || '—' },
-                      // 13 Nov 2026: who was notified automatically (service PTL / ATD / TD / AD, EDs, Founding Directors).
-                      { key: 'notified', label: 'Auto-notified', render: (r) => <RevisionNotified revision={r} /> },
                       // 19 Dec 2026: S4 — no Actions column for TL/ATD on the Revision log
                       ...(isLeadView ? [] : [{
                         key: 'actions',
