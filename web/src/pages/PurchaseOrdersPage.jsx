@@ -27,7 +27,8 @@ const CARD_TAB = { all: ['all', ''], pending: ['pending', ''], open: ['all', 'op
 const distinct = (list, key) => [...new Set(list.map((x) => x[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 const can = (perms) => [perms.edit && 'create and edit POs', perms.pay && 'record vendor payments', perms.approve && 'approve or reject', perms.download && 'download reports'].filter(Boolean).join(', ');
 
-function Dashboard({ meta }) {
+// 29 Dec 2026: the Finance Head's page shows no member name, no Access & Permissions and no entry buttons.
+function Dashboard({ meta, head }) {
   const perms = meta.access.po;
   const query = useRecords('po');
   const [params, setParams] = useSearchParams();
@@ -68,14 +69,15 @@ function Dashboard({ meta }) {
     <>
       <div className="ft-head">
         <div>
-          <h2>{meta.config.po.name || 'No member chosen'}</h2>
+          {!head && <h2>{meta.config.po.name || 'No member chosen'}</h2>}
           <p className="ft-muted">
-            {!meta.access.log ? `You can ${can(perms) || 'view'}.${perms.approve ? '' : ' Approvals go to the Finance Head.'}`
-              : `${meta.config.po.designation || 'Purchase order member'}${meta.config.po.active ? '' : ' · dashboard switched off'}. You can approve, record payments and download.`}
+            {head ? 'You can approve, record payments and download.'
+              : !meta.access.log ? `You can ${can(perms) || 'view'}.${perms.approve ? '' : ' Approvals go to the Finance Head.'}`
+                : `${meta.config.po.designation || 'Purchase order member'}${meta.config.po.active ? '' : ' · dashboard switched off'}. You can approve, record payments and download.`}
           </p>
         </div>
         <div className="ft-buttons">
-          {meta.access.manage && <button type="button" className="approve-btn" onClick={() => setAccess(true)}>Access &amp; Permissions</button>}
+          {meta.access.manage && !head && <button type="button" className="approve-btn" onClick={() => setAccess(true)}>Access &amp; Permissions</button>}
           {perms.edit && <button type="button" className="btn-primary" onClick={() => setForm({ record: null })}>+ Purchase order</button>}
         </div>
       </div>
@@ -135,7 +137,7 @@ export default function PurchaseOrdersPage({ bootstrap }) {
       <ErrorLine error={meta.error} />
       {!meta.data && !meta.error && <p role="status">Loading…</p>}
       {meta.data && !meta.data.access.po && <p role="alert">You do not have access to purchase orders.</p>}
-      {meta.data?.access.po && <Dashboard meta={meta.data} />}
+      {meta.data?.access.po && <Dashboard meta={meta.data} head={bootstrap?.role?.key === 'finance'} />}
     </div>
   );
 }

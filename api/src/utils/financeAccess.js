@@ -24,8 +24,11 @@ export async function financeAccess(user) {
   const none = { team: null, dash: null };
   if (!user?.id || ['client', 'architect', 'superuser'].includes(user.role)) return none;
   if (user.role === 'finance' || isSuperRole(user.role)) {
+    // 29 Dec 2026: the Finance Head only approves, verifies, pays and downloads; entering or editing records
+    // (and attaching documents) is for the members and the directors. `manage` stays so Access & Permissions still works.
+    const mine = user.role === 'finance' ? { ...ALL, edit: false } : ALL;
     return {
-      team: { po: { ...ALL }, bills: { ...ALL }, manage: user.role !== 'executive_director', log: true },
+      team: { po: { ...mine }, bills: { ...mine }, manage: user.role !== 'executive_director', log: true },
       dash: { level: user.role === 'finance' ? 'admin' : 'management', department: null },
     };
   }

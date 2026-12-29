@@ -82,7 +82,7 @@ export default function ClaimForm({ record, perms, meta, data, nextNumber, onClo
           <Money label="Submitted amount (₹) *" value={form.amount} onChange={set('amount')} disabled={off} required />
           <Select label="Approval status" value={form.approvalStatus} onChange={set('approvalStatus')} options={APPROVAL_STATUSES}
             off={perms.approve ? [] : ['Approved', 'Rejected']} disabled={locked || off} />
-          <Money label="Approved amount (₹)" value={form.approvedAmount} onChange={set('approvedAmount')} max={form.amount || undefined} disabled={!perms.approve || !approved} required={perms.approve && approved} />
+          <Money label="Approved amount (₹)" value={form.approvedAmount} onChange={set('approvedAmount')} max={form.amount || undefined} disabled={!perms.approve || !perms.edit || !approved} required={perms.approve && approved} />
           <Select label="Payment status" value={form.paymentStatus} onChange={set('paymentStatus')} options={CLAIM_PAYMENTS} off={approved ? [] : ['Paid']} disabled={!perms.pay} />
           <Day label="Pay by" value={form.payBy} onChange={set('payBy')} disabled={!approved || (!perms.edit && !perms.pay)} />
           <Day label="Paid on" value={form.paidOn} onChange={set('paidOn')} disabled={!perms.pay || form.paymentStatus !== 'Paid'} />

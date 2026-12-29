@@ -99,6 +99,8 @@ export const updateTrip = handle(async (req, res) => {
   if (to) {
     if (SETTLED.includes(to)) need(c, 'pay', 'You do not have permission to record payments.');
     else if (to === 'Verified') need(c, 'verify', 'You do not have permission to verify bills.');
+    // 29 Dec 2026: the Finance Head approves without the entry permission.
+    else if (to === 'Approved') need(c, 'approve', 'Only the Finance Head can approve a settlement.');
     else need(c, 'edit', 'You do not have permission to edit trips.');
     if (!c.perms.approve) {
       if (to === 'Approved') throw fail(403, 'Only the Finance Head can approve a settlement.');

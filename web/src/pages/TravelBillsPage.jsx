@@ -22,7 +22,8 @@ const CARD_TAB = { travel: 'travel', verify: 'verify', claims: 'claims', pending
 const LIST_NAME = { pending: 'Pending approval', topay: 'Approved, to be paid', overdue: 'Overdue payments' };
 const can = (perms) => [perms.edit && 'create and edit trips and claims', perms.verify && 'verify bills', perms.pay && 'record payments', perms.approve && 'approve or reject', perms.download && 'download reports'].filter(Boolean).join(', ');
 
-function Dashboard({ meta }) {
+// 29 Dec 2026: the Finance Head's page shows no member name, no Access & Permissions and no entry buttons.
+function Dashboard({ meta, head }) {
   const perms = meta.access.bills;
   const trips = useRecords('trips');
   const claims = useRecords('claims');
@@ -72,14 +73,15 @@ function Dashboard({ meta }) {
     <>
       <div className="ft-head">
         <div>
-          <h2>{meta.config.bills.name || 'No member chosen'}</h2>
+          {!head && <h2>{meta.config.bills.name || 'No member chosen'}</h2>}
           <p className="ft-muted">
-            {!meta.access.log ? `You can ${can(perms) || 'view'}.${perms.approve ? '' : ' Approvals go to the Finance Head.'}`
-              : `${meta.config.bills.designation || 'Bills member'}${meta.config.bills.active ? '' : ' · dashboard switched off'}. You can approve, record payments and download.`}
+            {head ? 'You can verify bills, approve, record payments and download.'
+              : !meta.access.log ? `You can ${can(perms) || 'view'}.${perms.approve ? '' : ' Approvals go to the Finance Head.'}`
+                : `${meta.config.bills.designation || 'Bills member'}${meta.config.bills.active ? '' : ' · dashboard switched off'}. You can approve, record payments and download.`}
           </p>
         </div>
         <div className="ft-buttons">
-          {meta.access.manage && <button type="button" className="approve-btn" onClick={() => setAccess(true)}>Access &amp; Permissions</button>}
+          {meta.access.manage && !head && <button type="button" className="approve-btn" onClick={() => setAccess(true)}>Access &amp; Permissions</button>}
           {add('trip', '+ Travel advance')}
           {add('claim', '+ Reimbursement')}
           {add('client', '+ Client claim')}
@@ -133,7 +135,7 @@ function Dashboard({ meta }) {
   );
 }
 
-export default function TravelBillsPage() {
+export default function TravelBillsPage({ bootstrap }) {
   const meta = useMeta();
   return (
     <div className="ft-page">
@@ -144,7 +146,7 @@ export default function TravelBillsPage() {
       <ErrorLine error={meta.error} />
       {!meta.data && !meta.error && <p role="status">Loading…</p>}
       {meta.data && !meta.data.access.bills && <p role="alert">You do not have access to travel, bills and claims.</p>}
-      {meta.data?.access.bills && <Dashboard meta={meta.data} />}
+      {meta.data?.access.bills && <Dashboard meta={meta.data} head={bootstrap?.role?.key === 'finance'} />}
     </div>
   );
 }

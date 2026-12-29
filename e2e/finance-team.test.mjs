@@ -200,13 +200,13 @@ test('review, payment, completion and a changed amount sending the PO back for a
   assert.equal((await is(edit('pomember', path, { vendorName: 'Other Lab' }), 200)).item.approvalStatus, 'In Review');
   await is(decide('finance', path, { decision: 'approve' }), 200);
   // An approver's change keeps the approval.
-  assert.equal((await is(edit('finance', path, { amount: 151000 }), 200)).item.approvalStatus, 'Approved');
+  assert.equal((await is(edit('md', path, { amount: 151000 }), 200)).item.approvalStatus, 'Approved');
   const done = (await is(post('pomember', `${path}/complete`), 200)).item;
   assert.equal(done.completedOn, today());
   await is(post('pomember', `${path}/complete`), 409);
   await is(edit('pomember', path, { paymentStatus: 'Paid' }), 200);
   await is(edit('pomember', path, { amount: 1 }), 409, /already paid/);
-  await is(edit('finance', path, { approvalStatus: 'Rejected', reason: 'no' }), 409, /cannot be withdrawn/);
+  await is(edit('md', path, { approvalStatus: 'Rejected', reason: 'no' }), 409, /cannot be withdrawn/);
 });
 
 test('a PO due yesterday is 1 day overdue in the card, tab, list and log', async () => {
@@ -381,7 +381,7 @@ test('claims: approval, approved amount limits, pay-by and overdue', async () =>
   assert.ok((await bell('finance')).some((n) => n.title === `Claim ${claim.number} is waiting for your approval`));
   await is(decide('finance', path, { decision: 'approve' }), 400, /approved amount/);
   await is(decide('finance', path, { decision: 'approve', approvedAmount: 4601 }), 400, /cannot be more than/);
-  await is(edit('finance', path, { approvalStatus: 'Approved', approvedAmount: 9000 }), 400, /cannot be more than/);
+  await is(edit('md', path, { approvalStatus: 'Approved', approvedAmount: 9000 }), 400, /cannot be more than/);
   const approved = (await is(decide('finance', path, { decision: 'approve', approvedAmount: 4200 }), 200)).item;
   assert.deepEqual([approved.approvedAmount, approved.payBy], [4200, day(7)]);
   assert.ok((await bell('billsmember')).some((n) => n.title === `Claim ${claim.number} approved`));
@@ -467,4 +467,97 @@ test('Access & Permissions: member, switch, permissions and limits, each written
   await is(get('spare', '/meta'), 403);
   await is(put('finance', '/settings', { po: { userId: '0123456789abcdef01234567' } }), 400, /HR or Admin/);
   await is(put('finance', '/settings', { limits: { paymentDays: 0 } }), 400, /at least 1/);
+});
+
+test('the Finance Head approves, verifies, pays and downloads but cannot enter or edit records; directors still can', async () => {
+  // 29 Dec 2026: Finance Head login has no entry permission; Access & Permissions (manage) stays.
+  const meta = await is(get('finance', '/meta'), 200);
+  assert.deepEqual(['edit', 'approve', 'pay', 'download', 'verify'].map((k) => meta.access.po[k]), [false, true, true, true, true]);
+  assert.deepEqual(['edit', 'approve', 'pay', 'download', 'verify'].map((k) => meta.access.bills[k]), [false, true, true, true, true]);
+  assert.equal(meta.access.manage, true);
+  for (const who of ['md', 'wd', 'ed']) assert.ok((await is(get(who, '/meta'), 200)).access.po.edit && (await is(get(who, '/meta'), 200)).access.bills.edit, who);
+
+  // Nothing can be entered by the Finance Head.
+  await is(post('finance', '/po', newPo()), 403, /permission/);
+  await is(post('finance', '/trips', newTrip()), 403, /permission/);
+  await is(post('finance', '/claims', newClaim()), 403, /permission/);
+  await is(post('finance', '/client-claims', { employeeName: 'A', client: 'Acme' }), 403, /permission/);
+
+  // A director can, and the member's records stay editable by the member.
+  const po = (await is(post('md', '/po', newPo({ vendorName: 'Head Test Vendor' })), 201)).item;
+  const trip = (await is(post('wd', '/trips', newTrip({ location: 'Nagpur', expenses: { food: 900 }, billsSubmitted: true })), 201)).item;
+  const claim = (await is(post('ed', '/claims', newClaim({ amount: 3000 })), 201)).item;
+  const clientClaim = (await is(post('md', '/client-claims', { employeeName: 'Kavya Shetty', client: 'Acme', status: 'Raised' }), 201)).item;
+
+  // Editing, completing and attachments are entry, so they are refused too.
+  const poPath = `/po/${po._id}`;
+  await is(edit('finance', poPath, { remarks: 'changed' }), 403, /edit purchase orders/);
+  await is(edit('finance', `/trips/${trip._id}`, { location: 'Elsewhere' }), 403, /edit trips/);
+  await is(edit('finance', `/claims/${claim._id}`, { remarks: 'changed' }), 403, /edit claims/);
+  await is(edit('finance', `/client-claims/${clientClaim._id}`, { remarks: 'changed' }), 403, /edit client claims/);
+  await is(edit('finance', `/trips/${trip._id}`, { status: 'In Review' }), 403, /edit trips/);
+  await is(post('finance', `${poPath}/complete`), 403, /completed/);
+  await is(upload('finance', poPath, 'quote.pdf', 'application/pdf'), 403, /attach/);
+  assert.equal((await record('md', poPath)).remarks ?? '', '');
+
+  // Approving and paying a PO, saving the way the form does (every field sent, only the payment changed).
+  await is(decide('finance', poPath, { decision: 'approve' }), 200);
+  const saved = await record('finance', poPath);
+  const formBody = {
+    __v: saved.__v, number: saved.number, issueDate: saved.issueDate, dueDate: saved.dueDate ?? '', projectName: saved.projectName, department: saved.department ?? '',
+    vendorName: saved.vendorName, vendorContact: saved.vendorContact ?? '', vendorPhone: saved.vendorPhone ?? '', vendorEmail: saved.vendorEmail ?? '', gstin: saved.gstin ?? '',
+    amount: saved.amount, projectId: saved.project ?? '', requestedByName: saved.requestedByName ?? '', requestedById: saved.requestedBy ?? '', approvalStatus: 'Approved',
+    paymentStatus: 'Paid', completedOn: saved.completedOn ?? '', remarks: saved.remarks ?? '', reason: '',
+  };
+  const paid = (await is(put('finance', poPath, formBody), 200)).item;
+  assert.equal(paid.paymentStatus, 'Paid');
+  assert.equal(paid.approvalStatus, 'Approved');
+
+  // Verifying, approving and paying a trip.
+  const tripPath = `/trips/${trip._id}`;
+  assert.equal((await is(verify('finance', trip._id), 200)).item.status, 'Verified');
+  assert.equal((await is(decide('finance', tripPath, { decision: 'approve' }), 200)).item.status, 'Approved');
+  // The trip form sends every field; only the status differs.
+  const tripNow = await record('finance', tripPath);
+  const tripForm = {
+    __v: tripNow.__v, status: 'Paid', employeeId: tripNow.employee, projectId: tripNow.project ?? '', advance: tripNow.advance ?? 0, billsSubmitted: !!tripNow.billsSubmitted, hardcopyReceived: !!tripNow.hardcopyReceived,
+    ...Object.fromEntries(['projectName', 'client', 'department', 'location', 'purpose', 'travelFrom', 'travelTo', 'mode', 'bookingRef', 'hotel', 'advanceDate', 'billsReceivedOn', 'remarks'].map((k) => [k, tripNow[k] ?? ''])),
+    expenses: Object.fromEntries(['tickets', 'hotel', 'food', 'conveyance', 'cab', 'other'].map((k) => [k, tripNow.expenses?.[k] ?? 0])),
+  };
+  assert.equal((await is(put('finance', tripPath, tripForm), 200)).item.paidOn, today());
+  await is(edit('finance', tripPath, { status: 'Closed' }), 200);
+  // A trip sent back (Verified) can be approved again from the form's status.
+  const second = (await is(post('md', '/trips', newTrip({ location: 'Kochi', expenses: { food: 400 }, billsSubmitted: true })), 201)).item;
+  await is(verify('finance', second._id), 200);
+  assert.equal((await is(edit('finance', `/trips/${second._id}`, { status: 'Approved' }), 200)).item.status, 'Approved');
+
+  // Approving and paying a claim; the form also carries the pay-by date.
+  const claimPath = `/claims/${claim._id}`;
+  await is(decide('finance', claimPath, { decision: 'approve', approvedAmount: 2800 }), 200);
+  const c0 = await record('finance', claimPath);
+  const claimForm = {
+    __v: c0.__v, number: c0.number, submittedOn: c0.submittedOn, tripId: c0.trip ?? '', employeeId: c0.employee ?? '', projectId: c0.project ?? '', expenseType: c0.expenseType, amount: c0.amount,
+    approvalStatus: c0.approvalStatus, paymentStatus: 'Paid', reason: '', ...Object.fromEntries(['employeeName', 'empId', 'projectName', 'department', 'description', 'payBy', 'paidOn', 'remarks'].map((k) => [k, c0[k] ?? ''])),
+  };
+  const claimPaid = (await is(put('finance', claimPath, claimForm), 200)).item;
+  assert.deepEqual([claimPaid.paymentStatus, claimPaid.paidOn, claimPaid.approvedAmount], ['Paid', today(), 2800]);
+  const rejected = (await is(post('ed', '/claims', newClaim({ amount: 500 })), 201)).item;
+  assert.equal((await is(decide('finance', `/claims/${rejected._id}`, { decision: 'reject', reason: 'Not eligible' }), 200)).item.approvalStatus, 'Rejected');
+
+  // Approving and paying a client claim.
+  const clientPath = `/client-claims/${clientClaim._id}`;
+  await is(decide('finance', clientPath, { decision: 'approve' }), 200);
+  const k0 = await record('finance', clientPath);
+  const clientForm = {
+    __v: k0.__v, tripId: k0.trip ?? '', employeeId: k0.employee ?? '', projectId: k0.project ?? '', hospitality: k0.hospitality, items: k0.items ?? [], eligibleAmount: k0.eligibleAmount ?? 0,
+    status: k0.status, approvalStatus: k0.approvalStatus, paymentStatus: 'Paid', reason: '',
+    ...Object.fromEntries(['employeeName', 'empId', 'client', 'projectName', 'department', 'travelFrom', 'travelTo', 'paidOn', 'remarks'].map((k) => [k, k0[k] ?? ''])),
+  };
+  const clientPaid = (await is(put('finance', clientPath, clientForm), 200)).item;
+  assert.deepEqual([clientPaid.paymentStatus, clientPaid.paidOn], ['Paid', today()]);
+
+  // Downloads and the log still work.
+  await is(get('finance', '/download-check?area=po'), 200);
+  await is(get('finance', '/download-check?area=bills'), 200);
+  await is(get('finance', '/log?tab=bills'), 200);
 });

@@ -33,7 +33,8 @@ export default function TripForm({ record, perms, meta, data, onClose, onReview,
   const draft = { ...(current ?? {}), ...form, advance: Number(form.advance) || 0, billsSubmitted: form.billsSubmitted };
   const view = tripView(draft, data, meta.today);
   const settled = ['Approved', 'Paid', 'Closed'].includes(current?.status);
-  const statusOff = TRIP_STATUSES.filter((s) => (s === 'Approved' && !perms.approve) || (s === 'Verified' && !perms.verify) || (['Paid', 'Closed'].includes(s) && !perms.pay));
+  const statusOff = TRIP_STATUSES.filter((s) => (s === 'Approved' && !perms.approve) || (s === 'Verified' && !perms.verify) || (['Paid', 'Closed'].includes(s) && !perms.pay)
+    || (['Pending', 'In Review'].includes(s) && !perms.edit));
 
   const copy = (id) => {
     const b = bookings.data?.items.find((x) => x._id === id);
