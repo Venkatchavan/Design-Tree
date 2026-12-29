@@ -1,8 +1,18 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { bookingsApi } from '../lib/phase3Api.js';
+import { exportXlsx } from '../lib/exportXlsx.js';
+import ExcelImportDialog from '../components/ExcelImportDialog.jsx';
 import {
+  TRAVEL_IMPORT_TYPES,
+  TRAVEL_EXPORT_COLUMNS,
+  amountMinor,
+  bookingTotalMinor,
+  bookingExportRows,
+} from './travelBookingSheet.js';
+import {
+  day,
   employeeName,
   money,
   dateLabel,
@@ -13,23 +23,6 @@ import {
 } from './travelBookingUtils.js';
 import './travelBooking.css';
 import { hasStayCosts, hasKnownAmount, minor } from '../lib/travelBooking.js';
-// Saved rupee amount in paise, or null when it was not entered or is unreadable.
-function amountMinor(value) {
-  if (!hasKnownAmount(value)) return null;
-  try {
-    return minor(value);
-  } catch {
-    return null;
-  }
-}
-// Fare + hotel (only while a hotel is booked) + extra charges, in paise.
-function bookingTotalMinor(b) {
-  return (
-    (amountMinor(b.transportFare) ?? 0) +
-    (b.hotel ? (amountMinor(b.hotelAmount) ?? 0) : 0) +
-    (b.extraCharges > 0 ? Math.round(b.extraCharges * 100) : 0)
-  );
-}
 function FeeLine({ label, cost, cancel = false }) {
   if (!cost) return null;
   return (
@@ -134,7 +127,9 @@ export default function TravelBookingLog({
   ownOnly = false,
 }) {
   const [filter, setFilter] = useState('All'),
-    [search, setSearch] = useState('');
+    [search, setSearch] = useState(''),
+    [importing, setImporting] = useState(false);
+  const queryClient = useQueryClient();
   const q = useQuery({
     queryKey: ['travel-bookings'],
     queryFn: () => allPages(bookingsApi.list),
@@ -168,11 +163,46 @@ export default function TravelBookingLog({
             <p>{ownOnly ? 'Trips booked for you by HR or Finance, newest first.' : 'Every trip across all departments, newest first.'}</p>
           </div>
           {!readOnly && (
-            <Link className="btn-primary" to="/travel-booking/new">
-              + Add travel booking
-            </Link>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="approve-btn"
+                onClick={() => setImporting(true)}
+              >
+                Import
+              </button>
+              <button
+                type="button"
+                className="approve-btn"
+                disabled={!rows.length}
+                onClick={() =>
+                  exportXlsx(
+                    bookingExportRows(rows),
+                    `travel-bookings-${day(new Date())}`,
+                    { sheet: 'Travel bookings', columns: TRAVEL_EXPORT_COLUMNS },
+                  )
+                }
+              >
+                Export
+              </button>
+              <Link className="btn-primary" to="/travel-booking/new">
+                + Add travel booking
+              </Link>
+            </div>
           )}
         </header>
+      )}
+      {importing && (
+        <ExcelImportDialog
+          title="Import travel bookings"
+          types={TRAVEL_IMPORT_TYPES}
+          send={(_type, body) => bookingsApi.importRows(body)}
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            queryClient.invalidateQueries({ queryKey: ['travel-bookings'] });
+            queryClient.invalidateQueries({ queryKey: ['travel-import-log'] });
+          }}
+        />
       )}
       <div className="travel-toolbar">
         <div className="travel-tabs" aria-label="Filter bookings">

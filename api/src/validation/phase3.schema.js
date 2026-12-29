@@ -186,6 +186,24 @@ const bookingFields = z
   })
   .strict();
 export const bookingSchema = bookingFields;
+// 29 Dec 2026: Excel import of travel bookings. Each row's values are checked one by one in the controller.
+export const bookingImportSchema = z
+  .object({
+    fileName: z.string().trim().min(1).max(200),
+    dryRun: z.boolean(),
+    rows: z
+      .array(
+        z
+          .object({
+            row: z.number().int().positive(),
+            values: z.record(z.string(), z.unknown()),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(500),
+  })
+  .strict();
 export const bookingUpdateSchema = bookingFields
   .omit({ employee: true, department: true })
   .partial()

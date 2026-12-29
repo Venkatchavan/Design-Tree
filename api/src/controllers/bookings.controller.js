@@ -1,8 +1,11 @@
 import { TravelBooking } from '../models/TravelBooking.js';
 import { Employee } from '../models/Employee.js';
 import { Project } from '../models/Project.js';
+import { User } from '../models/User.js';
+import { TravelImportLog } from '../models/TravelImportLog.js';
 import {
   bookingSchema,
+  bookingImportSchema,
   bookingUpdateSchema,
   bookingRescheduleSchema,
   bookingCancelSchema,
@@ -61,24 +64,36 @@ function parse(schema, body) {
       throw fail('Choose a reason for the reschedule.');
     if (schema === bookingCancelSchema && !body?.reason)
       throw fail('Choose a reason for cancelling.');
+    if (schema === bookingImportSchema)
+      throw fail(
+        Array.isArray(body?.rows) && body.rows.length > 500
+          ? 'Import at most 500 rows at a time.'
+          : 'Invalid import data.',
+      );
     throw fail('Invalid booking data.', 400);
   }
   return parsed.data;
 }
-function validateDetails(before, changes, creating = false) {
+// oneWayOk: an imported trip may have no return date.
+function validateDetails(before, changes, creating = false, oneWayOk = false) {
   const next = { ...before, ...changes };
   if (creating && !next.employee) throw fail('Select an employee.');
   if ((creating || 'toCity' in changes) && !next.toCity?.trim())
     throw fail('Add the To city.');
+  const oneWay = oneWayOk && !changes.returnDate;
   if (creating || 'departureDate' in changes || 'returnDate' in changes) {
     if (
       !validDate(day(next.departureDate)) ||
-      !validDate(day(next.returnDate)) ||
+      (!oneWay && !validDate(day(next.returnDate))) ||
       ('departureDate' in changes && !validDate(changes.departureDate)) ||
-      ('returnDate' in changes && !validDate(changes.returnDate))
+      (!oneWay && 'returnDate' in changes && !validDate(changes.returnDate))
     )
-      throw fail('Add both the travel and return dates.');
-    if (day(next.returnDate) < day(next.departureDate))
+      throw fail(
+        oneWayOk
+          ? 'Add the travel date.'
+          : 'Add both the travel and return dates.',
+      );
+    if (!oneWay && day(next.returnDate) < day(next.departureDate))
       throw fail('Return date cannot be before the travel date.');
   }
   if (
@@ -95,6 +110,7 @@ function validateDetails(before, changes, creating = false) {
     throw fail('Select a preferred seat.');
   if (
     next.hotelDatesSameAsTravel &&
+    !oneWay &&
     (creating ||
       ['departureDate', 'returnDate', 'hotelDatesSameAsTravel', 'hotel'].some(
         (k) => k in changes,
@@ -269,6 +285,259 @@ export const createBooking = handler(async (req, res) => {
     createdBy: req.user.id,
   });
   return res.status(201).json({ item: await responseDoc(b._id) });
+});
+
+// 29 Dec 2026: the Receptionist imports the booking agent's Excel file. The browser reads the file and
+// sends each row's values; every row is checked here with the same rules as a booking typed in by hand.
+const text = (v) => (v == null ? '' : String(v).trim());
+const squash = (v) => text(v).toLowerCase().replace(/[^a-z0-9]/g, '');
+const lower = (v) => text(v).toLowerCase();
+const MODE_NAMES = {
+  ...Object.fromEntries(MODES.map((m) => [lower(m), m])),
+  air: 'Flight',
+  airline: 'Flight',
+  aeroplane: 'Flight',
+  plane: 'Flight',
+  rail: 'Train',
+  railway: 'Train',
+  cab: 'Car',
+  taxi: 'Car',
+};
+const SEAT_NAMES = {
+  ...Object.fromEntries(SEATS.map((s) => [lower(s), s])),
+  lower: 'Lower berth',
+  upper: 'Upper berth',
+};
+const TITLE = /^(mrs|mr|ms|miss|dr)(\.\s*|\s+)/i;
+// "Mr. Asha Rao" and the airline style "RAO/ASHA MS" both become "asharao".
+function nameKey(raw) {
+  let name = text(raw).replace(/\s+/g, ' ');
+  if (name.includes('/')) {
+    const [surname, ...given] = name
+      .replace(/\s+(mrs|mr|ms|miss|dr)\.?$/i, '')
+      .split('/');
+    name = `${given.join(' ')} ${surname}`;
+  }
+  return squash(name.replace(TITLE, ''));
+}
+const fullName = (e) => [e.firstName, e.lastName].filter(Boolean).join(' ');
+async function loadPeople() {
+  const all = await Employee.find({})
+    .select('empId firstName middleName lastName department status')
+    .lean();
+  const people = { byId: new Map(), byName: new Map() };
+  for (const e of all) {
+    people.byId.set(lower(e.empId), e);
+    if (e.status === 'Exited') continue;
+    for (const key of new Set([
+      nameKey(fullName(e)),
+      nameKey([e.firstName, e.middleName, e.lastName].filter(Boolean).join(' ')),
+    ])) {
+      if (!people.byName.has(key)) people.byName.set(key, []);
+      people.byName.get(key).push(e);
+    }
+  }
+  return people;
+}
+function findEmployee(values, people) {
+  const id = text(values.empId),
+    name = text(values.employeeName);
+  if (id) {
+    const e = people.byId.get(lower(id));
+    if (!e) throw fail(`Employee ID ${id} is not in DT-MIS.`);
+    return e;
+  }
+  if (!name) throw fail('Add the Employee ID or name.');
+  const found = people.byName.get(nameKey(name)) ?? [];
+  if (!found.length) throw fail(`No employee named ${name} in DT-MIS.`);
+  if (found.length > 1)
+    throw fail(`More than one employee is named ${name}. Add the Employee ID.`);
+  return found[0];
+}
+function dateValue(values, key, label) {
+  const raw = values[key];
+  if (text(raw) === '') return '';
+  if (typeof raw === 'string' && validDate(raw.trim())) return raw.trim();
+  throw fail(`${label} "${text(raw)}" is not a date. Use a date like 12 Jan 2027.`);
+}
+function amountValue(values, key, label) {
+  const raw = values[key];
+  if (text(raw) === '') return undefined;
+  const n = typeof raw === 'string' ? Number(raw.trim()) : raw;
+  if (typeof n !== 'number' || !Number.isFinite(n))
+    throw fail(`${label} "${text(raw)}" is not an amount.`);
+  return String(Math.round((n + Number.EPSILON) * 100) / 100);
+}
+// One row of the file as a booking ready to save. Throws the reason when it cannot be.
+async function importData(values, people, projects, found) {
+  const employee = (found.employee = findEmployee(values, people));
+  const data = { employee: String(employee._id) };
+  const project = lower(values.project);
+  if (project) {
+    const p = projects.find((x) =>
+      [x.name, x.jobNumber, x.code].some((n) => lower(n) === project),
+    );
+    if (!p) throw fail(`Project ${text(values.project)} is not in DT-MIS.`);
+    data.project = String(p._id);
+  }
+  for (const k of ['fromCity', 'toCity', 'hotel', 'location', 'reason'])
+    if (text(values[k])) data[k] = text(values[k]);
+  if (text(values.mode))
+    data.mode = MODE_NAMES[lower(values.mode)] ?? text(values.mode);
+  if (text(values.preferredSeat))
+    data.preferredSeat =
+      SEAT_NAMES[lower(values.preferredSeat)] ?? text(values.preferredSeat);
+  for (const [k, label] of [
+    ['departureDate', 'Departure date'],
+    ['returnDate', 'Return date'],
+    ['checkIn', 'Check-in date'],
+    ['checkOut', 'Check-out date'],
+  ]) {
+    const d = dateValue(values, k, label);
+    if (d) data[k] = d;
+  }
+  if (data.checkIn || data.checkOut) data.hotelDatesSameAsTravel = false;
+  else {
+    if (data.hotel && data.departureDate && !data.returnDate)
+      throw fail('Add the hotel check-in and check-out dates.');
+    data.hotelDatesSameAsTravel = true;
+  }
+  for (const [k, label] of [
+    ['transportFare', 'Transport fare'],
+    ['hotelAmount', 'Hotel amount'],
+    ['extraCharges', 'Extra charges'],
+  ]) {
+    const a = amountValue(values, k, label);
+    if (a !== undefined) data[k] = a;
+  }
+  const parsed = parse(bookingSchema, data);
+  validateDetails({}, parsed, true, true);
+  await references(parsed, true);
+  return parsed;
+}
+const tripKey = (employee, b) =>
+  [String(employee), day(b.departureDate), lower(b.fromCity), lower(b.toCity)].join('|');
+const showDay = (d) =>
+  `${Number(d.slice(8))} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const showRupees = (v) => {
+  const n = Number(v);
+  return `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }).format(n)}`;
+};
+// The trip in words, for the activity log.
+function tripText(employee, d) {
+  const parts = [`${fullName(employee)} (${employee.empId})`];
+  if (d.fromCity || d.toCity)
+    parts.push([d.fromCity, d.toCity].filter(Boolean).join(' → '));
+  parts.push(
+    d.returnDate
+      ? `${showDay(d.departureDate)} – ${showDay(d.returnDate)}`
+      : `${showDay(d.departureDate)} (no return date)`,
+  );
+  if (d.mode) parts.push(d.mode);
+  if (d.hotel)
+    parts.push(
+      (/^hotel\b/i.test(d.hotel) ? '' : 'Hotel ') +
+        [d.hotel, d.location].filter(Boolean).join(', '),
+    );
+  if (Number(d.transportFare)) parts.push(`Fare ${showRupees(d.transportFare)}`);
+  if (d.hotel && Number(d.hotelAmount))
+    parts.push(`Hotel bill ${showRupees(d.hotelAmount)}`);
+  if (d.extraCharges > 0) parts.push(`Extra charges ${showRupees(d.extraCharges)}`);
+  return parts.join(' · ');
+}
+export const importBookings = handler(async (req, res) => {
+  const { fileName, dryRun, rows } = parse(bookingImportSchema, req.body);
+  const people = await loadPeople();
+  const projects = rows.some((r) => lower(r.values.project))
+    ? await Project.find({}).select('name code jobNumber').lean()
+    : [];
+  const checked = [];
+  for (const { row, values } of rows) {
+    const found = {};
+    try {
+      const data = await importData(values, people, projects, found);
+      checked.push({
+        row,
+        values,
+        found,
+        data,
+        ok: true,
+        message: data.returnDate ? 'Ready.' : 'Ready. No return date in the file.',
+      });
+    } catch (error) {
+      if (!error.status) throw error;
+      checked.push({ row, values, found, ok: false, message: error.message });
+    }
+  }
+  // Importing the same file twice must be harmless.
+  const ids = [...new Set(checked.filter((c) => c.ok).map((c) => c.data.employee))];
+  const existing = ids.length
+    ? await TravelBooking.find({ employee: { $in: ids } })
+        .select('employee departureDate fromCity toCity status')
+        .lean()
+    : [];
+  // A cancelled trip does not come back as booked through a file (an exported list has them too).
+  const cancelled = new Set(existing.filter((b) => b.status === 'Cancelled').map((b) => tripKey(b.employee, b)));
+  const known = new Set(existing.filter((b) => b.status !== 'Cancelled').map((b) => tripKey(b.employee, b)));
+  const seen = new Map();
+  for (const c of checked.filter((x) => x.ok)) {
+    const key = tripKey(c.data.employee, c.data);
+    if (known.has(key)) Object.assign(c, { ok: false, message: 'Already in DT-MIS.' });
+    else if (cancelled.has(key))
+      Object.assign(c, { ok: false, message: 'This trip was cancelled in DT-MIS. If it was booked again, add it with + Add travel booking.' });
+    else if (seen.has(key))
+      Object.assign(c, { ok: false, message: `Repeats row ${seen.get(key)}.` });
+    else seen.set(key, c.row);
+  }
+  const results = checked.map((c) => ({
+    row: c.row,
+    ok: c.ok,
+    label: [
+      c.found.employee
+        ? fullName(c.found.employee)
+        : text(c.values.employeeName) || text(c.values.empId),
+      [text(c.values.fromCity), text(c.values.toCity)].filter(Boolean).join(' → '),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    message: c.message,
+  }));
+  if (dryRun) return res.json({ results, imported: 0 });
+  // Rows are saved in file order. If one fails unexpectedly, the ones already saved are still logged.
+  const lines = [];
+  let failure;
+  try {
+    for (const c of checked.filter((x) => x.ok)) {
+      const b = await TravelBooking.create({
+        ...c.data,
+        status: 'Booked',
+        createdBy: req.user.id,
+      });
+      lines.push({ booking: b._id, row: c.row, text: tripText(c.found.employee, c.data) });
+    }
+  } catch (error) {
+    failure = error;
+  }
+  if (lines.length) {
+    const user = await User.findById(req.user.id).select('name').lean();
+    await TravelImportLog.create({
+      at: new Date(),
+      by: req.user.id,
+      byName: user?.name ?? '',
+      fileName,
+      count: lines.length,
+      lines,
+    });
+  }
+  if (failure) throw failure;
+  return res.json({ results, imported: lines.length });
+});
+export const importLog = handler(async (_req, res) => {
+  const items = await TravelImportLog.find({})
+    .sort({ at: -1, _id: -1 })
+    .limit(200)
+    .lean();
+  return res.json({ items });
 });
 export const rescheduleBooking = handler(async (req, res) => {
   const data = parse(bookingRescheduleSchema, req.body),

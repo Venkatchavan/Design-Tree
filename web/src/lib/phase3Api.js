@@ -97,6 +97,9 @@ export const bookingsApi = {
   get: (id) => request(`/api/travel-bookings/${id}`),
   reschedule: (id, body) => request(`/api/travel-bookings/${id}/reschedule`, { method: 'POST', body: JSON.stringify(body) }),
   cancel: (id, body) => request(`/api/travel-bookings/${id}/cancel`, { method: 'POST', body: JSON.stringify(body) }),
+  // body: { fileName, dryRun, rows: [{ row, values }] } -> { results, imported }
+  importRows: (body) => request('/api/travel-bookings/import', { method: 'POST', body: JSON.stringify(body) }),
+  importLog: () => request('/api/travel-bookings/import-log'),
 };
 
 export const workApi = {

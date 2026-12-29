@@ -10,6 +10,8 @@ import {
   bookingSummary,
   bookings,
   createBooking,
+  importBookings,
+  importLog,
   rescheduleBooking,
   cancelBooking,
 } from '../controllers/bookings.controller.js';
@@ -47,8 +49,10 @@ const writer = (req, res, next) =>
       });
 router.get('/summary', bookingSummary);
 router.get('/', bookings.list);
+router.get('/import-log', writer, importLog);
 router.get('/:id', bookings.get);
 router.post('/', writer, createBooking);
+router.post('/import', writer, importBookings);
 router.put('/:id', writer, bookings.update);
 router.post('/:id/reschedule', writer, rescheduleBooking);
 router.post('/:id/cancel', writer, cancelBooking);
