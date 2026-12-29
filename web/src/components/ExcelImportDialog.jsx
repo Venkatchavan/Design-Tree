@@ -9,7 +9,7 @@ import DataTable from './DataTable.jsx';
 import Modal from './Modal.jsx';
 
 const MAX_ROWS = 500;
-const TIME = /[sT,]+d{1,2}:d{2}(:d{2})?s*([ap].?m.?)?$/i;
+const TIME = /[\sT,]+\d{1,2}:\d{2}(:\d{2})?\s*([ap]\.?m\.?)?$/i;
 const convert = (type, v) => {
   // Travel files often carry the time with the date.
   if (type === 'date') return toDay(typeof v === 'string' ? v.trim().replace(TIME, '') : v) ?? cellText(v);

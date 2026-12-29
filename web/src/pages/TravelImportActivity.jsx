@@ -45,7 +45,7 @@ export default function TravelImportActivity() {
             {entry.lines?.length > 0 && (
               <details>
                 <summary>Show the trips</summary>
-                <ol>
+                <ol style={{ margin: '6px 0 0', paddingLeft: 24 }}>
                   {entry.lines.map((line) => (
                     <li key={`${line.booking}-${line.row}`}>
                       Row {line.row}: {line.text}
