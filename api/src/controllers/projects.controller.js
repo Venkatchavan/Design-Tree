@@ -31,6 +31,7 @@ import { allocationOptions } from '../utils/allocationOptions.js';
 import { isSuperRole } from '../config/roles.js';
 import { buildDirectory } from '../utils/projectDirectory.js';
 import { SpocAllocation } from '../models/SpocAllocation.js';
+import { syncLeadSpocs } from '../utils/leadSpoc.js';
 import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
 
 async function projectVisible(user, id) {
@@ -986,6 +987,7 @@ export async function activateProject(req, res, next) {
           services: parsed.data.services ?? project.services ?? [],
           status: 'Approved',
           createdBy: req.user.id,
+          $unset: { fromTeamLead: 1 },
         },
         { upsert: true, new: true, returnDocument: 'after', runValidators: true },
       );
@@ -1036,6 +1038,8 @@ export async function activateProject(req, res, next) {
     };
     await project.save();
     if (teamLeadIds.length || priorLeadIds.length) await syncProjectLeadTeams(project, req.user?.id);
+    // 29 Dec 2026: a TD / ATD / TL given a single MEPF service also has the project on the SPOC dashboard.
+    await syncLeadSpocs(project, req.user.id);
 
     try {
       // 03 Dec 2026: TD → SPOC allocation notifies only the allocated SPOC (no

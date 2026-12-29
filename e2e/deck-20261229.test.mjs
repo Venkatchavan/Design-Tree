@@ -95,3 +95,41 @@ test('p5: a login changes its own password; the old one stops working and old se
   assert.equal((await change({ email, currentPassword: next, newPassword: 'another-pass-29' })).status, 401, 'a deactivated login cannot');
   await f.models.User.updateOne({ _id: user }, { $set: { isActive: true } });
 });
+
+// ---- p6: a single-service MEPF assignment shows on the person's SPOC dashboard ------------------
+const spocProjects = async (who) => (await call(who, '/api/projects?limit=200', 'GET', undefined, SPOC)).data.items.map((p) => String(p._id));
+const marks = (p) => f.models.SpocAllocation.find({ project: p._id }).lean();
+test('p6: an ELE project Santosh opens for an ATD shows on the SPOC dashboard, opens there, and follows a change', async () => {
+  const p = await fresh('ELE6'); const other = await fresh('ELE7'); const key = String(p._id);
+  const path = `/api/projects/${p._id}/activate`;
+  assert.deepEqual(await spocProjects('azhar'), []);
+  assert.equal((await call('santosh', path, 'POST', { service: 'ELE', teamLeads: [people.azhar, people.eleEng] })).status, 200);
+  assert.deepEqual(await spocProjects('azhar'), [key]);
+  const mine = (await call('azhar', '/api/spoc/allocations/mine', 'GET', undefined, SPOC)).data.items;
+  assert.equal(mine.length, 1);
+  assert.deepEqual(mine[0].services, ['ELE']);
+  assert.equal((await call('azhar', `/api/projects/${key}`, 'GET', undefined, SPOC)).status, 200);
+  assert.equal((await call('azhar', `/api/projects/${other._id}`, 'GET', undefined, SPOC)).status, 404);
+  const saved = await f.models.Project.findById(key).lean();
+  assert.equal(saved.activation.noSpoc, true, 'the Team Lead assignment itself is unchanged');
+  assert.equal((await marks(p)).length, 1, 'an engineer picked as lead has no SPOC menu, so no SPOC project');
+  // The same person again on another service of MEPF, then someone else, then a real SPOC.
+  assert.equal((await call('santosh', path, 'POST', { service: 'MEP', teamLeads: [people.azhar] })).status, 200);
+  assert.deepEqual((await marks(p)).map((m) => [String(m.coordinator), m.services.join()]), [[people.azhar, 'MEP']]);
+  assert.equal((await call('santosh', path, 'POST', { service: 'PHE', teamLeads: [people.pheTl] })).status, 200);
+  assert.deepEqual(await spocProjects('azhar'), []);
+  assert.deepEqual(await spocProjects('pheTl'), [key]);
+  assert.equal((await call('santosh', path, 'POST', { coordinator: people.pheTl })).status, 200);
+  assert.deepEqual((await marks(p)).map((m) => [String(m.coordinator), m.fromTeamLead]), [[people.pheTl, undefined]], 'now an ordinary SPOC allocation');
+  assert.equal((await call('santosh', path, 'POST', { coordinator: people.spoc })).status, 200);
+  assert.deepEqual(await spocProjects('pheTl'), []);
+});
+test('p6: Structure and Peer Review assignments add nothing to the SPOC dashboard', async () => {
+  for (const [key, service, lead] of [['STR6', 'STR', people.strLead], ['PR6', 'MEP Peer Review', people.azhar]]) {
+    const p = await fresh(key);
+    const r = await call('santosh', `/api/projects/${p._id}/activate`, 'POST', { service, teamLeads: [lead] });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.deepEqual(await marks(p), [], service);
+  }
+  assert.deepEqual(await spocProjects('azhar'), []);
+});

@@ -47,6 +47,8 @@ const spocAllocationSchema = new mongoose.Schema(
       enum: ['Proposed', 'Approved'],
       default: 'Proposed',
     },
+    // 29 Dec 2026: made by a single-service Team Lead assignment (utils/leadSpoc.js) and removed with it.
+    fromTeamLead: { type: Boolean },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },
