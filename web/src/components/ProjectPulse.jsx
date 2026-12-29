@@ -4,12 +4,16 @@ import { employeesApi, projectsApi, workEntriesApi } from '../lib/api.js';
 import { billingApi } from '../lib/phase3Api.js';
 import { revisionsApi } from '../lib/workApi.js';
 import { departmentLabel } from '../lib/services.js';
+import EmptyState from './EmptyState.jsx';
+import Panel from './Panel.jsx';
+import StatusPill from './StatusPill.jsx';
+import Tabs from './Tabs.jsx';
 
 const PULSE_TABS = [
   { key: 'overview', label: 'Overview' },
-  { key: 'manhours', label: 'Man-Hours & Cost' },
+  { key: 'manhours', label: 'Man-hours & cost' },
   { key: 'timeline', label: 'Timeline' },
-  { key: 'delays', label: 'Delays & Changes' },
+  { key: 'delays', label: 'Delays & changes' },
 ];
 
 const DAY = 86400000;
@@ -71,28 +75,19 @@ const SERVICE_DEPT = {
 const deptOfService = (s) => SERVICE_DEPT[String(s ?? '').trim().toLowerCase()] ?? String(s ?? '').trim() ?? 'Unassigned';
 
 const REASON_CODES = [
-  { title: 'Normal Design Work', color: '#2a78d6', codes: ['Planned Design', 'Planned Drafting', 'Planned BIM', 'Planned QA/QC'] },
-  { title: 'Revision', color: '#1baf7a', codes: ['Client Revision', 'Architect Revision', 'Internal Revision', 'QA/QC Revision', 'Peer Review Revision', 'Site Revision'] },
-  { title: 'Delay', color: '#eda100', codes: ['Internal Delay', 'Client Delay', 'Architect Delay', 'Consultant Delay', 'Approval Delay', 'Information Pending'] },
-  { title: 'Rework', color: '#eb6834', codes: ['Design Error', 'Coordination Error', 'Documentation Error', 'QA/QC Observation', 'Peer Review Observation'] },
-  { title: 'Change', color: '#4a3aa7', codes: ['Scope Change', 'Client Requirement Change', 'Architect Requirement Change', 'Authority Requirement', 'Site Requirement'] },
+  { title: 'Normal design work', color: 'var(--blueprint)', codes: ['Planned Design', 'Planned Drafting', 'Planned BIM', 'Planned QA/QC'] },
+  { title: 'Revision', color: 'var(--forest)', codes: ['Client Revision', 'Architect Revision', 'Internal Revision', 'QA/QC Revision', 'Peer Review Revision', 'Site Revision'] },
+  { title: 'Delay', color: 'var(--amber)', codes: ['Internal Delay', 'Client Delay', 'Architect Delay', 'Consultant Delay', 'Approval Delay', 'Information Pending'] },
+  { title: 'Rework', color: 'var(--copper)', codes: ['Design Error', 'Coordination Error', 'Documentation Error', 'QA/QC Observation', 'Peer Review Observation'] },
+  { title: 'Change', color: 'var(--violet)', codes: ['Scope Change', 'Client Requirement Change', 'Architect Requirement Change', 'Authority Requirement', 'Site Requirement'] },
 ];
-
-function SectionHead({ num, title, cap }) {
-  return (
-    <div className="section-head">
-      <h2><span className="section-num">{num} </span>{title}</h2>
-      {cap && <div className="cap">{cap}</div>}
-    </div>
-  );
-}
 
 function Tile({ label, value, sub, tone }) {
   return (
-    <div className="kpi-tile">
-      <div className="lbl">{label}</div>
-      <div className="val tabular">{value}</div>
-      {sub != null && <div className={`sub${tone ? ` ${tone}` : ''}`}>{sub}</div>}
+    <div className="kpi-card">
+      <div className="kpi-label">{label}</div>
+      <div className="kpi-value plain">{value}</div>
+      {sub ? <div className={`dtp-sub${tone ? ` ${tone}` : ''}`}>{sub}</div> : null}
     </div>
   );
 }
@@ -525,567 +520,527 @@ export default function ProjectPulse({ filter = '' }) {
 
   const toggle = (k) => setExpanded((prev) => (prev === k ? null : k));
 
-  if (projectsQ.isLoading) return <div id="view-designtreepulse"><p className="note">Loading projects…</p></div>;
-  if (projectList.length === 0) return <div id="view-designtreepulse"><p className="note">No projects found.</p></div>;
+  if (projectsQ.isLoading) return <div id="view-designtreepulse"><EmptyState text="Loading projects…" /></div>;
+  if (projectList.length === 0) return <div id="view-designtreepulse"><EmptyState text="No projects found." /></div>;
+
+  const statusLabel = project.status === 'Completed' ? 'Completed' : isDelayed ? 'Delayed' : (project.status ?? '—');
+  const metaItems = [
+    ['Client', contacts.client?.company || contacts.client?.name || project.clientName || '—'],
+    ['Architect', contacts.architect?.company || contacts.architect?.name || '—'],
+    ['Location', [loc.city, loc.state].filter(Boolean).join(', ') || loc.label || '—'],
+    ['Project type', project.projectType || '—'],
+    ['Start date', fmtDate(project.startDate)],
+    ['Planned completion', fmtDate(plannedCompletion)],
+    ['Current expected', fmtDate(currentExpected)],
+    ['Actual completion', project.actualCompletion ? fmtDate(project.actualCompletion) : 'In progress'],
+  ];
+  const delayTotal = delayInfo.internal.days + delayInfo.external.days;
 
   return (
     <div id="view-designtreepulse">
-      <div className="topbar">
-        <div className="wordmark">
-          <span className="logo-mark">DT</span>
-          <h1>DesignTree Pulse</h1>
-          <span className="tagline">Project Cost &amp; Design Completion Performance</span>
+      <Panel
+        title="Project"
+        sub={`Data as of ${asOf}`}
+        actions={(
+          <div className="dtp-project-ctl">
+            <select
+              id="dtp-project-select"
+              className="filter-select"
+              aria-label="Project"
+              value={selectedId}
+              onChange={(e) => { setProjectId(e.target.value); setExpanded(null); }}
+            >
+              {projectList.map((p) => (
+                <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>
+                  {p.jobNumber ? `${p.jobNumber} — ` : ''}{p.name}
+                </option>
+              ))}
+            </select>
+            <StatusPill status={statusLabel} />
+          </div>
+        )}
+      >
+        <div className="dtp-meta">
+          {metaItems.map(([k, v]) => (
+            <div className="field" key={k}>
+              <div className="field-label">{k}</div>
+              <div className="field-value">{v}</div>
+            </div>
+          ))}
         </div>
-        <span className="asof">Data as of {asOf}</span>
-      </div>
-
-      <div className="project-bar">
-        <div className="project-bar-top">
-          <select
-            id="dtp-project-select"
-            value={selectedId}
-            onChange={(e) => { setProjectId(e.target.value); setExpanded(null); }}
-          >
-            {projectList.map((p) => (
-              <option key={String(p._id ?? p.id)} value={String(p._id ?? p.id)}>
-                {p.jobNumber ? `${p.jobNumber} — ` : ''}{p.name}
-              </option>
-            ))}
-          </select>
-          <span className="status-pill">
-            <span className="dot" style={{ background: isDelayed ? 'var(--status-critical)' : project.status === 'Completed' ? 'var(--status-good)' : 'var(--status-warning)' }} />
-            {project.status === 'Completed' ? 'Completed' : isDelayed ? 'Delayed' : (project.status ?? '—')}
-          </span>
-        </div>
-        <div className="meta-grid">
-          <div className="meta-item"><div className="k">Client</div><div className="v">{contacts.client?.company || contacts.client?.name || project.clientName || '—'}</div></div>
-          <div className="meta-item"><div className="k">Architect</div><div className="v">{contacts.architect?.company || contacts.architect?.name || '—'}</div></div>
-          <div className="meta-item"><div className="k">Location</div><div className="v">{[loc.city, loc.state].filter(Boolean).join(', ') || loc.label || '—'}</div></div>
-          <div className="meta-item"><div className="k">Project Type</div><div className="v">{project.projectType || '—'}</div></div>
-          <div className="meta-item"><div className="k">Start Date</div><div className="v">{fmtDate(project.startDate)}</div></div>
-          <div className="meta-item"><div className="k">Planned Completion</div><div className="v">{fmtDate(plannedCompletion)}</div></div>
-          <div className="meta-item"><div className="k">Current Expected</div><div className="v">{fmtDate(currentExpected)}</div></div>
-          <div className="meta-item"><div className="k">Actual Completion</div><div className="v">{project.actualCompletion ? fmtDate(project.actualCompletion) : 'In progress'}</div></div>
-        </div>
-      </div>
+      </Panel>
 
       {loading ? (
-        <p className="note">Loading project performance…</p>
+        <EmptyState text="Loading project performance…" />
       ) : loadError ? (
-        <p className="note">Could not load project data: {loadError.message}</p>
+        <div className="login-error" role="alert" style={{ display: 'block' }}>Could not load project data: {loadError.message}</div>
       ) : (
         <>
-          <div className="tabs" role="tablist">
-            {PULSE_TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                className="dtp-tab-btn"
-                aria-selected={tab === t.key}
-                onClick={() => setTab(t.key)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Tabs tabs={PULSE_TABS} active={tab} onChange={setTab} label="Project cost and performance" />
 
           {tab === 'overview' && (
-            <div className="dtp-panel">
-              <section>
-                <SectionHead num="1" title="Management Summary" cap="A one-glance health check on cost, schedule and the effort categories driving variance — aggregated from employee work records, the delay log and the revision log below." />
+            <>
+              <Panel title="Management summary" sub="Cost, schedule and the extra effort behind any variance, from work records, the delay log and the revision log.">
                 <div className="kpi-grid">
-                  <Tile label="Planned Cost" value="—" sub="No cost baseline tracked" />
-                  <Tile label="Actual Cost" value={inr(totals.totC)} />
-                  <Tile label="Cost Variance" value="—" sub="Needs a planned baseline" />
-                  <Tile label="Planned Hours" value="—" sub="No hours baseline tracked" />
-                  <Tile label="Actual Hours" value={`${Math.round(totals.totH).toLocaleString('en-IN')} hrs`} sub="" />
-                  <Tile label="Additional Hours" value={`+${Math.round((totals.revH + totals.rewH)).toLocaleString('en-IN')} hrs`} sub="Revision + rework" tone="up" />
-                  <Tile label="Total Revisions" value={revisions.length} />
-                  <Tile label="Total Rework Hours" value={`${Math.round(totals.rewH).toLocaleString('en-IN')} hrs`} />
-                  <Tile label="Client Waiting Days" value={`${delayInfo.external.days} days`} />
-                  <Tile label="Internal Delay Days" value={`${delayInfo.internal.days} days`} />
-                  <Tile label="External Delay Days" value={`${delayInfo.external.days} days`} />
-                  <Tile label="Additional Days (net)" value={`+${slip} days`} sub="vs. planned completion" tone={slip > 0 ? 'up' : undefined} />
+                  <Tile label="Planned cost" value="—" sub="No cost baseline tracked" />
+                  <Tile label="Actual cost" value={inr(totals.totC)} />
+                  <Tile label="Cost variance" value="—" sub="Needs a planned baseline" />
+                  <Tile label="Planned hours" value="—" sub="No hours baseline tracked" />
+                  <Tile label="Actual hours" value={`${Math.round(totals.totH).toLocaleString('en-IN')} hrs`} />
+                  <Tile label="Additional hours" value={`+${Math.round((totals.revH + totals.rewH)).toLocaleString('en-IN')} hrs`} sub="Revision + rework" tone="up" />
+                  <Tile label="Total revisions" value={revisions.length} />
+                  <Tile label="Total rework hours" value={`${Math.round(totals.rewH).toLocaleString('en-IN')} hrs`} />
+                  <Tile label="Client waiting days" value={`${delayInfo.external.days} days`} />
+                  <Tile label="Internal delay days" value={`${delayInfo.internal.days} days`} />
+                  <Tile label="External delay days" value={`${delayInfo.external.days} days`} />
+                  <Tile label="Additional days (net)" value={`+${slip} days`} sub="vs. planned completion" tone={slip > 0 ? 'up' : undefined} />
                 </div>
-                <p className="note">Planned cost / hours show — until a baseline is tracked; every other figure is live. <a className="btn-link" href="/work-progress">View daily log →</a></p>
-              </section>
+                <p className="page-sub dtp-note">Planned cost and hours show — until a baseline is tracked; every other figure is live. <a className="dtp-link" href="/work-progress">View daily log →</a></p>
+              </Panel>
 
-              <section>
-                <SectionHead num="2" title="Project Cost Summary" cap="Employee Cost = hours × that employee’s configured hourly rate. Project Labour Cost sums every employee’s cost — no manual entry, and no single blended rate." />
-                <div className="kpi-grid">
-                  <Tile label="Planned Man-Hours" value="—" sub="" />
-                  <Tile label="Actual Man-Hours" value={`${Math.round(totals.totH).toLocaleString('en-IN')} hrs`} sub="" />
-                  <Tile label="Remaining Man-Hours" value="—" sub="Needs a planned baseline" />
-                  <Tile label="Planned Labour Cost" value="—" sub="" />
-                  <Tile label="Actual Labour Cost" value={inr(totals.totC)} />
-                  <Tile label="Cost Variance %" value="—" sub="Needs a planned baseline" />
-                  <Tile label="Total Rework Hours" value={`${Math.round(totals.rewH).toLocaleString('en-IN')} hrs`} />
-                  <Tile label="Total Revision Hours" value={`${Math.round(totals.revH).toLocaleString('en-IN')} hrs`} />
-                  <Tile label="Total Delay Days" value={`${delayInfo.totalDays} days`} />
+              <Panel title="Project cost summary" sub="Employee cost is hours × that employee’s configured hourly rate. Labour cost sums every employee’s cost, with no manual entry and no blended rate.">
+                <div className="kpi-grid cols-3">
+                  <Tile label="Planned man-hours" value="—" />
+                  <Tile label="Actual man-hours" value={`${Math.round(totals.totH).toLocaleString('en-IN')} hrs`} />
+                  <Tile label="Remaining man-hours" value="—" sub="Needs a planned baseline" />
+                  <Tile label="Planned labour cost" value="—" />
+                  <Tile label="Actual labour cost" value={inr(totals.totC)} />
+                  <Tile label="Cost variance %" value="—" sub="Needs a planned baseline" />
+                  <Tile label="Total rework hours" value={`${Math.round(totals.rewH).toLocaleString('en-IN')} hrs`} />
+                  <Tile label="Total revision hours" value={`${Math.round(totals.revH).toLocaleString('en-IN')} hrs`} />
+                  <Tile label="Total delay days" value={`${delayInfo.totalDays} days`} />
                 </div>
-                <p className="note"><a className="btn-link" href="/work-progress">View daily log →</a></p>
-              </section>
+                <p className="page-sub dtp-note"><a className="dtp-link" href="/work-progress">View daily log →</a></p>
+              </Panel>
 
-              <section>
-                <SectionHead title="Quoted Fee & Margin" cap="Planned-vs-actual cost shows how the budget held up; this is the number that actually decides whether the project is profitable — what’s left of the quoted fee once real labour cost is netted out." />
-                <div className="kpi-grid">
-                  <Tile label="Quoted Fee" value={inr(quotedFee)} />
-                  <Tile label="Margin at Quote Time" value="—" sub="Needs a planned cost baseline" />
-                  <Tile label="Margin Remaining Now" value={inr(marginNow)} sub={quotedFee > 0 ? `${marginPct >= 0 ? '+' : ''}${marginPct.toFixed(1)}% of quote` : ''} tone={marginNow < 0 ? 'up' : 'down'} />
+              <Panel title="Quoted fee and margin" sub="What is left of the quoted fee once real labour cost is netted out.">
+                <div className="kpi-grid cols-3">
+                  <Tile label="Quoted fee" value={inr(quotedFee)} />
+                  <Tile label="Margin at quote time" value="—" sub="Needs a planned cost baseline" />
+                  <Tile label="Margin remaining now" value={inr(marginNow)} sub={quotedFee > 0 ? `${marginPct >= 0 ? '+' : ''}${marginPct.toFixed(1)}% of quote` : ''} tone={marginNow < 0 ? 'up' : 'down'} />
                 </div>
-                <div className="card margin-track-wrap">
-                  <div className="margin-legend">
-                    <span className="li"><span className="sw" style={{ background: 'var(--accent-1)' }} />Actual cost</span>
-                    <span className="li"><span className="sw" style={{ background: 'var(--text-primary)', width: 2 }} />Quoted fee</span>
+                <div className="margin-legend">
+                  <span className="li"><span className="sw" style={{ background: 'var(--blueprint)' }} />Actual cost</span>
+                  <span className="li"><span className="sw" style={{ background: 'var(--ink)', width: 2 }} />Quoted fee</span>
+                </div>
+                {quotedFee > 0 ? (
+                  <div className="margin-track">
+                    <div className="margin-actual" style={{ width: `${Math.min(100, (totals.totC / quotedFee) * 100)}%`, background: marginNow < 0 ? 'var(--rust)' : 'var(--blueprint)' }} />
+                    <div className="margin-quotemark" style={{ left: '100%' }} />
                   </div>
-                  {quotedFee > 0 ? (
-                    <div className="margin-track">
-                      <div className="margin-actual" style={{ width: `${Math.min(100, (totals.totC / quotedFee) * 100)}%`, background: marginNow < 0 ? 'var(--accent-8)' : 'var(--accent-1)' }} />
-                      <div className="margin-quotemark" style={{ left: '100%' }} />
-                    </div>
-                  ) : (
-                    <p className="note">No quoted fee set for this project.</p>
-                  )}
-                  <p className="note">{inr(marginNow)} of margin remaining on this project — {marginPct >= 0 ? '+' : ''}{marginPct.toFixed(1)}% of the {inr(quotedFee)} quoted fee.</p>
-                </div>
-              </section>
+                ) : (
+                  <EmptyState text="No quoted fee set for this project." />
+                )}
+                <p className="page-sub dtp-note">{inr(marginNow)} of margin remaining on this project — {marginPct >= 0 ? '+' : ''}{marginPct.toFixed(1)}% of the {inr(quotedFee)} quoted fee.</p>
+              </Panel>
 
-              <section>
-                <SectionHead num="11" title="Project Completion Variance" cap="How the expected finish date has moved since kickoff." />
-                <div className="card">
-                  {plannedCompletion ? (
-                    <div className="ctimeline">
-                      <div className="line" />
-                      <span className="pt" style={{ left: '8%', background: 'var(--accent-1)' }} />
-                      <span className="pt-label" style={{ left: '8%' }}>Planned</span>
-                      <span className="pt-date" style={{ left: '8%' }}>{fmtDate(plannedCompletion)}</span>
-                      <span className="pt" style={{ left: '88%', background: isDelayed ? 'var(--accent-8)' : 'var(--accent-1)' }} />
-                      <span className="pt-label" style={{ left: '88%' }}>Revised / Current Expected</span>
-                      <span className="pt-date" style={{ left: '88%' }}>{fmtDate(currentExpected)}</span>
-                    </div>
-                  ) : (
-                    <p className="note">No planned completion date set for this project.</p>
-                  )}
-                  <div className="kpi-grid">
-                    <Tile label="Planned Duration" value={plannedCompletion && project.startDate ? `${daysBetween(project.startDate, plannedCompletion) ?? '—'} days` : '—'} />
-                    <Tile label="Elapsed So Far" value={project.startDate ? `${daysBetween(project.startDate, new Date().toISOString()) ?? '—'} days` : '—'} />
-                    <Tile label="Additional Days" value={`+${slip} days`} tone={slip > 0 ? 'up' : undefined} />
-                    <Tile label="Change-Driven Delay Days" value={`${delayInfo.external.days} days`} />
+              <Panel title="Completion variance" sub="How the expected finish date has moved since kickoff.">
+                {plannedCompletion ? (
+                  <div className="ctimeline">
+                    <div className="line" />
+                    <span className="pt" style={{ left: '8%', background: 'var(--blueprint)' }} />
+                    <span className="pt-label" style={{ left: '8%' }}>Planned</span>
+                    <span className="pt-date" style={{ left: '8%' }}>{fmtDate(plannedCompletion)}</span>
+                    <span className="pt" style={{ left: '88%', background: isDelayed ? 'var(--rust)' : 'var(--blueprint)' }} />
+                    <span className="pt-label end" style={{ left: '88%' }}>Revised / current expected</span>
+                    <span className="pt-date end" style={{ left: '88%' }}>{fmtDate(currentExpected)}</span>
                   </div>
+                ) : (
+                  <EmptyState text="No planned completion date set for this project." />
+                )}
+                <div className="kpi-grid cols-4">
+                  <Tile label="Planned duration" value={plannedCompletion && project.startDate ? `${daysBetween(project.startDate, plannedCompletion) ?? '—'} days` : '—'} />
+                  <Tile label="Elapsed so far" value={project.startDate ? `${daysBetween(project.startDate, new Date().toISOString()) ?? '—'} days` : '—'} />
+                  <Tile label="Additional days" value={`+${slip} days`} tone={slip > 0 ? 'up' : undefined} />
+                  <Tile label="Change-driven delay days" value={`${delayInfo.external.days} days`} />
                 </div>
-              </section>
-            </div>
+              </Panel>
+            </>
           )}
 
           {tab === 'manhours' && (
-            <div className="dtp-panel">
-              <section>
-                <SectionHead num="3" title="Planned vs. Actual Man-Hours by Department" cap="Outline marks the planned budget; the solid bar is actual hours logged — a bar that overruns its outline is over budget." />
-                <div className="card">
-                  <div className="bbar-legend">
-                    <span className="li"><span className="sw planned" />Planned</span>
-                    <span className="li"><span className="sw actual" />Actual</span>
-                  </div>
-                  {deptAgg.length === 0 && <p className="note">No hours logged on this project yet.</p>}
-                  {deptAgg.map((d) => {
-                    const max = Math.max(1, ...deptAgg.map((x) => x.hrs));
-                    return (
-                      <div className="bbar-row" key={d.dept}>
-                        <span className="bbar-label">{d.dept}</span>
-                        <span className="bbar-track">
-                          <span className="bbar-actual" style={{ width: `${(d.hrs / max) * 100}%` }} />
-                        </span>
-                        <span className="bbar-meta tabular"><b>{Math.round(d.hrs)} hrs</b> actual · planned —</span>
-                      </div>
-                    );
-                  })}
-                  <p className="note">Department hour budgets are not tracked yet, so no planned outlines or variances can be shown — actuals are live from work entries.</p>
+            <>
+              <Panel title="Man-hours by department" sub="Actual hours logged per department; the outline marks the planned budget once one is tracked.">
+                <div className="bbar-legend">
+                  <span className="li"><span className="sw planned" />Planned</span>
+                  <span className="li"><span className="sw actual" />Actual</span>
                 </div>
-              </section>
+                {deptAgg.length === 0 && <EmptyState text="No hours logged on this project yet." />}
+                {deptAgg.map((d) => {
+                  const max = Math.max(1, ...deptAgg.map((x) => x.hrs));
+                  return (
+                    <div className="bbar-row" key={d.dept}>
+                      <span className="bbar-label">{d.dept}</span>
+                      <span className="bbar-track">
+                        <span className="bbar-actual" style={{ width: `${(d.hrs / max) * 100}%` }} />
+                      </span>
+                      <span className="bbar-meta"><b>{Math.round(d.hrs)} hrs</b> actual · planned —</span>
+                    </div>
+                  );
+                })}
+                <p className="page-sub dtp-note">Department hour budgets are not tracked yet, so no planned outlines or variances can be shown. Actuals are live from work entries.</p>
+              </Panel>
 
-              <section>
-                <SectionHead num="12" title="Department-Wise Cost & Delay" cap="Click a department to drill down into the employees behind its numbers." />
-                <div className="table-wrap">
-                  <table className="wide">
-                    <thead>
-                      <tr><th>Department</th><th className="num">Planned Hrs</th><th className="num">Actual Hrs</th><th className="num">Cost</th><th className="num">Rework Hrs</th><th className="num">Revisions</th><th className="num">Delay Days</th></tr>
-                    </thead>
-                    <tbody>
-                      {deptAgg.map((d) => {
-                        const key = `dept-${d.dept}`;
-                        const open = expanded === key;
-                        const people = empAgg.filter((p) => (departmentLabel(p.emp?.department) ?? 'Unassigned') === d.dept);
-                        return (
-                          <Fragment key={key}>
-                            <tr className="clickable" aria-expanded={open} onClick={() => toggle(key)}>
-                              <td><span className="chev">▸</span>{d.dept}</td>
-                              <td className="num">—</td>
-                              <td className="num tabular">{d.hrs}</td>
-                              <td className="num tabular">{inr(d.cost)}</td>
-                              <td className="num tabular">{d.rework}</td>
-                              <td className="num tabular">{d.revisions}</td>
-                              <td className="num tabular">{d.delayDays}</td>
-                            </tr>
-                            {open && (
-                              <tr key={`${key}-detail`} className="detail-row">
-                                <td colSpan={7}>
-                                  <div className="subtable">
-                                    <table>
-                                      <thead><tr><th>Employee</th><th className="num">Hours</th><th className="num">Cost</th></tr></thead>
+              <Panel title="Department-wise cost and delay" sub="Click a department to see the employees behind its numbers. Cost is always hours × each employee’s configured rate.">
+                {deptAgg.length === 0 ? <EmptyState text="No hours logged on this project yet." /> : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="data">
+                      <thead>
+                        <tr><th>Department</th><th>Planned hrs</th><th>Actual hrs</th><th>Cost</th><th>Rework hrs</th><th>Revisions</th><th>Delay days</th></tr>
+                      </thead>
+                      <tbody>
+                        {deptAgg.map((d) => {
+                          const key = `dept-${d.dept}`;
+                          const open = expanded === key;
+                          const people = empAgg.filter((p) => (departmentLabel(p.emp?.department) ?? 'Unassigned') === d.dept);
+                          return (
+                            <Fragment key={key}>
+                              <tr className="row-click" aria-expanded={open} onClick={() => toggle(key)}>
+                                <td><span className="chev">▸</span>{d.dept}</td>
+                                <td className="mono">—</td>
+                                <td className="mono">{d.hrs}</td>
+                                <td className="mono">{inr(d.cost)}</td>
+                                <td className="mono">{d.rework}</td>
+                                <td className="mono">{d.revisions}</td>
+                                <td className="mono">{d.delayDays}</td>
+                              </tr>
+                              {open && (
+                                <tr key={`${key}-detail`} className="dtp-detail">
+                                  <td colSpan={7}>
+                                    <table className="data">
+                                      <thead><tr><th>Employee</th><th>Hours</th><th>Cost</th></tr></thead>
                                       <tbody>
                                         {people.map((p) => (
                                           <tr key={idOf(p.emp?._id ?? p.emp)}>
                                             <td>{empDisplay(p.emp)} · {p.emp?.designation ?? '—'}</td>
-                                            <td className="num tabular">{p.total}</td>
-                                            <td className="num tabular">{inr(p.cost)}</td>
+                                            <td className="mono">{p.total}</td>
+                                            <td className="mono">{inr(p.cost)}</td>
                                           </tr>
                                         ))}
                                       </tbody>
                                     </table>
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
-                          </Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="note">Cost is never entered manually — it is always Hours × each employee’s configured rate, summed up from Department → Employee.</p>
-              </section>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Panel>
 
-              <section>
-                <SectionHead num="10" title="Cost Impact of Delays" cap={`Planned labour cost of — grew to ${inr(totals.totC)} — broken down below by the category of additional effort that caused it.`} />
+              <Panel title="Cost impact of delays" sub={`Planned labour cost of — grew to ${inr(totals.totC)}, split by the kind of additional effort that caused it.`}>
                 <div className="kpi-grid">
-                  <Tile label="Internal Rework" value={inr(totals.rewC)} sub={`${Math.round(totals.rewH)} hrs`} />
-                  <Tile label="Client Changes" value={inr(changeAgg.Client.hrs * totals.avgRate)} sub={`${Math.round(changeAgg.Client.hrs)} hrs`} />
-                  <Tile label="Architect Changes" value={inr(changeAgg.Architect.hrs * totals.avgRate)} sub={`${Math.round(changeAgg.Architect.hrs)} hrs`} />
+                  <Tile label="Internal rework" value={inr(totals.rewC)} sub={`${Math.round(totals.rewH)} hrs`} />
+                  <Tile label="Client changes" value={inr(changeAgg.Client.hrs * totals.avgRate)} sub={`${Math.round(changeAgg.Client.hrs)} hrs`} />
+                  <Tile label="Architect changes" value={inr(changeAgg.Architect.hrs * totals.avgRate)} sub={`${Math.round(changeAgg.Architect.hrs)} hrs`} />
                   <Tile label="Coordination" value={inr(Math.max(0, totals.revC - (changeAgg.Client.hrs + changeAgg.Architect.hrs) * totals.avgRate))} sub="Other revision effort" />
-                  <Tile label="QA/QC Rework" value={inr((deptAgg.find((d) => d.dept === 'QA/QC')?.rework ?? 0) * totals.avgRate)} sub={`${deptAgg.find((d) => d.dept === 'QA/QC')?.rework ?? 0} hrs`} />
-                  <Tile label="Total Additional Cost" value={inr(totals.revC + totals.rewC)} sub="Revision + rework" />
-                  <Tile label="Total Actual Labour Cost" value={inr(totals.totC)} />
+                  <Tile label="QA/QC rework" value={inr((deptAgg.find((d) => d.dept === 'QA/QC')?.rework ?? 0) * totals.avgRate)} sub={`${deptAgg.find((d) => d.dept === 'QA/QC')?.rework ?? 0} hrs`} />
+                  <Tile label="Total additional cost" value={inr(totals.revC + totals.rewC)} sub="Revision + rework" />
+                  <Tile label="Total actual labour cost" value={inr(totals.totC)} />
                 </div>
-              </section>
-            </div>
+              </Panel>
+            </>
           )}
 
           {tab === 'timeline' && (
-            <div className="dtp-panel">
-              <section>
-                <SectionHead num="4" title="Design Process / Stage-Wise Performance" cap="Every tracked stage, planned against actual." />
-                <div className="card">
-                  <div className="bbar-legend">
-                    <span className="li"><span className="sw planned" />Planned window</span>
-                    <span className="li"><span className="sw actual" />Actual — on time</span>
-                    <span className="li"><span className="sw" style={{ background: 'var(--accent-2)' }} />Actual — delayed</span>
-                    <span className="li"><span className="sw" style={{ background: 'var(--accent-4)' }} />In progress</span>
-                    <span className="li"><span className="sw" style={{ background: 'var(--accent-8)', width: 2 }} />Today</span>
-                  </div>
-                  {!gantt && <p className="note">No stage windows tracked for this project yet.</p>}
-                  {gantt && (
-                    <div className="gantt-wrap">
-                      <div className="gantt-inner">
-                        <div className="gantt-scale">
-                          {gantt.months.map((m) => (
-                            <span key={m.iso} style={{ left: `${gantt.pos(m.iso) ?? 0}%` }}>{m.label}</span>
-                          ))}
-                        </div>
-                        <div className="gantt">
-                          {stagePerf.map((s) => {
-                            const p0 = gantt.pos(s.plannedStart);
-                            const p1 = gantt.pos(s.plannedEnd);
-                            const a0 = gantt.pos(s.actualStart);
-                            const a1 = gantt.pos(s.actualEnd ?? gantt.today);
-                            const cls = s.status === 'Completed' ? (s.delay > 0 ? 'late' : 'ontime') : 'progress';
-                            return (
-                              <div className="gantt-row" key={s.stage}>
-                                <div className="gantt-rowlabel">
-                                  <div className="abbr">{s.stage}</div>
-                                  <div className="full">{s.services.join(', ') || '—'}</div>
-                                </div>
-                                <div className="gantt-track">
-                                  {p0 != null && p1 != null && (
-                                    <div className="gantt-planned" style={{ left: `${p0}%`, width: `${Math.max(1, p1 - p0)}%` }} />
-                                  )}
-                                  {a0 != null && a1 != null ? (
-                                    <div className={`gantt-actual ${cls}`} style={{ left: `${a0}%`, width: `${Math.max(1.5, a1 - a0)}%` }} />
-                                  ) : (
-                                    <span className="gantt-notstarted" style={{ left: '2%' }}>not started</span>
-                                  )}
-                                  <div className="gantt-today" style={{ left: `${gantt.pos(gantt.today) ?? 100}%` }} />
-                                </div>
-                                <div className="gantt-delta tabular">
-                                  {s.status === 'In progress' ? 'in progress' : s.delay > 0 ? `+${s.delay}d` : s.status === 'Completed' ? 'on time' : 'pending'}
-                                </div>
+            <>
+              <Panel title="Stage-wise performance" sub="Every tracked stage, planned against actual. Scroll sideways to see the full timeline.">
+                <div className="bbar-legend">
+                  <span className="li"><span className="sw planned" />Planned window</span>
+                  <span className="li"><span className="sw actual" />Actual — on time</span>
+                  <span className="li"><span className="sw" style={{ background: 'var(--copper)' }} />Actual — delayed</span>
+                  <span className="li"><span className="sw" style={{ background: 'var(--amber)' }} />In progress</span>
+                  <span className="li"><span className="sw" style={{ background: 'var(--rust)', width: 2 }} />Today</span>
+                </div>
+                {!gantt && <EmptyState text="No stage windows tracked for this project yet." />}
+                {gantt && (
+                  <div className="gantt-wrap">
+                    <div className="gantt-inner">
+                      <div className="gantt-scale">
+                        {gantt.months.map((m) => (
+                          <span key={m.iso} style={{ left: `${gantt.pos(m.iso) ?? 0}%` }}>{m.label}</span>
+                        ))}
+                      </div>
+                      <div className="gantt">
+                        {stagePerf.map((s) => {
+                          const p0 = gantt.pos(s.plannedStart);
+                          const p1 = gantt.pos(s.plannedEnd);
+                          const a0 = gantt.pos(s.actualStart);
+                          const a1 = gantt.pos(s.actualEnd ?? gantt.today);
+                          const cls = s.status === 'Completed' ? (s.delay > 0 ? 'late' : 'ontime') : 'progress';
+                          return (
+                            <div className="gantt-row" key={s.stage}>
+                              <div className="gantt-rowlabel">
+                                <div className="abbr">{s.stage}</div>
+                                <div className="full">{s.services.join(', ') || '—'}</div>
                               </div>
-                            );
-                          })}
-                        </div>
+                              <div className="gantt-track">
+                                {p0 != null && p1 != null && (
+                                  <div className="gantt-planned" style={{ left: `${p0}%`, width: `${Math.max(1, p1 - p0)}%` }} />
+                                )}
+                                {a0 != null && a1 != null ? (
+                                  <div className={`gantt-actual ${cls}`} style={{ left: `${a0}%`, width: `${Math.max(1.5, a1 - a0)}%` }} />
+                                ) : (
+                                  <span className="gantt-notstarted" style={{ left: '2%' }}>not started</span>
+                                )}
+                                <div className="gantt-today" style={{ left: `${gantt.pos(gantt.today) ?? 100}%` }} />
+                              </div>
+                              <div className="gantt-delta">
+                                {s.status === 'In progress' ? 'in progress' : s.delay > 0 ? `+${s.delay}d` : s.status === 'Completed' ? 'on time' : 'pending'}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                  )}
-                  <p className="note">Scroll horizontally to see the full timeline.</p>
-                </div>
-              </section>
+                  </div>
+                )}
+              </Panel>
 
-              <section>
-                <SectionHead title="Stage Detail" cap="Hours, cost, revisions and rework logged against each stage of the workflow." />
-                <div className="table-wrap">
-                  <table className="wide">
-                    <thead>
-                      <tr><th>Stage</th><th>Planned Window</th><th>Actual Window</th><th className="num">Delay</th><th>Delay Reason</th><th>Billing Status</th></tr>
-                    </thead>
-                    <tbody>
-                      {stagePerf.map((s) => (
-                        <tr key={s.stage}>
-                          <td><b>{s.stage}</b><br /><span className="note">{s.services.join(', ') || '—'}</span></td>
-                          <td className="tabular">{s.plannedStart || s.plannedEnd ? `${fmtShort(s.plannedStart)} – ${fmtShort(s.plannedEnd)}` : '—'}</td>
-                          <td className="tabular">{s.actualStart || s.actualEnd ? `${fmtShort(s.actualStart)} – ${s.status === 'In progress' ? 'ongoing' : fmtShort(s.actualEnd)}` : '—'}</td>
-                          <td className="num tabular">{s.delay > 0 ? `+${s.delay}d` : s.status === 'In progress' ? '—' : '—'}</td>
-                          <td>{s.reason}</td>
-                          <td>{s.billing}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            </div>
+              <Panel title="Stage detail" sub="Planned and actual windows, delay and billing status for each stage of the workflow.">
+                {stagePerf.length === 0 ? <EmptyState text="No stages tracked for this project yet." /> : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="data">
+                      <thead>
+                        <tr><th>Stage</th><th>Planned window</th><th>Actual window</th><th>Delay</th><th>Delay reason</th><th>Billing status</th></tr>
+                      </thead>
+                      <tbody>
+                        {stagePerf.map((s) => (
+                          <tr key={s.stage}>
+                            <td><div className="proj-name">{s.stage}</div><div className="proj-code">{s.services.join(', ') || '—'}</div></td>
+                            <td className="mono">{s.plannedStart || s.plannedEnd ? `${fmtShort(s.plannedStart)} – ${fmtShort(s.plannedEnd)}` : '—'}</td>
+                            <td className="mono">{s.actualStart || s.actualEnd ? `${fmtShort(s.actualStart)} – ${s.status === 'In progress' ? 'ongoing' : fmtShort(s.actualEnd)}` : '—'}</td>
+                            <td className="mono">{s.delay > 0 ? `+${s.delay}d` : s.status === 'In progress' ? '—' : '—'}</td>
+                            <td>{s.reason}</td>
+                            <td>{s.billing}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Panel>
+            </>
           )}
 
           {tab === 'delays' && (
-            <div className="dtp-panel">
-              <section>
-                <SectionHead num="9" title="Internal vs. External Delay" cap="The full slip is never just “delayed” — every day is attributed to a documented internal or external cause." />
-                <div className="two-col">
-                  <div className="compare-card">
-                    <div className="head"><span className="swatch" style={{ background: 'var(--accent-1)' }} /><h3>Internal Delay</h3></div>
-                    <div className="rows">
-                      <div className="lbl">Total Days</div><div className="v tabular">{delayInfo.internal.days}d</div>
-                      <div className="lbl">Total Hours</div><div className="v tabular">{delayInfo.internal.hrs} hrs</div>
-                      <div className="lbl">Cost Impact</div><div className="v tabular">{inr(delayInfo.internal.cost)}</div>
-                      <div className="lbl">Events</div><div className="v tabular">{delayInfo.internal.events}</div>
-                    </div>
-                  </div>
-                  <div className="compare-card">
-                    <div className="head"><span className="swatch" style={{ background: 'var(--accent-2)' }} /><h3>External Delay</h3></div>
-                    <div className="rows">
-                      <div className="lbl">Total Days</div><div className="v tabular">{delayInfo.external.days}d</div>
-                      <div className="lbl">Total Hours</div><div className="v tabular">{delayInfo.external.hrs} hrs</div>
-                      <div className="lbl">Cost Impact</div><div className="v tabular">{inr(delayInfo.external.cost)}</div>
-                      <div className="lbl">Events</div><div className="v tabular">{delayInfo.external.events}</div>
-                    </div>
-                  </div>
+            <>
+              <Panel title="Internal vs external delay" sub="Every day of slip is attributed to a documented internal or external cause. Delay hours are the rework (internal) and revision (external) hours logged against the delayed stages, costed at the rates of the people who logged them.">
+                <div className="section-label">Internal delay</div>
+                <div className="kpi-grid">
+                  <Tile label="Total days" value={`${delayInfo.internal.days}d`} />
+                  <Tile label="Total hours" value={`${delayInfo.internal.hrs} hrs`} />
+                  <Tile label="Cost impact" value={inr(delayInfo.internal.cost)} />
+                  <Tile label="Events" value={delayInfo.internal.events} />
                 </div>
-                {(delayInfo.internal.days + delayInfo.external.days) > 0 && (
+                <div className="section-label">External delay</div>
+                <div className="kpi-grid">
+                  <Tile label="Total days" value={`${delayInfo.external.days}d`} />
+                  <Tile label="Total hours" value={`${delayInfo.external.hrs} hrs`} />
+                  <Tile label="Cost impact" value={inr(delayInfo.external.cost)} />
+                  <Tile label="Events" value={delayInfo.external.events} />
+                </div>
+                {delayTotal > 0 && (
                   <>
                     <div className="stackbar">
-                      <div style={{ width: `${(delayInfo.internal.days / (delayInfo.internal.days + delayInfo.external.days)) * 100}%`, background: 'var(--accent-1)' }} />
-                      <div style={{ width: `${(delayInfo.external.days / (delayInfo.internal.days + delayInfo.external.days)) * 100}%`, background: 'var(--accent-2)' }} />
+                      <div style={{ width: `${(delayInfo.internal.days / delayTotal) * 100}%`, background: 'var(--blueprint)' }} />
+                      <div style={{ width: `${(delayInfo.external.days / delayTotal) * 100}%`, background: 'var(--copper)' }} />
                     </div>
                     <div className="stackbar-legend">
-                      <span>Internal: {delayInfo.internal.days} days ({Math.round((delayInfo.internal.days / (delayInfo.internal.days + delayInfo.external.days)) * 100)}%)</span>
-                      <span>External: {delayInfo.external.days} days ({Math.round((delayInfo.external.days / (delayInfo.internal.days + delayInfo.external.days)) * 100)}%)</span>
+                      <span className="li"><span className="sw" style={{ background: 'var(--blueprint)' }} />Internal: {delayInfo.internal.days} days ({Math.round((delayInfo.internal.days / delayTotal) * 100)}%)</span>
+                      <span className="li"><span className="sw" style={{ background: 'var(--copper)' }} />External: {delayInfo.external.days} days ({Math.round((delayInfo.external.days / delayTotal) * 100)}%)</span>
                     </div>
                   </>
                 )}
-                <p className="note">Delay hours are the rework (internal) and revision (external) hours logged against the delayed stages; cost is hours × the rates of the people who logged them.</p>
-              </section>
+              </Panel>
 
-              <section>
-                <SectionHead num="5" title="Delay Analysis Log" cap="Every delay is tied to a project → stage → date → reason → hours → cost. Click a row for the full record." />
-                <div className="table-wrap">
-                  <table className="wide">
-                    <thead>
-                      <tr><th>Date</th><th>Stage</th><th>Dept.</th><th>Type</th><th>Reason</th><th className="num">Days</th><th className="num">Hours</th><th className="num">Cost Impact</th></tr>
-                    </thead>
-                    <tbody>
-                      {delayInfo.rows.map((r, i) => {
-                        const key = `delay-${i}`;
-                        const open = expanded === key;
-                        return (
-                          <Fragment key={key}>
-                            <tr className="clickable" aria-expanded={open} onClick={() => toggle(key)}>
-                              <td className="tabular">{fmtShort(r.date)}</td>
-                              <td>{r.stage}</td>
-                              <td>{r.dept}</td>
-                              <td><span className={`badge ${r.external ? 'external' : 'internal'}`}><span className="dot" />{r.external ? 'External' : 'Internal'}</span></td>
-                              <td>{r.reason}</td>
-                              <td className="num tabular">{r.days}</td>
-                              <td className="num tabular">{r.hrs}</td>
-                              <td className="num tabular">{inr(r.cost)}</td>
-                            </tr>
-                            {open && (
-                              <tr key={`${key}-detail`} className="detail-row">
-                                <td colSpan={8}>
-                                  <div className="detail-grid">
-                                    <div><div className="k">Service</div><div className="v">{r.service}</div></div>
-                                    <div><div className="k">Type</div><div className="v">{r.external ? 'External' : 'Internal'}</div></div>
-                                    <div><div className="k">Reason</div><div className="v">{r.reason}</div></div>
-                                    <div><div className="k">Days</div><div className="v tabular">{r.days}</div></div>
-                                    <div><div className="k">Hours</div><div className="v tabular">{r.hrs}</div></div>
-                                    <div><div className="k">Cost impact</div><div className="v tabular">{inr(r.cost)}</div></div>
-                                  </div>
-                                </td>
+              <Panel title="Delay analysis log" sub="Every delay is tied to a stage, date, reason, hours and cost. Click a row for the full record.">
+                {delayInfo.rows.length === 0 ? <EmptyState text="No delayed stages on this project." /> : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="data">
+                      <thead>
+                        <tr><th>Date</th><th>Stage</th><th>Dept.</th><th>Type</th><th>Reason</th><th>Days</th><th>Hours</th><th>Cost impact</th></tr>
+                      </thead>
+                      <tbody>
+                        {delayInfo.rows.map((r, i) => {
+                          const key = `delay-${i}`;
+                          const open = expanded === key;
+                          return (
+                            <Fragment key={key}>
+                              <tr className="row-click" aria-expanded={open} onClick={() => toggle(key)}>
+                                <td className="mono">{fmtShort(r.date)}</td>
+                                <td>{r.stage}</td>
+                                <td>{r.dept}</td>
+                                <td><StatusPill tone={r.external ? 'amber' : 'neutral'}>{r.external ? 'External' : 'Internal'}</StatusPill></td>
+                                <td>{r.reason}</td>
+                                <td className="mono">{r.days}</td>
+                                <td className="mono">{r.hrs}</td>
+                                <td className="mono">{inr(r.cost)}</td>
                               </tr>
-                            )}
-                          </Fragment>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                {delayInfo.rows.length === 0 && <p className="note">No delayed stages on this project.</p>}
-              </section>
-
-              <section>
-                <SectionHead title="Delay Days by Reason" cap="Ranked from the log above — the longest bars are where a recurring process fix would pay off most." />
-                <div className="card">
-                  {reasonDays.length === 0 && <p className="note">No delays logged.</p>}
-                  {reasonDays.map((r) => {
-                    const max = Math.max(1, ...reasonDays.map((x) => x.days));
-                    return (
-                      <div className="rbar-row" key={r.reason}>
-                        <span className="rbar-label">{r.reason}</span>
-                        <span className="rbar-track"><span className="rbar-fill" style={{ width: `${(r.days / max) * 100}%` }} /></span>
-                        <span className="rbar-val tabular">{r.days}d</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-
-              <section>
-                <SectionHead num="6" title="Revision & Rework Analysis" cap="Revision Cost = Revision Hours × the average hourly rate of the department that did the work." />
-                <div className="table-wrap">
-                  <table className="wide">
-                    <thead>
-                      <tr><th>Date</th><th>Stage</th><th>Drawing</th><th>Reason</th><th className="num">Hours</th></tr>
-                    </thead>
-                    <tbody>
-                      {revAnalysis.rows.map((r, i) => (
-                        <tr key={i}>
-                          <td className="tabular">{fmtShort(r.date)}</td>
-                          <td>{r.stage}</td>
-                          <td className="mono">{r.drawing}</td>
-                          <td>{r.reason}</td>
-                          <td className="num tabular">{r.hrs || '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {revAnalysis.rows.length === 0 && <p className="note">No revisions logged on this project.</p>}
-                <div className="card" style={{ marginTop: 12 }}>
-                  <div className="section-head"><h2>Revision Hours by Stage</h2></div>
-                  {revAnalysis.byStage.map((s) => {
-                    const max = Math.max(1, ...revAnalysis.byStage.map((x) => x.hrs));
-                    return (
-                      <div className="rbar-row" key={s.stage}>
-                        <span className="rbar-label">{s.stage}</span>
-                        <span className="rbar-track"><span className="rbar-fill" style={{ width: `${(s.hrs / max) * 100}%` }} /></span>
-                        <span className="rbar-val tabular">{s.hrs}h</span>
-                      </div>
-                    );
-                  })}
-                  <div className="kpi-grid" style={{ marginTop: 12 }}>
-                    <Tile label="Total Revisions" value={revisions.length} />
-                    <Tile label="Revision Hours" value={`${revAnalysis.totHrs} hrs`} />
-                    <Tile label="Revision Cost" value={inr(revAnalysis.cost)} />
+                              {open && (
+                                <tr key={`${key}-detail`} className="dtp-detail">
+                                  <td colSpan={8}>
+                                    <div className="dtp-meta">
+                                      {[
+                                        ['Service', r.service],
+                                        ['Type', r.external ? 'External' : 'Internal'],
+                                        ['Reason', r.reason],
+                                        ['Days', r.days],
+                                        ['Hours', r.hrs],
+                                        ['Cost impact', inr(r.cost)],
+                                      ].map(([k, v]) => (
+                                        <div className="field" key={k}>
+                                          <div className="field-label">{k}</div>
+                                          <div className="field-value">{v}</div>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
-              </section>
+                )}
+              </Panel>
 
-              <section>
-                <SectionHead num="8" title="Continuous Input / Change Impact" cap="Architect- and client-driven change requests, shown apart from normal design effort so the additional cost is never mistaken for underperformance." />
-                <div className="two-col">
-                  <div className="compare-card">
-                    <div className="head"><span className="swatch" style={{ background: 'var(--accent-7)' }} /><h3>Architect Changes</h3></div>
-                    <div className="rows">
-                      <div className="lbl">Requests</div><div className="v tabular">{changeAgg.Architect.req}</div>
-                      <div className="lbl">Additional Hours</div><div className="v tabular">{Math.round(changeAgg.Architect.hrs)} hrs</div>
-                      <div className="lbl">Additional Cost</div><div className="v tabular">{inr(changeAgg.Architect.hrs * totals.avgRate)}</div>
-                      <div className="lbl">Additional Days</div><div className="v tabular">—</div>
+              <Panel title="Delay days by reason" sub="Ranked from the log above. The longest bars are where a recurring process fix would pay off most.">
+                {reasonDays.length === 0 && <EmptyState text="No delays logged." />}
+                {reasonDays.map((r) => {
+                  const max = Math.max(1, ...reasonDays.map((x) => x.days));
+                  return (
+                    <div className="rbar-row" key={r.reason}>
+                      <span className="rbar-label">{r.reason}</span>
+                      <span className="rbar-track"><span className="rbar-fill" style={{ width: `${(r.days / max) * 100}%` }} /></span>
+                      <span className="rbar-val">{r.days}d</span>
                     </div>
+                  );
+                })}
+              </Panel>
+
+              <Panel title="Revision and rework analysis" sub="Revision cost is revision hours × the average hourly rate of the department that did the work.">
+                {revAnalysis.rows.length === 0 ? <EmptyState text="No revisions logged on this project." /> : (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="data">
+                      <thead>
+                        <tr><th>Date</th><th>Stage</th><th>Drawing</th><th>Reason</th><th>Hours</th></tr>
+                      </thead>
+                      <tbody>
+                        {revAnalysis.rows.map((r, i) => (
+                          <tr key={i}>
+                            <td className="mono">{fmtShort(r.date)}</td>
+                            <td>{r.stage}</td>
+                            <td className="mono">{r.drawing}</td>
+                            <td>{r.reason}</td>
+                            <td className="mono">{r.hrs || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  <div className="compare-card">
-                    <div className="head"><span className="swatch" style={{ background: 'var(--accent-2)' }} /><h3>Client Changes</h3></div>
-                    <div className="rows">
-                      <div className="lbl">Requests</div><div className="v tabular">{changeAgg.Client.req}</div>
-                      <div className="lbl">Additional Hours</div><div className="v tabular">{Math.round(changeAgg.Client.hrs)} hrs</div>
-                      <div className="lbl">Additional Cost</div><div className="v tabular">{inr(changeAgg.Client.hrs * totals.avgRate)}</div>
-                      <div className="lbl">Additional Days</div><div className="v tabular">—</div>
+                )}
+                <div className="section-label" style={{ marginTop: 20 }}>Revision hours by stage</div>
+                {revAnalysis.byStage.map((s) => {
+                  const max = Math.max(1, ...revAnalysis.byStage.map((x) => x.hrs));
+                  return (
+                    <div className="rbar-row" key={s.stage}>
+                      <span className="rbar-label">{s.stage}</span>
+                      <span className="rbar-track"><span className="rbar-fill" style={{ width: `${(s.hrs / max) * 100}%` }} /></span>
+                      <span className="rbar-val">{s.hrs}h</span>
                     </div>
-                  </div>
+                  );
+                })}
+                <div className="kpi-grid cols-3" style={{ marginTop: 16 }}>
+                  <Tile label="Total revisions" value={revisions.length} />
+                  <Tile label="Revision hours" value={`${revAnalysis.totHrs} hrs`} />
+                  <Tile label="Revision cost" value={inr(revAnalysis.cost)} />
                 </div>
-                <p className="note">Hours are revision-type work entries attributed to each class by drawing match, then by stage; days per change request are not tracked.</p>
-              </section>
-            </div>
+              </Panel>
+
+              <Panel title="Continuous input and change impact" sub="Architect- and client-driven change requests, shown apart from normal design effort so the additional cost is never mistaken for underperformance. Hours are revision-type work entries attributed to each class by drawing match, then by stage; days per change request are not tracked.">
+                <div className="section-label">Architect changes</div>
+                <div className="kpi-grid">
+                  <Tile label="Requests" value={changeAgg.Architect.req} />
+                  <Tile label="Additional hours" value={`${Math.round(changeAgg.Architect.hrs)} hrs`} />
+                  <Tile label="Additional cost" value={inr(changeAgg.Architect.hrs * totals.avgRate)} />
+                  <Tile label="Additional days" value="—" />
+                </div>
+                <div className="section-label">Client changes</div>
+                <div className="kpi-grid">
+                  <Tile label="Requests" value={changeAgg.Client.req} />
+                  <Tile label="Additional hours" value={`${Math.round(changeAgg.Client.hrs)} hrs`} />
+                  <Tile label="Additional cost" value={inr(changeAgg.Client.hrs * totals.avgRate)} />
+                  <Tile label="Additional days" value="—" />
+                </div>
+              </Panel>
+            </>
           )}
 
           {tab === 'people' && (
-            <div className="dtp-panel">
-              <section>
-                <SectionHead num="13" title="Employee / Role-Wise Project Cost" cap={`Every person’s cost is Hours Worked × their own configured hourly rate — computed automatically, never entered by the employee. “Share of Team” shows how the ${inr(totals.totC)} project labour cost is allotted across the ${empAgg.length} people who worked on it.`} />
-                <div className="card">
-                  <div className="section-head"><h2>Cost Allocation by Team Member</h2></div>
-                  {empAgg.map((p) => (
-                    <div className="rbar-row" key={idOf(p.emp?._id ?? p.emp)}>
-                      <span className="rbar-label">{empDisplay(p.emp)}</span>
-                      <span className="rbar-track"><span className="rbar-fill" style={{ width: `${totals.totC > 0 ? (p.cost / totals.totC) * 100 : 0}%` }} /></span>
-                      <span className="rbar-val tabular">{inr(p.cost)}</span>
-                    </div>
-                  ))}
-                  {empAgg.length === 0 && <p className="note">No hours logged on this project yet.</p>}
-                </div>
-                <div className="table-wrap" style={{ marginTop: 12 }}>
-                  <table className="wide">
-                    <thead>
-                      <tr><th>Employee</th><th>Role</th><th>Department</th><th className="num">Regular Hrs</th><th className="num">Revision Hrs</th><th className="num">Rework Hrs</th><th className="num">Total Hrs</th><th className="num">Labour Cost</th><th className="num">Share of Team</th></tr>
-                    </thead>
-                    <tbody>
-                      {empAgg.map((p) => (
-                        <tr key={idOf(p.emp?._id ?? p.emp)}>
-                          <td><b>{empDisplay(p.emp)}</b></td>
-                          <td>{p.emp?.designation ?? '—'}</td>
-                          <td>{departmentLabel(p.emp?.department) ?? 'Unassigned'}</td>
-                          <td className="num tabular">{Math.round(p.reg * 10) / 10}</td>
-                          <td className="num tabular">{Math.round(p.rev * 10) / 10}</td>
-                          <td className="num tabular">{Math.round(p.rew * 10) / 10}</td>
-                          <td className="num tabular">{p.total}</td>
-                          <td className="num tabular">{inr(p.cost)}<br /><span className="note">{p.total} hrs × {inr(p.rate)}/hr</span></td>
-                          <td className="num">
-                            <span className="share-cell">
-                              <span className="share-track"><span className="share-fill" style={{ width: `${Math.min(100, p.share)}%` }} /></span>
-                              <span className="share-pct tabular">{p.share.toFixed(1)}%</span>
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
+            <>
+              <Panel title="Employee-wise project cost" sub={`Every person’s cost is hours worked × their own configured hourly rate. Share of team shows how the ${inr(totals.totC)} labour cost is allotted across the ${empAgg.length} people who worked on it.`}>
+                <div className="section-label">Cost allocation by team member</div>
+                {empAgg.map((p) => (
+                  <div className="rbar-row" key={idOf(p.emp?._id ?? p.emp)}>
+                    <span className="rbar-label">{empDisplay(p.emp)}</span>
+                    <span className="rbar-track"><span className="rbar-fill" style={{ width: `${totals.totC > 0 ? (p.cost / totals.totC) * 100 : 0}%` }} /></span>
+                    <span className="rbar-val">{inr(p.cost)}</span>
+                  </div>
+                ))}
+                {empAgg.length === 0 && <EmptyState text="No hours logged on this project yet." />}
+                {empAgg.length > 0 && (
+                  <div style={{ overflowX: 'auto', marginTop: 16 }}>
+                    <table className="data">
+                      <thead>
+                        <tr><th>Employee</th><th>Role</th><th>Department</th><th>Regular hrs</th><th>Revision hrs</th><th>Rework hrs</th><th>Total hrs</th><th>Labour cost</th><th>Share of team</th></tr>
+                      </thead>
+                      <tbody>
+                        {empAgg.map((p) => (
+                          <tr key={idOf(p.emp?._id ?? p.emp)}>
+                            <td><div className="proj-name">{empDisplay(p.emp)}</div></td>
+                            <td>{p.emp?.designation ?? '—'}</td>
+                            <td>{departmentLabel(p.emp?.department) ?? 'Unassigned'}</td>
+                            <td className="mono">{Math.round(p.reg * 10) / 10}</td>
+                            <td className="mono">{Math.round(p.rev * 10) / 10}</td>
+                            <td className="mono">{Math.round(p.rew * 10) / 10}</td>
+                            <td className="mono">{p.total}</td>
+                            <td><div className="mono">{inr(p.cost)}</div><div className="proj-code">{p.total} hrs × {inr(p.rate)}/hr</div></td>
+                            <td>
+                              <span className="share-cell">
+                                <span className="share-track"><span className="share-fill" style={{ width: `${Math.min(100, p.share)}%` }} /></span>
+                                <span className="share-pct">{p.share.toFixed(1)}%</span>
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Panel>
 
-              <section>
-                <SectionHead num="15" title="Reason-Code Reference" cap="Every additional hour and every delay is logged against one of these firm-wide codes, so management can separate planned effort from additional effort at a glance." />
+              <Panel title="Reason-code reference" sub="Every additional hour and every delay is logged against one of these firm-wide codes, so planned effort can be told apart from additional effort at a glance.">
                 <div className="reason-grid">
                   {REASON_CODES.map((g) => (
                     <div className="reason-card" key={g.title}>
                       <div className="bar" style={{ background: g.color }} />
                       <div className="inner">
-                        <h4>{g.title}</h4>
+                        <div className="section-label">{g.title}</div>
                         <div className="chip-list">
-                          {g.codes.map((c) => <span className="chip" key={c}>{c}</span>)}
+                          {g.codes.map((c) => <span className="status-pill neutral" key={c}>{c}</span>)}
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
-              </section>
-            </div>
+              </Panel>
+            </>
           )}
         </>
       )}
