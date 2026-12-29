@@ -218,3 +218,46 @@ test('with a team_lead login on the same service, that person still leads and th
   assert.deepEqual(team.members.map((m) => String(m.employee)), [people.tdfire]);
   assert.ok((await call('tdfire', '/api/teams/mine')).data.items.some((t) => t.projects.some((x) => String(x._id) === String(p._id))));
 });
+
+// 29 Dec 2026: client - super user: a blank Emp ID must start with DT, not EMP (example DT-24-1333).
+const kolkataYY = (date) => String(Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric' }).format(date)) % 100).padStart(2, '0');
+const pad4 = (n) => String(n).padStart(4, '0');
+const dtNumbers = async () => (await f.models.Employee.find({ empId: /^DT-\d{2}-\d+$/ }).select('empId').lean()).map((e) => Number(e.empId.split('-')[2]));
+const highestDt = async () => Math.max(0, ...(await dtNumbers()));
+const newAuto = (key, extra = {}) => f.models.Employee.create({ firstName: `Auto ${key}`, lastName: 'Id', department: 'Structure', ...extra });
+
+test('blank Emp ID gets DT-<this year>-<highest + 1>, never EMP', async () => {
+  const expectedMax = await highestDt();
+  const e = await newAuto('plain');
+  assert.equal(e.empId, `DT-${kolkataYY(new Date())}-${pad4(expectedMax + 1)}`);
+  assert.doesNotMatch(e.empId, /^EMP-/);
+});
+
+test('the joining year, when given, sets the YY part', async () => {
+  const expectedMax = await highestDt();
+  const e = await newAuto('joined', { dateOfJoining: new Date('2024-06-10T00:00:00Z') });
+  assert.equal(e.empId, `DT-24-${pad4(expectedMax + 1)}`);
+});
+
+test('an entered Emp ID is kept (upper-cased) and not replaced', async () => {
+  const e = await newAuto('typed', { empId: 'dt-26-7777' });
+  assert.equal(e.empId, 'DT-26-7777');
+});
+
+test('DT-CON and DT_08 style ids do not move the running number', async () => {
+  await newAuto('con1', { empId: 'DT-CON-16' });
+  await newAuto('con2', { empId: 'DT_08-121' });
+  await newAuto('con3', { empId: 'DT-CON-99999' });
+  const expectedMax = await highestDt();
+  const e = await newAuto('after-con');
+  assert.equal(e.empId, `DT-${kolkataYY(new Date())}-${pad4(expectedMax + 1)}`);
+});
+
+test('five parallel creates get five different, consecutive DT ids', async () => {
+  const start = await highestDt();
+  const made = await Promise.all([1, 2, 3, 4, 5].map((i) => newAuto(`par${i}`)));
+  const ids = made.map((e) => e.empId);
+  assert.equal(new Set(ids).size, 5, ids.join(', '));
+  assert.ok(ids.every((id) => /^DT-\d{2}-\d{4}$/.test(id)), ids.join(', '));
+  assert.deepEqual(ids.map((id) => Number(id.split('-')[2])).sort((a, b) => a - b), [1, 2, 3, 4, 5].map((i) => start + i));
+});

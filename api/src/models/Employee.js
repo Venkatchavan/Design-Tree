@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { Counter } from './Counter.js';
 
 export const EMPLOYEE_STATUSES = ['Active', 'On Leave', 'Exited'];
 
@@ -78,10 +79,34 @@ const employeeSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Auto ids read DT-<YY>-<number>. YY is the joining year (else this year), both in
+// Asia/Kolkata. The running number is shared by all years and is taken from the
+// highest existing DT-YY-n id, so a new id never collides with an older one.
+const DT_EMP_ID = /^DT-\d{2}-(\d+)$/;
+const EMP_ID_COUNTER = 'employee-id';
+
+const kolkataYear = (date) =>
+  Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Kolkata', year: 'numeric' }).format(date));
+
+async function nextRunningNumber(Model) {
+  const existing = await Model.find({ empId: DT_EMP_ID }).select('empId').lean();
+  const highest = existing.reduce((max, row) => Math.max(max, Number(row.empId.match(DT_EMP_ID)[1])), 0);
+  // Raise the shared counter to the highest existing number, then take the next one
+  // atomically. Parallel saves each get their own number and never hit E11000.
+  await Counter.updateOne({ name: EMP_ID_COUNTER }, { $max: { seq: highest } }, { upsert: true });
+  const counter = await Counter.findOneAndUpdate(
+    { name: EMP_ID_COUNTER },
+    { $inc: { seq: 1 } },
+    { upsert: true, returnDocument: 'after' },
+  );
+  return counter.seq;
+}
+
 employeeSchema.pre('validate', async function autoEmpId() {
   if (!this.empId) {
-    const count = await this.constructor.countDocuments();
-    this.empId = `EMP-${String(count + 1).padStart(4, '0')}`;
+    const yy = kolkataYear(this.dateOfJoining ?? new Date()) % 100;
+    const number = await nextRunningNumber(this.constructor);
+    this.empId = `DT-${String(yy).padStart(2, '0')}-${String(number).padStart(4, '0')}`;
   } else {
     this.empId = this.empId.toUpperCase();
   }
