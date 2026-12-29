@@ -68,3 +68,30 @@ test('p2: the consolidated report has no travel column and names Administrative 
   assert.match(block, /\['O', 'Administrative Expenses'\]/);
   assert.doesNotMatch(block, /Travel|Overheads/);
 });
+
+// ---- p5: change password from the sign-in page -------------------------------------------------
+const change = (body) => call(null, '/api/auth/change-password', 'POST', body);
+test('p5: a login changes its own password; the old one stops working and old sessions end', async () => {
+  const { email, user } = f.cast.eleEng;
+  const old = f.password; const next = 'brand-new-pass-29';
+  assert.equal((await change({ email, currentPassword: 'wrong-pass', newPassword: next })).status, 401);
+  assert.equal((await change({ email: 'nobody@datum-test.example', currentPassword: old, newPassword: next })).status, 401);
+  assert.equal((await change({ email, currentPassword: old, newPassword: 'short' })).status, 400);
+  assert.equal((await change({ email, currentPassword: old, newPassword: old })).status, 400);
+  assert.equal((await change({ email, currentPassword: old, newPassword: next, role: 'superuser' })).status, 400, 'nothing else can be sent');
+  assert.equal((await signIn(email, old)).status, 200, 'refused attempts change nothing');
+  await new Promise((r) => setTimeout(r, 1100));
+  const done = await change({ email: email.toUpperCase(), currentPassword: old, newPassword: next });
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(done.raw.headers.get('set-cookie'), null, 'no session is opened');
+  assert.equal((await call('eleEng', '/api/auth/me')).status, 401, 'the earlier session has ended');
+  assert.equal((await signIn(email, old)).status, 401);
+  const again = await signIn(email, next);
+  assert.equal(again.status, 200);
+  cookies.eleEng = again.headers.get('set-cookie').split(';')[0];
+  assert.equal((await call('eleEng', '/api/auth/me')).status, 200, 'the new session works at once');
+  assert.equal((await call('engineer', '/api/auth/me')).status, 200, 'other logins are untouched');
+  await f.models.User.updateOne({ _id: user }, { $set: { isActive: false } });
+  assert.equal((await change({ email, currentPassword: next, newPassword: 'another-pass-29' })).status, 401, 'a deactivated login cannot');
+  await f.models.User.updateOne({ _id: user }, { $set: { isActive: true } });
+});

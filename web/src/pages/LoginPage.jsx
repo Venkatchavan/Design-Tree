@@ -5,6 +5,7 @@ import { loginApi } from '../lib/api.js';
 import { resetUserCache } from '../lib/session.js';
 import { attendanceApi } from '../lib/api.js';
 import Modal from '../components/Modal.jsx';
+import ChangePasswordDialog from '../components/ChangePasswordDialog.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
 import LoginScene from './LoginScene.jsx';
 import LoginEye from './LoginEye.jsx';
@@ -18,6 +19,8 @@ export default function LoginPage({ notice = '' }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [capsOn, setCapsOn] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [changed, setChanged] = useState(false);
   // Late sign-in (after 9:45 IST): reason prompt before entering the app.
   const [lateOpen, setLateOpen] = useState(false);
   const [lateReason, setLateReason] = useState('');
@@ -95,6 +98,8 @@ export default function LoginPage({ notice = '' }) {
                 <CircleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
                 <span>{errorMsg}</span>
               </div>
+            ) : changed ? (
+              <p className="login-sub" role="status">Password changed. Sign in with your new password.</p>
             ) : notice ? (
               <div className="login-error" id="login-error" role="alert" style={{ display: 'flex' }}>
                 <CircleAlert size={16} strokeWidth={1.9} aria-hidden="true" />
@@ -194,6 +199,9 @@ export default function LoginPage({ notice = '' }) {
               </div>
             </form>
             <p className="login-help">
+              <button type="button" className="login-change" onClick={() => setChanging(true)}>Change password</button>
+            </p>
+            <p className="login-help">
               Forgot your password? Ask HR or your administrator to reset it.
             </p>
             <p className="login-help login-help--note">
@@ -227,6 +235,19 @@ export default function LoginPage({ notice = '' }) {
           </div>
         </aside>
       </main>
+      {changing && (
+        <ChangePasswordDialog
+          email={email}
+          onClose={() => setChanging(false)}
+          onChanged={(address) => {
+            setChanging(false);
+            setChanged(true);
+            login.reset();
+            setEmail(address);
+            setPassword('');
+          }}
+        />
+      )}
       {lateOpen && (
         <Modal title="You signed in after 9:45" onClose={() => {}}>
           <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginBottom: 8 }}>

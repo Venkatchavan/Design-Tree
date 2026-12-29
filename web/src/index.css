@@ -7426,6 +7426,16 @@ input[type="file"]:disabled::file-selector-button {
     font-size: 12.5px;
     line-height: 1.55;
 }
+.login-screen .login-change {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #2563eb;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
 .login-screen .login-help--note {
     margin-top: 10px;
     padding-top: 14px;

@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { config } from '../config/config.js';
 import { User } from '../models/User.js';
 import { resolveDraftingRole } from '../utils/draftingRole.js';
-import { loginSchema } from '../validation/auth.schema.js';
+import { changePasswordSchema, loginSchema } from '../validation/auth.schema.js';
+import { forgetSessionUser } from '../middlewares/auth.js';
 import { OFFICE_ONLY, entryAllowed } from '../middlewares/entryAccess.js';
 import {
   ATTENDANCE_STANDARD_HOURS,
@@ -84,6 +85,32 @@ export async function login(req, res, next) {
     res.cookie(config.cookieName, token, cookieOptions(req));
     const attendance = await recordLogin(user._id, user.role, new Date());
     return res.status(200).json({ user: toPublicUser(user), attendance });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// 29 Dec 2026: POST /api/auth/change-password, from the sign-in page and open to every login. The current
+// password proves who it is, exactly like a sign-in; no session is opened and attendance is not touched.
+export async function changePassword(req, res, next) {
+  try {
+    const parsed = changePasswordSchema.safeParse(req.body ?? {});
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
+    const { email, currentPassword, newPassword } = parsed.data;
+    const user = await User.findOne({ email }).select('+passwordHash');
+    if (!user || !user.isActive || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      return res.status(401).json({ message: "That email and current password don't match our records. Try again." });
+    }
+    if (!entryAllowed(req.headers, user)) return res.status(403).json(OFFICE_ONLY);
+    if (newPassword === currentPassword) return res.status(400).json({ message: 'Choose a new password that is different from the current one.' });
+    // Sessions opened with the old password end. Whole seconds, because a token's issue time has no milliseconds.
+    const sessionsValidAfter = new Date(Math.floor(Date.now() / 1000) * 1000);
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    // The old hash is part of the filter, so a password reset by HR meanwhile is not overwritten.
+    const done = await User.updateOne({ _id: user._id, passwordHash: user.passwordHash }, { $set: { passwordHash, sessionsValidAfter } });
+    if (!done.modifiedCount) return res.status(409).json({ message: 'This password was just changed by someone else. Try again.' });
+    forgetSessionUser(user._id);
+    return res.status(200).json({ message: 'Password changed.' });
   } catch (err) {
     return next(err);
   }

@@ -42,6 +42,10 @@ export function loginApi({ email, password }) {
   });
 }
 
+export function changePasswordApi(body) {
+  return request('/api/auth/change-password', { method: 'POST', body: JSON.stringify(body) });
+}
+
 export function logoutApi(body) {
   return request('/api/auth/logout', {
     method: 'POST',
