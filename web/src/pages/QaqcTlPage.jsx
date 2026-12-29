@@ -9,7 +9,7 @@ import { ErrorLine, FollowUpBoard, Pill } from '../components/qaqc/QaqcCommon.js
 import { fmt } from '../components/qaqc/qaqcFormat.js';
 import TlAllocation from '../components/qaqc/TlAllocation.jsx';
 import TlObservations from '../components/qaqc/TlObservations.jsx';
-import { Performance, Reports } from '../components/qaqc/TlPerformance.jsx';
+import { Reports } from '../components/qaqc/TlPerformance.jsx';
 import { Approvals, Inspections, SiteVisits } from '../components/qaqc/TlVisits.jsx';
 import VisitDetail from '../components/qaqc/VisitDetail.jsx';
 import HeadReviewPanels from '../components/qaqc/HeadReviewPanels.jsx';
@@ -25,7 +25,7 @@ const ACCENT = {
 const TABS = [
   { key: 'overview', label: 'Overview' }, { key: 'allocation', label: 'Project allocation' }, { key: 'visits', label: 'Site visits' },
   { key: 'inspections', label: 'Inspections' }, { key: 'approvals', label: 'Approvals' }, { key: 'ncr', label: 'NCR management' },
-  { key: 'followups', label: 'Pending & follow-ups' }, { key: 'performance', label: 'Team performance' }, { key: 'reports', label: 'Reports' },
+  { key: 'followups', label: 'Pending & follow-ups' }, { key: 'reports', label: 'Reports' },
 ];
 
 function CardList({ card }) {
@@ -151,7 +151,6 @@ export default function QaqcTlPage({ bootstrap, viewKey = 'qaqc-tl' }) {
           {tab === 'approvals' && <Approvals />}
           {tab === 'ncr' && <TlObservations meta={meta} />}
           {tab === 'followups' && <FollowUps meta={meta} />}
-          {tab === 'performance' && <Performance meta={meta} />}
           {tab === 'reports' && <Reports meta={meta} />}
         </>
       )}

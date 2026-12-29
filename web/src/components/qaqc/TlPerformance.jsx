@@ -6,57 +6,6 @@ import Panel from '../Panel.jsx';
 import Modal from '../Modal.jsx';
 import { ErrorLine } from './QaqcCommon.jsx';
 
-const METRICS = [
-  ['projectsAssigned', 'Projects assigned'], ['siteVisitsCompleted', 'Site visits completed'], ['reportsSubmitted', 'Inspection reports submitted'],
-  ['reportsApproved', 'Reports approved'], ['reportsReturned', 'Reports returned for revision'], ['openObservations', 'Open observations'],
-  ['rectificationsCompleted', 'Rectifications completed'], ['pendingFollowUps', 'Pending follow-ups'], ['manHours', 'Man-hours logged'],
-];
-const PROJECT_METRICS = [
-  ['engineers', 'Engineers'], ['siteVisits', 'Site visits'], ['siteVisitsCompleted', 'Completed visits'], ['reportsApproved', 'Reports approved'], ['reportsReturned', 'Returned for revision'],
-  ['openObservations', 'Open observations'], ['closedObservations', 'Closed observations'], ['pendingFollowUps', 'Pending follow-ups'], ['manHours', 'Man-hours'],
-];
-
-// Employee-wise and project-wise performance, comparable by any metric (doc section 7).
-export function Performance({ meta }) {
-  const [f, setF] = useState({ from: '', to: '', branch: '' });
-  const [sort, setSort] = useState('manHours');
-  const q = useQuery({ queryKey: ['qaqc', 'performance', f], queryFn: () => qaqcApi.performance(f) });
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  const desc = (key) => (a, b) => (b[key] ?? 0) - (a[key] ?? 0);
-  const employees = [...(q.data?.employees ?? [])].sort(desc(sort));
-  const projects = [...(q.data?.projects ?? [])].sort(desc(PROJECT_METRICS.some(([k]) => k === sort) ? sort : 'manHours'));
-  const branches = [...new Set(meta.engineers.map((e) => e.branch).filter(Boolean))];
-  return (
-    <>
-      <Panel title="Team performance" sub="Employee-wise tracking. Pick a measure to rank the team and the projects against each other.">
-        <div className="fu-filters">
-          <input type="date" className="form-input" aria-label="From date" value={f.from} onChange={(e) => set('from', e.target.value)} style={{ maxWidth: 160 }} />
-          <input type="date" className="form-input" aria-label="To date" value={f.to} onChange={(e) => set('to', e.target.value)} style={{ maxWidth: 160 }} />
-          <select className="filter-select" aria-label="Branch" value={f.branch} onChange={(e) => set('branch', e.target.value)}><option value="">All branches</option>{branches.map((b) => <option key={b}>{b}</option>)}</select>
-          <select className="filter-select" aria-label="Compare by" value={sort} onChange={(e) => setSort(e.target.value)}>{METRICS.map(([k, l]) => <option key={k} value={k}>Compare by: {l}</option>)}</select>
-        </div>
-        <ErrorLine error={q.error} />
-        <div className="qaqc-scroll">
-          <DataTable
-            emptyText={q.isLoading ? 'Loading…' : 'No QA/QC employees found.'}
-            rows={employees.map((e) => ({ ...e, key: e.employee }))}
-            columns={[{ key: 'name', label: 'Employee' }, ...METRICS.map(([key, label]) => ({ key, label, render: (r) => r[key] ?? 0 }))]}
-          />
-        </div>
-      </Panel>
-      <Panel title="Project-wise performance" sub="The same measures per project.">
-        <div className="qaqc-scroll">
-          <DataTable
-            emptyText={q.isLoading ? 'Loading…' : 'No project activity yet.'}
-            rows={projects.map((p) => ({ ...p, key: p.project }))}
-            columns={[{ key: 'name', label: 'Project' }, { key: 'branch', label: 'Branch' }, ...PROJECT_METRICS.map(([key, label]) => ({ key, label, render: (r) => r[key] ?? 0 }))]}
-          />
-        </div>
-      </Panel>
-    </>
-  );
-}
-
 // The eight downloadable reports (doc section 10).
 export function Reports({ meta }) {
   const [f, setF] = useState({ from: '', to: '', branch: '', employee: '' });

@@ -49,7 +49,6 @@ export const qaqcApi = {
   observations: (params = {}) => request(`/api/qaqc/observations${toQuery(params)}`),
   observationAction: (id, body) => request(`/api/qaqc/observations/${id}/action`, json('POST', body)),
   followUps: (params = {}) => request(`/api/qaqc/follow-ups${toQuery(params)}`),
-  performance: (params = {}) => request(`/api/qaqc/performance${toQuery(params)}`),
   reportJson: (type, params = {}) => request(`/api/qaqc/reports/${type}${toQuery(params)}`),
   // QA/QC Specifications Head
   forwarded: (params = {}) => request(`/api/qaqc/forwarded${toQuery(params)}`),
