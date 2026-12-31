@@ -53,8 +53,9 @@ test('Admin allots the project to the review team; directors and others cannot',
   assert.equal(header.data.item.team, undefined);
 });
 
-test('log is read only for Founding Director and Srinivasa Rao; no other director or login sees it', async () => {
-  for (const role of ['md', 'atd']) {
+test('log is read only for the founding / executive directors and Srinivasa Rao; no other director or login sees it', async () => {
+  // 30 Dec 2026: the Working and Executive Directors read it too (it replaced their Peer review overview).
+  for (const role of ['md', 'wd', 'ed', 'atd']) {
     assert.equal((await call(role, `${B}/${pkg._id}`)).status, 200, role);
     assert.equal((await call(role, B)).data.items.length, 1, role);
     assert.equal((await call(role, `${B}/${pkg._id}`)).data.canWrite, false, role);
@@ -64,8 +65,8 @@ test('log is read only for Founding Director and Srinivasa Rao; no other directo
     assert.equal((await call(role, `${B}/${pkg._id}/release`, 'POST')).status, 403, role);
     assert.equal((await call(role, `${B}/${pkg._id}/team`, 'PUT', { reviewTeam: [f.cast.peer.employee] })).status, 403, role);
   }
-  // Working / Executive / Technical / Assoc. Technical directors and everyone else: refused.
-  for (const role of ['wd', 'ed', 'td', 'associate', 'tl', 'outsider', 'engineer']) {
+  // Technical / Assoc. Technical directors and everyone else: refused.
+  for (const role of ['td', 'associate', 'tl', 'outsider', 'engineer']) {
     assert.equal((await call(role, B)).status, 403, role);
     assert.equal((await call(role, `${B}/meta`)).status, 403, role);
     assert.equal((await call(role, `${B}/${pkg._id}`)).status, 404, role);
@@ -78,7 +79,7 @@ test('log is read only for Founding Director and Srinivasa Rao; no other directo
   assert.equal((await call('qs', '/api/meta/bootstrap')).data.nav.some(n => n.view === 'dt-peer-review'), true);
   const boot = await call('md', '/api/meta/bootstrap');
   assert.equal(boot.data.capabilities.dtPeerReview.read, true);
-  assert.equal((await call('wd', '/api/meta/bootstrap')).data.capabilities.dtPeerReview.read, false);
+  assert.equal((await call('wd', '/api/meta/bootstrap')).data.capabilities.dtPeerReview.read, true);
   assert.equal((await call('atd', '/api/meta/bootstrap')).data.nav.some(n => n.view === 'dt-peer-review'), true);
   assert.equal((await call('td', '/api/meta/bootstrap')).data.nav.some(n => n.view === 'dt-peer-review'), false);
 });
@@ -114,7 +115,7 @@ test('comment rounds: response, open round, response, closed by the allotted tea
 
 test('26 Nov: classification, risk rating and daily log follow the role', async () => {
   // meta tells the page which overview each login gets.
-  assert.deepEqual((await call('finance', `${B}/meta`)).data.access, { allot: true, head: false, viewer: false, reviewer: false });
+  assert.deepEqual((await call('finance', `${B}/meta`)).data.access, { allot: true, head: false, viewer: false, reviewer: false, brief: false });
   assert.equal((await call('md', `${B}/meta`)).data.access.viewer, true);
   assert.equal((await call('peer', `${B}/meta`)).data.access.reviewer, true);
   assert.deepEqual(Object.keys((await call('peer', `${B}/meta`)).data.categories), ['Analysis', 'Design', 'Detailing']);

@@ -1,3 +1,4 @@
+import { isFoundingDirector } from '../config/leadership.js';
 import { isSuperRole } from '../config/roles.js';
 import { FinanceMasters } from '../models/finance/FinanceMasters.js';
 import { FinanceTeamConfig } from '../models/finance/FinanceTeamConfig.js';
@@ -27,6 +28,11 @@ export async function financeAccess(user) {
   if (user.role === 'finance' || isSuperRole(user.role)) {
     // 29 Dec 2026: the Finance Head only approves, verifies, pays and downloads; entering or editing records
     // (and attaching documents) is for the members and the directors, but an Excel import is allowed. `manage` stays so Access & Permissions still works.
+    // 30 Dec 2026 (client PDF p5): the four founding directors see everything under Finance as a log only.
+    if (isFoundingDirector(user)) {
+      const log = { edit: false, approve: false, pay: false, download: true, verify: false, import: false };
+      return { team: { po: log, bills: { ...log }, manage: false, log: true }, dash: { level: 'management', department: null } };
+    }
     const mine = user.role === 'finance' ? { ...ALL, edit: false } : ALL;
     return {
       team: { po: { ...mine }, bills: { ...mine }, manage: user.role !== 'executive_director', log: true },

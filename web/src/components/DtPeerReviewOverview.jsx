@@ -29,6 +29,8 @@ const SECTIONS = {
   allotment: ['reviewer', 'risk', 'overdue', 'conflicts', 'atRisk', 'matrix', 'pipeline', 'workload', 'projects'],
   reviewer: ['severity', 'days', 'export', 'critical', 'overdue', 'escalations', 'daily', 'projects'],
 };
+// 30 Dec 2026 (client PDF p7, p16): not shown to the four founding directors and Srinivasa Rao.
+const NOT_IN_BRIEF = ['matrix', 'pipeline', 'severityPanel', 'breakdown', 'consultants', 'repeats', 'cycles', 'daily'];
 const TITLES = {
   management: ['Peer Review — Management', 'Structural peer review, all packages'],
   allotment: ['Peer Review — Allotment', 'Review team load, package progress and risk'],
@@ -57,8 +59,8 @@ function Bar({ label, value, pct, tone }) {
   );
 }
 
-export default function DtPeerReviewOverview({ mode = 'reviewer', packages, meta, onOpen }) {
-  const has = (key) => (SECTIONS[mode] ?? SECTIONS.reviewer).includes(key);
+export default function DtPeerReviewOverview({ mode = 'reviewer', brief = false, packages, meta, onOpen }) {
+  const has = (key) => !(brief && NOT_IN_BRIEF.includes(key)) && (SECTIONS[mode] ?? SECTIONS.reviewer).includes(key);
   const [f, setF] = useState({ project: '', consultant: '', reviewer: '', severity: '', risk: '', days: '' });
   const [category, setCategory] = useState('Analysis');
   const [projectSearch, setProjectSearch] = useState('');

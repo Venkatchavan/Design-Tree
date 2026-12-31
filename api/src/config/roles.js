@@ -460,11 +460,20 @@ export function homeView(role) {
 export const TRAVEL_MANAGER_ROLES = ['founding_director', 'hr', 'finance', 'receptionist'];
 export const TRAVEL_WRITER_ROLES = ['receptionist'];
 
+const DIRECTOR_LABELS = { 'qaqc-specs': 'QAQC', 'peer-review-head': 'DT-Peer Review' };
+
 // Nav with resolved labels/paths for a role. `traveller` adds the personal
 // Travel Booking entry for a non-manager who has saved bookings.
-export function navFor(role, { spocView = false, traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false, financeTeam = null, financeDash = null, gbsTd = false, gbsMember = false, gbsLead = false } = {}) {
+export function navFor(role, { spocView = false, traveller = false, dtPeerReview = false, dtPeerReviewer = false, peerDashboard = false, qsAllocation = false, designMgmtHead = false, qaqcLead = false, qsHead = false, qsMember = false, bimLead = false, areaSft = false, financeTeam = null, financeDash = null, gbsTd = false, gbsMember = false, gbsLead = false, foundingDirector = false } = {}) {
   // 24 Dec 2026: QS team leads work from the QS engineers' menu.
   let items = [...(NAV_BY_ROLE[role === 'team_lead' && qsMember && !qsHead ? 'qs' : role] ?? [])];
+  // 30 Dec 2026 (client PDF p4, p5): the four founding directors have no Management dashboard and no Billing
+  // (extra hours are in Work Progress, billing is in Billing Status).
+  if (foundingDirector) items = items.filter((i) => !['management', 'billing'].includes(i.view));
+  // p6, p8, p9: names for the founding and executive directors. The QS item is now the QS Head Dashboard.
+  if (isSuperRole(role)) items = items.filter((i) => i.view !== 'qs-head').map((i) => (DIRECTOR_LABELS[i.view] ? { ...i, label: DIRECTOR_LABELS[i.view] } : i));
+  // p2: the GBS login records its hours in Daily Work.
+  if (role === 'gbs' && gbsMember) items = [...items.filter((i) => !['update-work-progress', 'work-tracking'].includes(i.view)), { view: 'escalations' }];
   // 15 Dec 2026: QA/QC TL, QS and BIM TL logins (per login, see utils/serviceLeads.js) get their
   // service dashboard first; the QA/QC TL and QS Head logins no longer list the Transmittal Log.
   if (qaqcLead || qsHead) items = items.filter((i) => i.view !== 'transmittal-log');
@@ -473,7 +482,7 @@ export function navFor(role, { spocView = false, traveller = false, dtPeerReview
   // Management (FD / WD / ED / DMH) reads the QS Head Dashboard.
   if (qsHead && !items.some((i) => i.view === 'qs-head-dashboard')) items.unshift({ view: 'qs-head-dashboard' });
   if (qsMember && !qsHead) items.unshift({ view: 'my-qs-works' });
-  if (!qsHead && (isSuperRole(role) || designMgmtHead)) items.push({ view: 'qs-head-dashboard' });
+  if (!qsHead && (isSuperRole(role) || designMgmtHead)) items.push({ view: 'qs-head-dashboard', ...(isSuperRole(role) ? { label: 'QS' } : {}) });
   if (qsHead && !items.some((i) => i.view === 'qs-revisions')) items.splice(1, 0, { view: 'qs-revisions' });
   if (areaSft) {
     const at = items.findIndex((i) => ['work-progress', 'transmittal', 'update-work-progress'].includes(i.view));
@@ -481,7 +490,7 @@ export function navFor(role, { spocView = false, traveller = false, dtPeerReview
   }
   if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });
   // 04 Dec 2026: Structural AD / TD / ATD / PTL / TL / Sr. TL and the QS department (per login).
-  if (qsAllocation && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation', ...(qsHead ? { label: 'Allocated Projects' } : {}) });
+  if (qsAllocation && !isSuperRole(role) && !items.some((i) => i.view === 'qs-allocation')) items.push({ view: 'qs-allocation', ...(qsHead ? { label: 'Allocated Projects' } : {}) });
   // 24 Dec 2026: the two finance team members and logins given the Finance dashboard.
   for (const [area, view] of [['bills', 'finance-bills'], ['po', 'finance-po']]) {
     if (financeTeam?.[area] && !isSuperRole(role) && !items.some((i) => i.view === view)) items.unshift({ view });
@@ -517,8 +526,10 @@ export function navFor(role, { spocView = false, traveller = false, dtPeerReview
 // 29 Dec 2026: the menu of the SPOC view: 'Back to my dashboard' and the coordinator items. Leave & Travel,
 // Employee support and Announcements stay in the person's own menu.
 const SPOC_VIEW_LEFT_OUT = ['leave-travel', 'employee-support', 'announcements'];
-export function spocViewNav() {
-  const items = navFor('coordinator').filter((item) => !SPOC_VIEW_LEFT_OUT.includes(item.view));
+// 30 Dec 2026 (client PDF p1): Technical Directors have Meetings and Escalation in their own menu only.
+export function spocViewNav(actualRole) {
+  const leftOut = [...SPOC_VIEW_LEFT_OUT, ...(actualRole === 'technical_director' ? ['meetings', 'escalations'] : [])];
+  const items = navFor('coordinator').filter((item) => !leftOut.includes(item.view));
   return [{ view: 'spoc-exit', label: VIEWS['spoc-exit'].label, path: VIEWS['spoc-exit'].path }, ...items];
 }
 
@@ -535,7 +546,7 @@ export function canAccess(role, view, { designMgmtHead = false } = {}) {
   if (!VIEWS[view]) return false;
   if (view === 'tl-mapping' && designMgmtHead) return true;
   if (view === 'stage-timeline') return isSuperRole(role) || ['admin_billing','executive_director','finance','associate_director','technical_director','assoc_technical_director','design_mgmt_head','coordinator','team_lead','engineer_drafter','qs','qaqc','bim','gbs','peer_reviewer'].includes(role);
-  if (view === 'escalations') return ESCALATION_NAV_ROLES.includes(role);
+  if (view === 'escalations') return ESCALATION_NAV_ROLES.includes(role) || role === 'gbs';
   // Per-login (Structural / QS department); the API checks the employee record.
   if (view === 'qs-allocation') return INTERNAL_ROLES.includes(role) && role !== 'superuser';
   // 15 Dec 2026: per-login service dashboards; each API enforces its own flag.

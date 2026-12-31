@@ -64,6 +64,8 @@ export default function DtPeerReview() {
   // full management view, Admin the allotment view, the review team its own work.
   const mode = access.viewer || access.head ? 'management' : access.allot ? 'allotment' : 'reviewer';
   const overviewLabel = { management: 'Management overview', allotment: 'Allotment overview', reviewer: 'My review work' }[mode];
+  // 30 Dec 2026 (client PDF p6, p7, p16, p17): the directors who only view have no Peer Review dashboard tab; the four
+  // founding directors and Srinivasa Rao (access.brief) also have a shorter Management overview.
   const canRate = !!(access.head || access.allot);
   const canEdit = !!current?.canWrite;
   const canApprove = !!current?.canApprove;
@@ -78,13 +80,13 @@ export default function DtPeerReview() {
         {current && tab === 'report' && <button type="button" className="btn sm" onClick={() => window.print()}>Print report</button>}
       </div>
 
-      <Tabs tabs={[{ key: 'overview', label: overviewLabel }, { key: 'report', label: 'Project report' }, { key: 'board', label: 'Peer Review dashboard' }]} active={tab} onChange={setTab} label="DT Peer Review view" />
+      <Tabs tabs={[{ key: 'overview', label: overviewLabel }, { key: 'report', label: 'Project report' }, ...(access.viewer ? [] : [{ key: 'board', label: 'Peer Review dashboard' }])]} active={tab} onChange={setTab} label="DT Peer Review view" />
 
       {tab === 'board' ? <iframe className="dtpr-wb" src="/peer-board/index.html" title="Peer Review dashboard" /> : tab === 'overview' ? (
         list.isLoading ? <EmptyState text="Loading peer review packages…" /> : (
           <>
             {(list.error || meta.error) && <div className="login-error" role="alert" style={{ display: 'block' }}>{(list.error || meta.error).message}</div>}
-            <DtPeerReviewOverview mode={mode} packages={packages} meta={meta.data ?? {}} onOpen={(pkgId) => { setSelected(pkgId); setTab('report'); }} />
+            <DtPeerReviewOverview mode={mode} brief={!!access.brief} packages={packages} meta={meta.data ?? {}} onOpen={(pkgId) => { setSelected(pkgId); setTab('report'); }} />
           </>
         )
       ) : (<>

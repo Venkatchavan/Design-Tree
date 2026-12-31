@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { attendanceApi, bootstrapApi, teamsApi } from '../lib/api.js';
 import { holidaysApi } from '../lib/phase4bApi.js';
+import ExtraHoursApprovals from '../components/ExtraHoursApprovals.jsx';
 import Panel from '../components/Panel.jsx';
 import Tabs from '../components/Tabs.jsx';
 import DataTable from '../components/DataTable.jsx';
@@ -461,6 +462,8 @@ export default function WorkProgressPage({ bootstrap: bootstrapProp }) {
         </>
         ))}
 
+      {/* 30 Dec 2026 (client PDF p4): moved here from the Management dashboard for the four founding directors. */}
+      {tab === 'extra' && bootstrap?.capabilities?.foundingDirector && <ExtraHoursApprovals />}
       {tab === 'extra' && (
         isDirector ? (
           <Panel title="Extra hours worked" sub={`Employees logging beyond 8 hours on ${date} (IST)`}>

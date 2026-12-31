@@ -168,6 +168,12 @@ export default function NotifBell() {
     const hasSpoc = (queryClient.getQueryData(['bootstrap'])?.nav ?? []).some((item) => item.view === 'spoc-view');
     return hasSpoc ? spocViewPathFor(link, myRole) : null;
   };
+  // 30 Dec 2026: a Technical Director has Meetings in the normal menu only, so in the SPOC view the alert leaves it.
+  const outsidePathFor = (link) => {
+    if (!ACTING_SPOC || link?.view !== 'meeting') return null;
+    const nav = queryClient.getQueryData(['bootstrap'])?.nav;
+    return nav && !nav.some((item) => item.view === 'meetings') ? pathForLink(link, 'coordinator') : null;
+  };
   // Mark the alert read first, then load the SPOC view (a page load would cancel the request).
   const openSpocView = (path, id, unread) => {
     setOpen(false);
@@ -176,7 +182,7 @@ export default function NotifBell() {
 
   function handleItem(n) {
     const id = n.id ?? n._id;
-    const spocPath = spocPathFor(n.link);
+    const spocPath = spocPathFor(n.link) ?? outsidePathFor(n.link);
     if (spocPath) { openSpocView(spocPath, id, !n.read); return; }
     if (!n.read && id) readOne.mutate(id);
     const path = pathForLink(n.link, myRole);
@@ -220,7 +226,7 @@ export default function NotifBell() {
   // Warm app: the service worker posts a message. Cold start: it opens
   // /?nview=…&nid=…&nref=… which is consumed once the role is known.
   const openFromPush = (link, id) => {
-    const spocPath = spocPathFor(link);
+    const spocPath = spocPathFor(link) ?? outsidePathFor(link);
     if (spocPath) { openSpocView(spocPath, id, true); return; }
     if (id) readOne.mutate(id);
     const path = pathForLink(link, myRole);

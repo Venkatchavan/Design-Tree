@@ -376,7 +376,7 @@ export default function FunctionHeadPage({ bootstrap, user, viewKey }) {
   if (isDirector && active === 'peer-review-head') {
     return (
       <div id={`view-${active}`}>
-        <PeerReviewTabs canSeeDt={!!bootstrap?.capabilities?.dtPeerReview?.read} overview={<><CoordinationPanel service="Peer Review"/>
+        <PeerReviewTabs canSeeDt={!!bootstrap?.capabilities?.dtPeerReview?.read} dtOnly={DT_ONLY_ROLES.has(role)} overview={<><CoordinationPanel service="Peer Review"/>
           <DirectorPeerView
             reviews={peerRows}
             openComments={openPeerComments}
@@ -842,9 +842,12 @@ function DirectorGbsView({ items, teamLog, projectOf, loading, loadError }) {
 const PEER_TABS = [{ key: 'dt', label: 'DT Peer Review' }, { key: 'overview', label: 'Peer review overview' }];
 // 07 Nov 2026: the DT peer review log is for Srinivasa Rao and the Founding Directors
 // only; other directors keep the overview.
-function PeerReviewTabs({ overview, canSeeDt }) {
+// 30 Dec 2026 (client PDF p6): no "Peer review overview" for the founding and executive directors.
+const DT_ONLY_ROLES = new Set(['founding_director', 'working_director', 'executive_director']);
+function PeerReviewTabs({ overview, canSeeDt, dtOnly }) {
   const [tab, setTab] = useState(canSeeDt ? 'dt' : 'overview');
   if (!canSeeDt) return overview;
+  if (dtOnly) return <DtPeerReview />;
   return (
     <>
       <Tabs tabs={PEER_TABS} active={tab} onChange={setTab} label="Peer Review" />

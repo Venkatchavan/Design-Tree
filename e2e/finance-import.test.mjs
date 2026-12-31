@@ -78,7 +78,7 @@ after(async () => { await f?.stop(); });
 test('who may import: members with entry, directors and the Finance Head; everyone else is refused', async () => {
   const head = await is(get('finance', '/meta'), 200);
   for (const area of ['po', 'bills']) assert.deepEqual(['edit', 'import'].map((k) => head.access[area][k]), [false, true], area);
-  for (const who of ['md', 'wd', 'ed']) {
+  for (const who of ['ed']) {
     const m = await is(get(who, '/meta'), 200);
     assert.ok(m.access.po.import && m.access.bills.import, who);
   }
@@ -87,7 +87,7 @@ test('who may import: members with entry, directors and the Finance Head; everyo
   assert.equal(member.access.bills, null);
 
   // Checked only (dry run), so nothing is saved by this test.
-  for (const who of ['finance', 'md', 'wd', 'ed']) for (const kind of KINDS) await imp(who, kind, [sample[kind]()], { dryRun: true });
+  for (const who of ['finance', 'ed']) for (const kind of KINDS) await imp(who, kind, [sample[kind]()], { dryRun: true });
   await imp('pomember', 'po', [po()], { dryRun: true });
   for (const kind of ['trips', 'claims', 'client-claims']) {
     await is(importOf('pomember', kind, [sample[kind]()], { dryRun: true }), 403);
@@ -108,7 +108,7 @@ test('who may import: members with entry, directors and the Finance Head; everyo
   await is(post('finance', '/trips', { employeeId: f.cast.engineer.employee }), 403, /permission/);
   await is(post('finance', '/claims', claim()), 403, /permission/);
   await is(post('finance', '/client-claims', client()), 403, /permission/);
-  const made = (await is(post('md', '/po', { projectName: 'Assigned workflow project', vendorName: 'Plain Vendor', amount: 10 }), 201)).item;
+  const made = (await is(post('ed', '/po', { projectName: 'Assigned workflow project', vendorName: 'Plain Vendor', amount: 10 }), 201)).item;
   await is(put('finance', `/po/${made._id}`, { __v: made.__v, remarks: 'x' }), 403, /edit purchase orders/);
 });
 
@@ -257,7 +257,7 @@ test('the first history line names the file and the person; the Activity log rea
   const log = await is(get('finance', '/log?tab=po'), 200);
   assert.ok(log.items.some((r) => r.reference === p.number && r.latest.byName === 'Nikhil Bhosale'));
   // A normal save still says Created.
-  const plain = (await is(post('md', '/po', { projectName: 'Assigned workflow project', vendorName: 'Plain History', amount: 5 }), 201)).item;
+  const plain = (await is(post('ed', '/po', { projectName: 'Assigned workflow project', vendorName: 'Plain History', amount: 5 }), 201)).item;
   assert.equal(plain.history[0].action, `Created (${rules.money(5)}, Pending)`);
 });
 

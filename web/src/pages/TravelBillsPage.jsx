@@ -82,7 +82,7 @@ function Dashboard({ meta, head }) {
           <p className="ft-muted">
             {head ? 'You can verify bills, approve, record payments and download.'
               : !meta.access.log ? `You can ${can(perms) || 'view'}.${perms.approve ? '' : ' Approvals go to the Finance Head.'}`
-                : `${meta.config.bills.designation || 'Bills member'}${meta.config.bills.active ? '' : ' · dashboard switched off'}. You can approve, record payments and download.`}
+                : `${meta.config.bills.designation || 'Bills member'}${meta.config.bills.active ? '' : ' · dashboard switched off'}. You can ${perms.approve ? 'approve, record payments and download' : 'view and download'}.`}
           </p>
         </div>
         <div className="ft-buttons">

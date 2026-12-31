@@ -28,6 +28,7 @@ import { isTraveller } from '../utils/travelScope.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { requireRole } from '../middlewares/requireRole.js';
 import { canActAsSpoc } from '../utils/spocOptions.js';
+import { isFoundingDirector } from '../config/leadership.js';
 import { STAGE_FINAL_APPROVER_EMAILS } from '../config/stageApproval.js';
 import { expandServiceCodes } from '../config/services.js';
 import { User } from '../models/User.js';
@@ -47,7 +48,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
       views: VIEWS,
       role: { key: 'coordinator', label: 'SPOC', actual: req.user.actualRole },
       home: 'dashboard',
-      nav: spocViewNav(),
+      nav: spocViewNav(req.user.actualRole),
       capabilities: {
         designTeam: false,
         designMgmtHead: false,
@@ -93,12 +94,14 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
   // Santosh (Technical Director - Design Management) is identified by login email.
   const designMgmtHead = role === 'design_mgmt_head'
     || STAGE_FINAL_APPROVER_EMAILS.includes(String(req.user.email ?? '').trim().toLowerCase());
+  const foundingDirector = isFoundingDirector(req.user);
   const nav = navFor(role, {
+    foundingDirector,
     traveller,
     dtPeerReview: dtPr.read && !['founding_director', 'working_director', 'executive_director'].includes(role),
     dtPeerReviewer: dtPr.reviewer,
     peerDashboard: role === 'peer_reviewer' && dtPr.allot,
-    qsAllocation: qsAccess.allocate || qsAccess.qsMember,
+    qsAllocation: qsAccess.allocate || qsAccess.qsMember || qsAccess.logOnly,
     designMgmtHead,
     qaqcLead: leads.qaqcLead,
     qsHead: leads.qsHead,
@@ -136,6 +139,7 @@ router.get('/bootstrap', requireAuth, async (req, res, next) => {
     capabilities: {
       designTeam: designAccess.designTeam,
       designMgmtHead,
+      foundingDirector,
       ownServices,
       stageTimeline: canAccess(role, 'stage-timeline'),
       // KPI dropdown rows link to project pages only for logins that can open them.

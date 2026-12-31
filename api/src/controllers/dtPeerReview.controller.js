@@ -4,6 +4,8 @@ import {
   DT_PR_APPROVAL_STATUS, DT_PR_RESPONSE_TARGET_DAYS, DT_PR_SEVERITY, DT_PR_CATEGORIES, DT_PR_ELEMENTS, DT_PR_RISK,
 } from '../models/DtPeerReview.js';
 import { DT_PR_ALLOTTER_EMAILS, DT_PR_VIEWER_EMAILS, DT_PR_REVIEWER_EMP_IDS } from '../config/dtPeerReviewAccess.js';
+import { isFoundingDirector } from '../config/leadership.js';
+import { isSuperRole } from '../config/roles.js';
 import { Project } from '../models/Project.js';
 import { User } from '../models/User.js';
 import { Employee } from '../models/Employee.js';
@@ -30,7 +32,7 @@ const teamEligibleIds = async () => new Set((await Team.distinct('projects', { s
 
 // Who may do what (07 Nov 2026): Admin allots the project and review team; the
 // allotted review team (and the Peer Review Head) work the package; Srinivasa
-// Rao and the Founding Directors only read; every other login is refused.
+// Rao and the founding / executive directors only read; every other login is refused.
 export async function dtPrAccess(user) {
   const none = { employee: '', allot: false, head: false, viewer: false, reviewer: false, read: false };
   if (!user) return none;
@@ -39,7 +41,8 @@ export async function dtPrAccess(user) {
   const employee = me?.employee ? id(me.employee) : '';
   const allot = DT_PR_ALLOTTER_EMAILS.includes(email);
   const head = user.role === 'peer_review_head';
-  const viewer = user.role === 'founding_director' || DT_PR_VIEWER_EMAILS.includes(email);
+  // 30 Dec 2026 (client PDF p6): DT Peer Review is the only peer review page the founding and executive directors keep.
+  const viewer = isSuperRole(user.role) || DT_PR_VIEWER_EMAILS.includes(email);
   // 25 Nov 2026: the three designated reviewers always have the module (nav +
   // dashboard), even before Admin allots them a package.
   const designated = !!employee && !!(await Employee.exists({ _id: employee, empId: { $in: DT_PR_REVIEWER_EMP_IDS } }));
@@ -184,7 +187,7 @@ export const meta = handle(async (req, res) => {
     stages: DT_PR_STAGES, deliverables: DT_PR_DELIVERABLES, itemStatus: DT_PR_ITEM_STATUS,
     approvalStatus: DT_PR_APPROVAL_STATUS, responseTargetDays: DT_PR_RESPONSE_TARGET_DAYS,
     severity: DT_PR_SEVERITY, categories: DT_PR_CATEGORIES, elements: DT_PR_ELEMENTS, risk: DT_PR_RISK,
-    projects, employees, access: { allot: a.allot, head: a.head, viewer: a.viewer, reviewer: a.reviewer },
+    projects, employees, access: { allot: a.allot, head: a.head, viewer: a.viewer, reviewer: a.reviewer, brief: isFoundingDirector(req.user) || DT_PR_VIEWER_EMAILS.includes(String(req.user.email ?? '').trim().toLowerCase()) },
   });
 });
 

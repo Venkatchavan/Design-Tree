@@ -111,10 +111,11 @@ test('access: each member sees only their own area; the log and settings are for
   assert.ok(po.access.po && !po.access.bills && !po.access.manage && !po.access.po.approve);
   const b = await is(get('billsmember', '/meta'), 200);
   assert.ok(b.access.bills && !b.access.po && !b.access.bills.approve);
+  // 30 Dec 2026: the four founding directors (here md, wd) have Finance as a log only.
   for (const who of ['finance', 'md', 'wd', 'ed']) {
     const m = await is(get(who, '/meta'), 200);
-    assert.ok(m.access.po.approve && m.access.bills.approve, who);
-    assert.equal(m.access.manage, who !== 'ed');
+    assert.equal(m.access.po.approve && m.access.bills.approve, ['finance', 'ed'].includes(who), who);
+    assert.equal(m.access.manage, who === 'finance');
     await is(get(who, '/log?tab=po'), 200);
   }
   assert.ok(po.projects.some((p) => p._id === f.project && p.client === 'Acme Developers'));
@@ -196,17 +197,17 @@ test('review, payment, completion and a changed amount sending the PO back for a
   assert.deepEqual([amountLine.oldValue, amountLine.newValue, amountLine.byName], ['₹1,42,500', '₹1,50,000', 'Nikhil Bhosale']);
   await is(edit('pomember', path, { paymentStatus: 'Paid' }), 409);
 
-  await is(decide('md', path, { decision: 'approve' }), 200);
+  await is(decide('ed', path, { decision: 'approve' }), 200);
   assert.equal((await is(edit('pomember', path, { vendorName: 'Other Lab' }), 200)).item.approvalStatus, 'In Review');
   await is(decide('finance', path, { decision: 'approve' }), 200);
   // An approver's change keeps the approval.
-  assert.equal((await is(edit('md', path, { amount: 151000 }), 200)).item.approvalStatus, 'Approved');
+  assert.equal((await is(edit('ed', path, { amount: 151000 }), 200)).item.approvalStatus, 'Approved');
   const done = (await is(post('pomember', `${path}/complete`), 200)).item;
   assert.equal(done.completedOn, today());
   await is(post('pomember', `${path}/complete`), 409);
   await is(edit('pomember', path, { paymentStatus: 'Paid' }), 200);
   await is(edit('pomember', path, { amount: 1 }), 409, /already paid/);
-  await is(edit('md', path, { approvalStatus: 'Rejected', reason: 'no' }), 409, /cannot be withdrawn/);
+  await is(edit('ed', path, { approvalStatus: 'Rejected', reason: 'no' }), 409, /cannot be withdrawn/);
 });
 
 test('a PO due yesterday is 1 day overdue in the card, tab, list and log', async () => {
@@ -381,7 +382,7 @@ test('claims: approval, approved amount limits, pay-by and overdue', async () =>
   assert.ok((await bell('finance')).some((n) => n.title === `Claim ${claim.number} is waiting for your approval`));
   await is(decide('finance', path, { decision: 'approve' }), 400, /approved amount/);
   await is(decide('finance', path, { decision: 'approve', approvedAmount: 4601 }), 400, /cannot be more than/);
-  await is(edit('md', path, { approvalStatus: 'Approved', approvedAmount: 9000 }), 400, /cannot be more than/);
+  await is(edit('ed', path, { approvalStatus: 'Approved', approvedAmount: 9000 }), 400, /cannot be more than/);
   const approved = (await is(decide('finance', path, { decision: 'approve', approvedAmount: 4200 }), 200)).item;
   assert.deepEqual([approved.approvedAmount, approved.payBy], [4200, day(7)]);
   assert.ok((await bell('billsmember')).some((n) => n.title === `Claim ${claim.number} approved`));
@@ -447,10 +448,10 @@ test('Access & Permissions: member, switch, permissions and limits, each written
   assert.deepEqual(found.items.map((u) => u.email), [f.cast.spare.email]);
   assert.equal((await is(get('finance', '/settings/users?q=nobody@nowhere'), 200)).items.length, 0);
 
-  const moved = await is(put('wd', '/settings', { po: { userId: f.cast.spare.user, designation: 'Accounts Officer' }, limits: { poApprovalDays: 10 } }), 200);
+  const moved = await is(put('finance', '/settings', { po: { userId: f.cast.spare.user, designation: 'Accounts Officer' }, limits: { poApprovalDays: 10 } }), 200);
   assert.equal(moved.po.name, 'Spare Member');
   assert.equal(moved.limits.poApprovalDays, 10);
-  assert.ok(moved.history.some((h) => /PO|Purchase order member changed from Nikhil/.test(h.action) && h.byName === 'Test wd'));
+  assert.ok(moved.history.some((h) => /PO|Purchase order member changed from Nikhil/.test(h.action) && h.byName === 'Test finance'));
   assert.ok(moved.history.some((h) => /PO approval limit changed from 3 to 10 days/.test(h.action)));
   await is(get('pomember', '/po'), 403);
   await is(get('spare', '/po'), 200);
@@ -475,7 +476,7 @@ test('the Finance Head approves, verifies, pays and downloads but cannot enter o
   assert.deepEqual(['edit', 'approve', 'pay', 'download', 'verify'].map((k) => meta.access.po[k]), [false, true, true, true, true]);
   assert.deepEqual(['edit', 'approve', 'pay', 'download', 'verify'].map((k) => meta.access.bills[k]), [false, true, true, true, true]);
   assert.equal(meta.access.manage, true);
-  for (const who of ['md', 'wd', 'ed']) assert.ok((await is(get(who, '/meta'), 200)).access.po.edit && (await is(get(who, '/meta'), 200)).access.bills.edit, who);
+  for (const who of ['ed']) assert.ok((await is(get(who, '/meta'), 200)).access.po.edit && (await is(get(who, '/meta'), 200)).access.bills.edit, who);
 
   // Nothing can be entered by the Finance Head.
   await is(post('finance', '/po', newPo()), 403, /permission/);
@@ -484,10 +485,10 @@ test('the Finance Head approves, verifies, pays and downloads but cannot enter o
   await is(post('finance', '/client-claims', { employeeName: 'A', client: 'Acme' }), 403, /permission/);
 
   // A director can, and the member's records stay editable by the member.
-  const po = (await is(post('md', '/po', newPo({ vendorName: 'Head Test Vendor' })), 201)).item;
-  const trip = (await is(post('wd', '/trips', newTrip({ location: 'Nagpur', expenses: { food: 900 }, billsSubmitted: true })), 201)).item;
+  const po = (await is(post('ed', '/po', newPo({ vendorName: 'Head Test Vendor' })), 201)).item;
+  const trip = (await is(post('ed', '/trips', newTrip({ location: 'Nagpur', expenses: { food: 900 }, billsSubmitted: true })), 201)).item;
   const claim = (await is(post('ed', '/claims', newClaim({ amount: 3000 })), 201)).item;
-  const clientClaim = (await is(post('md', '/client-claims', { employeeName: 'Kavya Shetty', client: 'Acme', status: 'Raised' }), 201)).item;
+  const clientClaim = (await is(post('ed', '/client-claims', { employeeName: 'Kavya Shetty', client: 'Acme', status: 'Raised' }), 201)).item;
 
   // Editing, completing and attachments are entry, so they are refused too.
   const poPath = `/po/${po._id}`;
@@ -498,7 +499,7 @@ test('the Finance Head approves, verifies, pays and downloads but cannot enter o
   await is(edit('finance', `/trips/${trip._id}`, { status: 'In Review' }), 403, /edit trips/);
   await is(post('finance', `${poPath}/complete`), 403, /completed/);
   await is(upload('finance', poPath, 'quote.pdf', 'application/pdf'), 403, /attach/);
-  assert.equal((await record('md', poPath)).remarks ?? '', '');
+  assert.equal((await record('ed', poPath)).remarks ?? '', '');
 
   // Approving and paying a PO, saving the way the form does (every field sent, only the payment changed).
   await is(decide('finance', poPath, { decision: 'approve' }), 200);
@@ -527,7 +528,7 @@ test('the Finance Head approves, verifies, pays and downloads but cannot enter o
   assert.equal((await is(put('finance', tripPath, tripForm), 200)).item.paidOn, today());
   await is(edit('finance', tripPath, { status: 'Closed' }), 200);
   // A trip sent back (Verified) can be approved again from the form's status.
-  const second = (await is(post('md', '/trips', newTrip({ location: 'Kochi', expenses: { food: 400 }, billsSubmitted: true })), 201)).item;
+  const second = (await is(post('ed', '/trips', newTrip({ location: 'Kochi', expenses: { food: 400 }, billsSubmitted: true })), 201)).item;
   await is(verify('finance', second._id), 200);
   assert.equal((await is(edit('finance', `/trips/${second._id}`, { status: 'Approved' }), 200)).item.status, 'Approved');
 

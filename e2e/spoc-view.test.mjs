@@ -216,10 +216,10 @@ test('SPOC view bootstrap: role SPOC, home dashboard, Back to my dashboard then 
   assert.deepEqual(caps.finance, { team: null, dash: null });
   assert.equal(caps.travel, null);
   assert.deepEqual(caps.dtPeerReview, { read: false, allot: false });
-  // A TD and an ATD get the same SPOC menu.
+  // A TD and an ATD get the same SPOC menu, except that a TD has no Meetings and Escalation there (30 Dec 2026).
   for (const key of ['elecTd', 'pheAtd']) {
     const x = (await as(key, '/api/meta/bootstrap')).data;
-    assert.deepEqual(views(x.nav), ['spoc-exit', 'dashboard', 'dashboard', 'transmittal-log', 'my-coordination', 'meetings', 'escalations'], key);
+    assert.deepEqual(views(x.nav), ['spoc-exit', 'dashboard', 'dashboard', 'transmittal-log', 'my-coordination', ...(key === 'elecTd' ? [] : ['meetings', 'escalations'])], key);
     assert.equal(x.role.key, 'coordinator');
   }
   // Without the header the same login is its own role again.
@@ -256,16 +256,13 @@ test('SPOC view: reads the project directory of their project, not of another', 
   assert.equal((await call('hvacTl', `/api/projects/${P1._id}/directory`)).status, 404, 'normal view as before');
 });
 
-test('SPOC view: logs an architect revision on their project only', async () => {
-  const body = (project) => ({ project: String(project._id), details: 'Architect changed the plant room layout', service: 'HVAC' });
+test('SPOC view: logs a revision on their project only', async () => {
+  const body = (project) => ({ project: String(project._id), details: 'Architect changed the plant room layout', service: 'HVAC', raisedBy: 'Architect' });
   const r = await as('hvacTl', '/api/work/revisions', { method: 'POST', body: body(P1) });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   assert.equal(r.data.item.raisedBy, 'Architect');
   const other = await as('hvacTl', '/api/work/revisions', { method: 'POST', body: body(P2) });
   assert.equal(other.status, 403);
-  // Normal view: not the SPOC path, so nothing is recorded as an Architect revision on their behalf.
-  const plain = await call('hvacTl', '/api/work/revisions', { method: 'POST', body: body(P1) });
-  assert.notEqual(plain.data.item?.raisedBy, 'Architect');
 });
 
 test('SPOC view: saves SPOC daily work for their project; another project and the normal view are refused', async () => {

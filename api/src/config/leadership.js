@@ -8,6 +8,9 @@ export const FOUNDING_DIRECTORS = {
   manjunath: { name: 'B. Manjunath', email: 'manjunath@designtreeconsultants.com' },
 };
 export const FOUNDING_DIRECTOR_EMAILS = Object.values(FOUNDING_DIRECTORS).map((d) => d.email);
+// 30 Dec 2026: two of the four hold the Executive Director role, which other directors hold too, so the email decides.
+export const isFoundingDirector = (user) => ['founding_director', 'working_director'].includes(user?.role)
+  || (user?.role === 'executive_director' && FOUNDING_DIRECTOR_EMAILS.includes(String(user?.email ?? '').trim().toLowerCase()));
 
 // The one Admin login that is told about revisions (the other Admin logins are not).
 export const REVISION_ADMIN_EMAIL = 'admin@designtreeconsultants.com';

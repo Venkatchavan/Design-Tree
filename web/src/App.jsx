@@ -186,8 +186,8 @@ function Splash() {
 
 function ShellPage({ bootstrap, user, viewKey, activeView }) {
   const def = bootstrap.views[viewKey]
-  // These two are named per login in the menu; the heading path uses the same name.
-  const named = ['qaqc-tl', 'qs-allocation'].includes(viewKey) && bootstrap.nav.find((n) => n.view === viewKey)?.label
+  // These are named per login in the menu; the heading path uses the same name.
+  const named = ['qaqc-tl', 'qs-allocation', 'qaqc-specs', 'peer-review-head', 'qs-head-dashboard'].includes(viewKey) && bootstrap.nav.find((n) => n.view === viewKey)?.label
   const Cmp = VIEW_COMPONENTS[viewKey]
   return (
     <AppShell

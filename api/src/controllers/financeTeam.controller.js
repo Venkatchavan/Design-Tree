@@ -40,7 +40,7 @@ const anyTeam = async (user) => {
 };
 const manager = async (user) => {
   const c = await anyTeam(user);
-  if (!c.access.team.manage) throw fail(403, 'Only the Finance Head, Founding Director or Working Director can change members, permissions and limits.');
+  if (!c.access.team.manage) throw fail(403, 'Only the Finance Head can change members, permissions and limits.');
   return c;
 };
 
