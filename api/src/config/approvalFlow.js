@@ -81,6 +81,15 @@ export function buildFlowStages({ hasTeamLead = false, department = '' } = {}) {
   return stages;
 }
 
+// 30 Dec 2026 (client PDF p11): only the Team Lead approves leave; HR approval is removed. Travel and LA / Cab keep
+// buildFlowStages. A login that no Team Lead can approve for (directors, Admin, HR, some teams) keeps one approver so
+// the request is never stuck: the Finance Head for Finance staff, HR for everybody else.
+export function buildLeaveStages({ hasTeamLead = false, department = '', roles = [] } = {}) {
+  if (hasTeamLead) return ['tl'];
+  if (String(department).toLowerCase() === 'finance' && !roles.includes('finance')) return ['finance'];
+  return ['hr'];
+}
+
 // True when the requester is someone a Team Lead actually manages —
 // directive roles report straight to HR, so they skip that step.
 export function isTlStageExempt(role) {

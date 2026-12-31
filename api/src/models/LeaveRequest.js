@@ -21,8 +21,8 @@ const leaveRequestSchema = new mongoose.Schema(
     to: { type: Date, required: true },
     days: { type: Number, min: 0.5 },
     reason: { type: String, trim: true },
-    // Which stages this request clears — Team Lead → HR → Finance.
-    flowStages: { type: [String], default: () => ['tl', 'hr'] },
+    // Which stages this request clears: the Team Lead (30 Dec 2026; older requests also had HR and Finance).
+    flowStages: { type: [String], default: () => ['tl'] },
     stages: { type: approvalStagesField(), default: () => ({}) },
     status: {
       type: String,

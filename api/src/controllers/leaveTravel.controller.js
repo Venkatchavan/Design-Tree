@@ -12,6 +12,7 @@ import {
   FLOW_APPROVED,
   STAGE_LABELS,
   buildFlowStages,
+  buildLeaveStages,
   isPendingFlow,
   nextStage,
   stageForRole,
@@ -131,6 +132,13 @@ async function attachFlowStages(doc, employee) {
   return doc.flowStages;
 }
 
+// 30 Dec 2026: leave goes to the Team Lead only (see buildLeaveStages).
+export async function leaveStagesFor(employee) {
+  const roles = await requesterRoles(employee?._id);
+  const directed = roles.length > 0 && roles.every((r) => isDirectiveRole(r));
+  return buildLeaveStages({ hasTeamLead: !directed && !!employee?._id && await teamLeadCanApprove(employee._id), department: employee?.department ?? '', roles });
+}
+
 // Directive roles report straight to HR — never via a Team Lead.
 function isDirectiveRole(role) {
   return [
@@ -174,8 +182,8 @@ export async function createLeave(req, res, next) {
       ...parsed.data,
       employee: employee._id,
       createdBy: req.user.id,
+      flowStages: await leaveStagesFor(employee),
     });
-    await attachFlowStages(doc, employee);
     await doc.save();
     // The TL / PTL who must decide it hears about it too, not only HR and Admin.
     approverUserIdsFor(employee._id).catch(() => []).then((tlUsers) => notify({

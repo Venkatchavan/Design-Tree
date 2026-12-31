@@ -28,7 +28,7 @@ const leave = { leaveType: 'Casual Leave', from: '2026-12-01', to: '2026-12-02',
 test('approving or rejecting a leave needs a reason, and the decision is recorded', async () => {
   const mk = async () => (await call('engineer', `${L}/leave`, 'POST', leave)).data.item;
   const a = await mk();
-  assert.deepEqual(a.flowStages, ['tl', 'hr']);
+  assert.deepEqual(a.flowStages, ['tl']);
   // The TL of the engineer's team sees it in the approval queue.
   const queue = await call('tl', `${L}/approvals/queue`);
   assert.equal(queue.status, 200);
@@ -44,12 +44,9 @@ test('approving or rejecting a leave needs a reason, and the decision is recorde
   assert.equal(ok.data.item.stages.tl.remarks, 'Handover done, approved');
   assert.equal(String(ok.data.item.stages.tl.by), f.cast.tl.user);
   assert.ok(ok.data.item.stages.tl.at);
-  assert.equal(ok.data.item.status, 'Pending HR');
-
-  // HR stage: same rule.
-  assert.equal((await call('hr', `${L}/leave/${a._id}/decision`, 'PATCH', { status: 'Approved' })).status, 400);
-  const done = await call('hr', `${L}/leave/${a._id}/decision`, 'PATCH', { status: 'Approved', remarks: 'Balance available' });
-  assert.equal(done.status, 200); assert.equal(done.data.item.status, 'Approved');
+  // 30 Dec 2026: the Team Lead's approval is final; there is no HR step.
+  assert.equal(ok.data.item.status, 'Approved');
+  assert.equal((await call('hr', `${L}/leave/${a._id}/decision`, 'PATCH', { status: 'Approved', remarks: 'Balance available' })).status, 409);
 
   const b = await mk();
   const no = await call('tl', `${L}/leave/${b._id}/decision`, 'PATCH', { status: 'Rejected', remarks: 'Release week, please reschedule' });
