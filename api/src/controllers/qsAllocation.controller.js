@@ -7,6 +7,7 @@ import { Project } from '../models/Project.js';
 import { QS_ALLOCATION_STATUSES, QS_STAGES, QsAllocation } from '../models/QsAllocation.js';
 import { QsWorkItem } from '../models/QsWorkItem.js';
 import { User } from '../models/User.js';
+import { nominatedProjectIds } from '../utils/nominatedProjects.js';
 import { projectScopeIds } from '../utils/projectScope.js';
 
 // 04 Dec 2026: Structural → QS allocation.
@@ -25,6 +26,10 @@ export const QS_ALLOCATOR_ROLES = ['associate_director', 'technical_director', '
 // Messages between a QS engineer and the QS Head stay out of the lists other people read.
 const publicLog = (log) => (log ?? []).filter((l) => !l.action?.startsWith('Message to '));
 const WORKS_ONLY = 'This request is managed in the QS Head Dashboard.';
+// 30 Dec 2026 (client PDF p15): a Structural director sees the QS information of the projects nominated under them
+// (and what they allocated). The Associate Director has it as a log: nothing to allocate, cancel or comment.
+const DIRECTOR_ROLES = ['associate_director', 'technical_director', 'assoc_technical_director'];
+const LOG_ONLY = 'You have a view of the QS allocations only.';
 const OVERSIGHT_ROLES = ['founding_director', 'working_director', 'executive_director', 'associate_director', 'technical_director', 'assoc_technical_director'];
 const id = (v) => String(v?._id ?? v ?? '');
 const issue = (err) => err.issues?.[0]?.message ?? 'Invalid request.';
@@ -73,16 +78,19 @@ export async function qsAllocationAccess(user) {
   const me = await meOf(user);
   const emp = me?.employee;
   const role = user.role;
-  const allocate = isSuperRole(role) || (QS_ALLOCATOR_ROLES.includes(role) && isStructural(emp));
+  const structural = QS_ALLOCATOR_ROLES.includes(role) && isStructural(emp);
+  const logOnly = structural && role === 'associate_director';
+  const allocate = isSuperRole(role) || (structural && !logOnly);
   const qsHead = role === 'qs_head' || (!!emp && isQsHeadEmployee(emp));
   const qsMember = qsHead || role === 'qs' || (!!emp && isQsDept(emp));
   const oversight = OVERSIGHT_ROLES.includes(role) || allocate;
-  return { allocate, qsHead, qsMember, oversight, me, emp };
+  return { allocate, logOnly, qsHead, qsMember, oversight, me, emp };
 }
 
-function visibilityFilter(access, user) {
-  if (access.qsHead || isSuperRole(user.role) || (OVERSIGHT_ROLES.includes(user.role) && access.allocate)) return {};
+async function visibilityFilter(access, user) {
+  if (access.qsHead || isSuperRole(user.role)) return {};
   const or = [{ allocatedBy: user.id }];
+  if (DIRECTOR_ROLES.includes(user.role) && (access.allocate || access.logOnly)) or.push({ project: { $in: await nominatedProjectIds(user) } });
   if (access.emp?._id) or.push({ qsTeam: access.emp._id }, { qsHead: access.emp._id }, { qsTeamLead: access.emp._id });
   return { $or: or };
 }
@@ -110,7 +118,7 @@ function shape(doc, user, access) {
       accept: !works && isHead && doc.status === 'Allocated',
       progress: !works && open && doc.status !== 'Allocated' && (isHead || onTeam),
       team: !works && open && isHead,
-      cancel: open && (works
+      cancel: open && !access.logOnly && (works
         ? id(doc.allocatedBy) === id(user.id) && !(doc.qsTeam ?? []).length
         : id(doc.allocatedBy) === id(user.id) || isSuperRole(user.role)),
     },
@@ -120,8 +128,10 @@ function shape(doc, user, access) {
 async function loadVisible(req, res) {
   if (!OID.test(req.params.id)) { res.status(404).json({ message: 'Allocation not found.' }); return null; }
   const access = await qsAllocationAccess(req.user);
-  const doc = await QsAllocation.findOne({ _id: req.params.id, ...visibilityFilter(access, req.user) });
+  const doc = await QsAllocation.findOne({ _id: req.params.id, ...(await visibilityFilter(access, req.user)) });
   if (!doc) { res.status(404).json({ message: 'Allocation not found.' }); return null; }
+  // loadVisible is only used by the routes that change an allocation.
+  if (access.logOnly) { res.status(403).json({ message: LOG_ONLY }); return null; }
   return { doc, access };
 }
 
@@ -146,6 +156,7 @@ export async function meta(req, res, next) {
     }
     return res.json({
       canAllocate: access.allocate,
+      logOnly: access.logOnly,
       isQsHead: access.qsHead,
       isQsMember: access.qsMember,
       stages: QS_STAGES,
@@ -160,7 +171,7 @@ export async function meta(req, res, next) {
 export async function projects(req, res, next) {
   try {
     const access = await qsAllocationAccess(req.user);
-    if (!access.allocate) return res.status(403).json({ message: 'Only Structural AD / TD / ATD / PTL / TL / Sr. TL allocate projects to QS.' });
+    if (!access.allocate) return res.status(403).json({ message: 'Only Structural TD / ATD / PTL / TL / Sr. TL allocate projects to QS.' });
     const ids = await projectScopeIds(req.user);
     const items = await Project.find(ids ? { _id: { $in: ids } } : {}).select('name code jobNumber branch').sort({ name: 1 }).lean();
     return res.json({ items: items.map((p) => ({ _id: p._id, name: projectLabel(p), branch: p.branch })) });
@@ -172,7 +183,7 @@ export async function list(req, res, next) {
   try {
     const access = await qsAllocationAccess(req.user);
     if (!access.allocate && !access.qsMember && !access.oversight) return res.status(403).json({ message: 'You do not have access to this area.' });
-    const rows = await populate(QsAllocation.find(visibilityFilter(access, req.user)).sort({ createdAt: -1 }).limit(2000)).lean();
+    const rows = await populate(QsAllocation.find(await visibilityFilter(access, req.user)).sort({ createdAt: -1 }).limit(2000)).lean();
     return res.json({ items: rows.map((r) => shape(r, req.user, access)) });
   } catch (err) { return next(err); }
 }
@@ -216,7 +227,7 @@ export async function byProject(req, res, next) {
 export async function create(req, res, next) {
   try {
     const access = await qsAllocationAccess(req.user);
-    if (!access.allocate) return res.status(403).json({ message: 'Only Structural AD / TD / ATD / PTL / TL / Sr. TL allocate projects to QS.' });
+    if (!access.allocate) return res.status(403).json({ message: 'Only Structural TD / ATD / PTL / TL / Sr. TL allocate projects to QS.' });
     const parsed = createSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ message: issue(parsed.error) });
     const b = parsed.data;

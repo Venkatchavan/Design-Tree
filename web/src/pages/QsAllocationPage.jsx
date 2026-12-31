@@ -211,7 +211,7 @@ export default function QsAllocationPage({ bootstrap }) {
 
   // Progress, queries and hand-back of works requests; engineers get these on My QS Works.
   const hasWorks = !!listQ.data?.items?.some((a) => a.flow === 'works');
-  const worksMetaQ = useQuery({ queryKey: ['qs-works', 'meta'], queryFn: qsWorksApi.meta, enabled: hasWorks });
+  const worksMetaQ = useQuery({ queryKey: ['qs-works', 'meta'], queryFn: qsWorksApi.meta, enabled: hasWorks && !!meta && !meta.logOnly });
   const worksMeta = worksMetaQ.data;
   const screens = hasWorks && !!worksMeta && worksMeta.level !== 'engineer';
   const worksQ = useQuery({ queryKey: ['qs-works', 'overview', {}], queryFn: () => qsWorksApi.overview(), enabled: screens });
@@ -231,6 +231,7 @@ export default function QsAllocationPage({ bootstrap }) {
   if (meta.canAllocate) tabs.push(['allocate', 'Allocate to QS'], ['allocated', 'Allocated projects']);
   if (meta.canAllocate) tabs.push(['updates', 'Updates from QS']);
   if (meta.isQsMember) tabs.push(['inbox', 'Allocated to QS'], ['completed', 'Completed']);
+  if (meta.logOnly) tabs.push(['allocated', 'Allocated projects'], ['updates', 'Updates from QS']);
   if (!tabs.length) tabs.push(['allocated', 'Allocated projects']);
   const active = tab ?? (meta.isQsMember && !meta.canAllocate ? 'inbox' : tabs[0][0]);
   const views = {
@@ -248,7 +249,7 @@ export default function QsAllocationPage({ bootstrap }) {
     if (bootstrap?.nav?.some((n) => n.view === 'qs-head-dashboard')) return { to: `/qs/head?request=${a._id}`, label: 'Open in QS Head Dashboard' };
     return meta.isQsMember ? { to: '/qs/my-works', label: 'Open My QS Works' } : null;
   };
-  const opened = openItem?.flow === 'works' ? all.find((a) => a._id === openItem._id) ?? openItem : null;
+  const opened = openItem && (openItem.flow === 'works' || meta.logOnly) ? all.find((a) => a._id === openItem._id) ?? openItem : null;
 
   return (
     <>
@@ -257,6 +258,7 @@ export default function QsAllocationPage({ bootstrap }) {
         <div className="page-sub">
           {meta.canAllocate
             ? 'Allocate DT-MIS projects to the QS team for BOQ. QS can work on a project only after it is allocated here.'
+            : meta.logOnly ? 'Log of the QS allocations on the projects nominated under you.'
             : 'Projects Structural has allocated to QS, with the stage and the work to be done.'}
         </div>
       </div>

@@ -1,6 +1,6 @@
 // 22 Dec 2026: QS Head Dashboard v1.0 (eight tabs, one filter bar, DT-MIS project detail).
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { qsWorksApi } from '../lib/qsWorksApi.js';
 import { REQUEST_STATUSES } from '../lib/qsWorkRules.js';
@@ -20,7 +20,6 @@ import '../components/qsworks/QsWorks.css';
 
 const BLANK = { branch: '', tl: '', engineer: '', stage: '', status: '', from: '', to: '', q: '' };
 const SUB = {
-  head: 'Receive BOQ requests, allot works, check and approve them, and return them to Structural Design.',
   management: 'Read-only view of BOQ requests, work allotment, checks, performance and audit trail.',
   tl: 'The BOQ requests you allocated, design-query replies and acknowledgement of returned works.',
 };
@@ -55,21 +54,11 @@ function Filters({ filters, meta, onChange, onClear, dirty }) {
   );
 }
 
-function EngineerView({ engineers }) {
-  const navigate = useNavigate();
-  const [engineer, setEngineer] = useState('');
-  return (
-    <div className="qsw-row">
-      <select className="filter-select" aria-label="Engineer" value={engineer} onChange={(e) => setEngineer(e.target.value)}>
-        <option value="">Engineer…</option>
-        {engineers.map((e) => <option key={e._id} value={e._id}>{e.name}</option>)}
-      </select>
-      <button type="button" className="approve-btn" disabled={!engineer} onClick={() => navigate(`/qs/my-works?engineer=${engineer}`)}>Open engineer&apos;s works</button>
-    </div>
-  );
-}
+// 30 Dec 2026 (client PDF p9, p10, p12, p13): the founding and executive directors have the Overview tab only; they and
+// the QS Head have no heading, workflow strip, "How this works", Status summary or Work items by stage.
+const DIRECTORS = new Set(['founding_director', 'working_director', 'executive_director']);
 
-function Dashboard({ meta }) {
+function Dashboard({ meta, director, plain }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const openId = searchParams.get('request') ?? '';
   const [filters, setFilters] = useState(BLANK);
@@ -92,7 +81,7 @@ function Dashboard({ meta }) {
   // Return and Acknowledge take a note or a confirmation, so they open the project detail.
   const onAction = (id, kind) => (kind === 'allot' ? allot(id) : openRequest(id));
 
-  const tabs = [
+  const tabs = director ? [{ key: 'overview', label: 'Overview' }] : [
     { key: 'overview', label: 'Overview' },
     { key: 'requests', label: 'BOQ Requests' },
     { key: 'allotment', label: 'Work Allotment' },
@@ -106,14 +95,16 @@ function Dashboard({ meta }) {
 
   return (
     <>
-      <ol className="qsw-strip" aria-label="Workflow">
-        {FLOW_STEPS.map((step) => <li key={step}>{step}</li>)}
-      </ol>
+      {!plain && (
+        <ol className="qsw-strip" aria-label="Workflow">
+          {FLOW_STEPS.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      )}
       <Filters filters={filters} meta={meta} dirty={Object.values(filters).some(Boolean) || !!card}
         onChange={(k, v) => setFilters((f) => ({ ...f, [k]: v }))}
         onClear={() => { setFilters(BLANK); setCard(''); }} />
       <div className="qsw-tabs"><Tabs tabs={tabs} active={tab} onChange={(key) => { setAllotId(''); setTab(key); }} label="QS Head Dashboard" /></div>
-      {tab === 'overview' && <QsOverviewTab params={params} card={card} onCard={setCard} onOpen={openRequest} onAction={onAction} />}
+      {tab === 'overview' && <QsOverviewTab params={params} card={card} onCard={setCard} onOpen={openRequest} onAction={onAction} plain={plain} dropRows={director} />}
       {tab === 'requests' && <QsBoqRequestsTab params={params} meta={meta} onOpen={openRequest} onAction={onAction} />}
       {tab === 'allotment' && <QsWorkAllotmentTab params={params} meta={meta} initialId={allotId} onOpen={openRequest} />}
       {tab === 'checks' && <QsWorkChecksTab params={params} meta={meta} onOpen={openRequest} onAllot={allot} />}
@@ -129,18 +120,21 @@ function Dashboard({ meta }) {
 export default function QsHeadDashboardPage({ bootstrap, viewKey = 'qs-head-dashboard' }) {
   const metaQ = useQuery({ queryKey: ['qs-works', 'meta'], queryFn: qsWorksApi.meta });
   const meta = metaQ.data;
+  const director = DIRECTORS.has(bootstrap?.role?.key);
+  const plain = director || meta?.level === 'head';
   return (
     <div className="qsw-page">
-      <div className="qsw-head">
-        <div>
-          <div className="page-title">{bootstrap?.views?.[viewKey]?.label ?? 'QS Head Dashboard'}</div>
-          <div className="page-sub">{SUB[meta?.level]}</div>
+      {meta && !plain && (
+        <div className="qsw-head">
+          <div>
+            <div className="page-title">{bootstrap?.views?.[viewKey]?.label ?? 'QS Head Dashboard'}</div>
+            <div className="page-sub">{SUB[meta.level]}</div>
+          </div>
         </div>
-        {meta?.level === 'head' && !!meta.engineers?.length && <EngineerView engineers={meta.engineers} />}
-      </div>
+      )}
       <ErrorLine error={metaQ.error} />
       {!meta && !metaQ.error && <p role="status">Loading…</p>}
-      {meta && <Dashboard meta={meta} />}
+      {meta && <Dashboard meta={meta} director={director} plain={plain} />}
     </div>
   );
 }

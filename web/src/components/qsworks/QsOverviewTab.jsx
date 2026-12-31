@@ -10,24 +10,33 @@ const ACCENT = {
 };
 const STATUS_BAR = { 'Revision Required': 'rust', 'All Works Approved': '', 'Returned to Structural Design': '', Completed: '' };
 
-export default function QsOverviewTab({ params, card, onCard, onOpen, onAction }) {
+// `plain` leaves out the explanation and the two summary panels; `dropRows` lists a card's requests inside the open card.
+export default function QsOverviewTab({ params, card, onCard, onOpen, onAction, plain = false, dropRows = false }) {
   const q = useQsList('overview', params);
   const d = q.data;
   const rows = filterByCard(d?.items ?? [], card);
   const most = Math.max(1, ...(d?.statusSummary ?? []).map((s) => s.count));
   return (
     <>
-      <HowItWorks text={HOW.overview} />
+      {!plain && <HowItWorks text={HOW.overview} />}
       <Loading query={q} />
       {d && (
         <>
           <div className="qsw-cards" role="group" aria-label="Summary">
             {d.cards.map((c) => (
               <KpiCard key={c.key} label={c.label} value={c.count} accent={ACCENT[c.key]} open={card === c.key}
-                onClick={() => onCard(card === c.key ? '' : c.key)} />
+                onClick={() => onCard(card === c.key ? '' : c.key)}>
+                {dropRows && card === c.key ? (rows.length ? rows.map((r) => (
+                  <div key={r._id} className="kpi-drop-row" role="button" tabIndex={0} onClick={() => onOpen(r._id)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); onOpen(r._id); } }}>
+                    <span>{r.project?.name || r.number}<br /><small style={{ color: 'var(--ink-muted)' }}>{[r.stage, r.status].filter(Boolean).join(' · ')}</small></span>
+                    <b>{r.project?.code ?? ''}</b>
+                  </div>
+                )) : <div className="kpi-drop-row">No requests</div>) : null}
+              </KpiCard>
             ))}
           </div>
-          <div className="qsw-two-col">
+          {!plain && <div className="qsw-two-col">
             <Panel title="Status summary" sub="BOQ requests in the current filter.">
               {d.statusSummary.map((s) => (
                 <div key={s.status} className="qsw-bar-row">
@@ -48,7 +57,7 @@ export default function QsOverviewTab({ params, card, onCard, onOpen, onAction }
               ))}
               {!d.byStage.length && <p className="qsw-empty">No work items.</p>}
             </Panel>
-          </div>
+          </div>}
           <Panel title={d.cards.find((c) => c.key === card)?.label ?? 'BOQ requests from Structural Design'}
             sub={`${rows.length} request${rows.length === 1 ? '' : 's'}${card ? ' · click the card again to show all' : ''}`}>
             <RequestTable rows={rows} onOpen={onOpen} onAction={onAction} empty="No BOQ requests match the current filter." />
