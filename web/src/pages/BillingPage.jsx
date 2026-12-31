@@ -216,6 +216,13 @@ export default function BillingPage({ bootstrap }) {
           { key: 'edit', label: '', render: (r) => canWrite ? <button type="button" className="approve-btn" onClick={() => editQuote(r)}>Edit</button> : null },
         ]} rows={quoteRows} emptyText="Create a project first to see quoted fees." /></Panel>
       </> : <>
+        {/* 30 Dec 2026 (client PDF p14): the form is above the list. */}
+        <Panel title="Set / update quoted fee"><form id="quote-form" onSubmit={updateQuote} className="field-grid">
+          <div className="form-row"><label className="form-label">Project *</label><select required className="filter-select" style={{ width: '100%' }} value={quote.project} onChange={(e) => setQuote({ ...quote, project: e.target.value })}><option value="">--Select project--</option>{quoteRows.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.jobNumber || p.code})</option>)}</select></div>
+          <div className="form-row"><label className="form-label">Quoted fee (₹) *</label><input required type="number" min="0" className="form-input" value={quote.quotedFee} onChange={(e) => setQuote({ ...quote, quotedFee: e.target.value })} /></div>
+          <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={quote.hospitality} onChange={(e) => setQuote({ ...quote, hospitality: e.target.checked })} /> Hospitality arranged by client</label>
+          <button className="btn-primary" type="submit" disabled={quoteMut.isPending}>Save quoted fee</button>
+        </form></Panel>
         <Panel title="Project quoted fee" sub="The contracted fee per project — read automatically by Finance's Project Cost & Performance tracker, so it only needs to be set here"><DataTable columns={[
           { key: 'name', label: 'Project', render: (r) => <><b>{r.name}</b><br/><span className="proj-code">{r.jobNumber || r.code}</span></> },
           { key: 'scope', label: 'Scope of work', render: (r) => r.scope?.map((s) => `${s.service}: ${s.scope || '—'}`).join(' · ') || '—' },
@@ -223,12 +230,6 @@ export default function BillingPage({ bootstrap }) {
           { key: 'hospitality', label: 'Hospitality (client-arr.)', render: (r) => r.hospitality ? 'Client-arranged' : '—' },
           { key: 'edit', label: '', render: (r) => canWrite ? <button type="button" className="approve-btn" onClick={() => editQuote(r)}>Edit</button> : null },
         ]} rows={quoteRows} emptyText="Create a project first to see quoted fees." /></Panel>
-        <Panel title="Set / update quoted fee"><form id="quote-form" onSubmit={updateQuote} className="field-grid">
-          <div className="form-row"><label className="form-label">Project *</label><select required className="filter-select" style={{ width: '100%' }} value={quote.project} onChange={(e) => setQuote({ ...quote, project: e.target.value })}><option value="">--Select project--</option>{quoteRows.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.jobNumber || p.code})</option>)}</select></div>
-          <div className="form-row"><label className="form-label">Quoted fee (₹) *</label><input required type="number" min="0" className="form-input" value={quote.quotedFee} onChange={(e) => setQuote({ ...quote, quotedFee: e.target.value })} /></div>
-          <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={quote.hospitality} onChange={(e) => setQuote({ ...quote, hospitality: e.target.checked })} /> Hospitality arranged by client</label>
-          <button className="btn-primary" type="submit" disabled={quoteMut.isPending}>Save quoted fee</button>
-        </form></Panel>
       </>)}
     </div>
   );
