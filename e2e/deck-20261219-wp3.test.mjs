@@ -59,10 +59,10 @@ test('S2: a TL revision auto-notifies the STR team and only the admin@ Admin; ot
   assert.ok(eng, 'engineer notified ' + emails);
 });
 
-test('S38: SPOC can log an architect revision on own project only; engineer still works', async () => {
+test('S38: SPOC can log a revision on own project only; engineer still works', async () => {
   const ok = await call('spoc', '/api/work/revisions', 'POST', { project: f.project, details: 'Architect asked', raisedBy: 'Client', drawing: 'D-1' });
   assert.equal(ok.status, 201);
-  assert.equal(ok.data.item.raisedBy, 'Architect');
+  assert.equal(ok.data.item.raisedBy, 'Client'); // 30 Dec 2026: as chosen, no longer always Architect
   const bad = await call('spoc', '/api/work/revisions', 'POST', { project: f.other, details: 'x' });
   assert.equal(bad.status, 403);
   const bad2 = await call('spoc2', '/api/work/revisions', 'POST', { project: f.project, details: 'x' });
@@ -80,6 +80,4 @@ test('UI source: S1/S2/S3/S4/S8 gates and no EmployeeFilter in the two panels', 
   const slice = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
   assert.doesNotMatch(slice('function AssignWorkPanel', '\nfunction ', ), /<EmployeeFilter/);
   assert.doesNotMatch(src.slice(src.indexOf('function RevisionEntryPanel')), /<EmployeeFilter/);
-  const comp = readFileSync(new URL('../web/src/components/SpocArchitectRevisionEntry.jsx', import.meta.url), 'utf8');
-  assert.match(comp, /Architect revision entry/);
 });

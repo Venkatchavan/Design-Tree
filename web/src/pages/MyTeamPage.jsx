@@ -44,7 +44,7 @@ import KpiDropGrid from '../components/KpiDropGrid.jsx';
 import ReportingTeamPanel from '../components/ReportingTeamPanel.jsx';
 import TeamStageHoursPanel from '../components/TeamStageHoursPanel.jsx';
 import ClientRfiPanel from '../components/ClientRfiPanel.jsx';
-import { serviceNames } from '../lib/services.js';
+import { committedServiceNames, serviceNames } from '../lib/services.js';
 import { useReportingTeam } from '../lib/reportingTeam.js';
 import { departmentLabel } from '../lib/services.js';
 import { PROCESS_STAGES, manualStage, stageDeliverables } from '../lib/processManual.js';
@@ -2289,9 +2289,10 @@ const REVISION_RAISED_BY = ['Internal', 'Client', 'Architect', 'PMC'];
 const REVISION_SERVICES = ['STR', 'ELE', 'HVAC', 'PHE', 'FIRE', 'BIM', 'GBS'];
 
 
-export function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate, hideService = false, defaultService }) {
+// 30 Dec 2026: `spocProject` is the project page of a SPOC: that project is selected, and its services give the deliverables.
+export function RevisionEntryPanel({ teamProjects, members: teamMembers = [], canCreate, hideService = false, defaultService, spocProject }) {
   const queryClient = useQueryClient();
-  const [project, setProject] = useState('');
+  const [project, setProject] = useState(spocProject ? String(spocProject._id ?? spocProject.id) : '');
   const [stage, setStage] = useState('');
   const [drawing, setDrawing] = useState('');
   const [revNo, setRevNo] = useState('');
@@ -2305,7 +2306,7 @@ export function RevisionEntryPanel({ teamProjects, members: teamMembers = [], ca
   const rosterQ = useQuery({
     queryKey: ['task-assignees', project],
     queryFn: () => tasksApi.assignees(project),
-    enabled: !!project,
+    enabled: !!project && !spocProject,
     retry: false,
   });
   const members = useMemo(() => {
@@ -2327,6 +2328,7 @@ export function RevisionEntryPanel({ teamProjects, members: teamMembers = [], ca
     mutationFn: (body) => revisionsApi.create(body),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['revisions'] });
+      if (spocProject) queryClient.invalidateQueries({ queryKey: ['project-revisions', project] });
       setErr('');
       setEmailLog(data?.item?.emailLog ?? data?.emailLog ?? []);
     },
@@ -2410,7 +2412,7 @@ export function RevisionEntryPanel({ teamProjects, members: teamMembers = [], ca
               }}
             >
               <option value="">{stage ? 'Select deliverable' : 'Select a stage first'}</option>
-              {stageDeliverables(stage, expandServiceCodes(hideService && defaultService ? [defaultService] : service ? [service] : members.map((m) => m.service))).map((d) => <option key={d} value={d}>{d}</option>)}
+              {stageDeliverables(stage, expandServiceCodes(spocProject ? committedServiceNames(spocProject) : hideService && defaultService ? [defaultService] : service ? [service] : members.map((m) => m.service))).map((d) => <option key={d} value={d}>{d}</option>)}
               <option value={OTHER_DELIVERABLE}>Other (type it)</option>
             </select>
             {otherDrawing && (

@@ -345,24 +345,28 @@ export async function createRevision(req, res, next) {
     return res.status(400).json({ message: 'Invalid data.' });
   }
   try {
-    // 19 Dec 2026: S38 — the project SPOC logs architect revisions (always raisedBy Architect).
+    // 19 Dec 2026: S38 — the project SPOC logs revisions. 30 Dec 2026: with the Team Lead's options, so "Raised by" is as chosen.
     let spocServiceCodes = [];
     if (req.user.role === 'coordinator') {
       const { SpocAllocation: SpocAlloc } = await import('../models/SpocAllocation.js');
       const { User: UserM } = await import('../models/User.js');
       const { Project: ProjectM } = await import('../models/Project.js');
       const mine = await UserM.findById(req.user.id).select('employee').lean();
-      const spocProject = await ProjectM.findById(parsed.data.project).select('activation.spoc services').lean();
+      const spocProject = await ProjectM.findById(parsed.data.project).select('activation.spoc services principalTeamLeads.service principalTeamLeads.approvalStatus').lean();
       const isSpoc = !!mine?.employee && (
         !!(await SpocAlloc.exists({ project: parsed.data.project, coordinator: mine.employee, status: 'Approved' }))
         || String(spocProject?.activation?.spoc ?? '') === String(mine.employee)
       );
-      if (!isSpoc) return res.status(403).json({ message: 'Only the project SPOC can log an architect revision.' });
-      parsed.data.raisedBy = 'Architect';
+      if (!isSpoc) return res.status(403).json({ message: 'Only the project SPOC can log a revision.' });
       if (!parsed.data.service) {
         const { expandServiceCodes: expandCodes } = await import('../config/services.js');
-        const all = expandCodes(spocProject?.services ?? []);
-        spocServiceCodes = all;
+        spocServiceCodes = expandCodes(spocProject?.services ?? []);
+        // 30 Dec 2026: the form has no Service box, so a project without saved services uses those of its Team Leads and teams.
+        if (!spocServiceCodes.length) {
+          const { Team: TeamM } = await import('../models/Team.js');
+          const teamServices = await TeamM.distinct('service', { projects: parsed.data.project, active: { $ne: false } });
+          spocServiceCodes = expandCodes([...(spocProject?.principalTeamLeads ?? []).filter((t) => t.approvalStatus !== 'Proposed').map((t) => t.service), ...teamServices].filter(Boolean));
+        }
       }
     }
     // Recipients: assigned designer, project SPOC, the logging TL (copy) and

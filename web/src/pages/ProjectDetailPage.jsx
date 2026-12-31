@@ -37,7 +37,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import Field from '../components/Field.jsx';
 import LocationModal from '../components/LocationModal.jsx';
 import SpocFollowUpPanel from '../components/SpocFollowUpPanel.jsx';
-import SpocArchitectRevisionEntry from '../components/SpocArchitectRevisionEntry.jsx';
+import { RevisionEntryPanel } from './MyTeamPage.jsx';
 
 const COORD_TABS = [
   { key: 'overview', label: 'Overview' },
@@ -1100,8 +1100,8 @@ export default function ProjectDetailPage({ bootstrap }) {
 
           {coord === 'peer' && <PeerReviewComments projectId={id} />}
 
-          {/* 19 Dec 2026: S38 — the SPOC logs architect revisions above the log (this branch is SPOC-only). */}
-          {coord === 'revisions' && isSpoc && <SpocArchitectRevisionEntry projectId={id} project={project} />}
+          {/* 19 Dec 2026: S38 — the SPOC logs revisions above the log (this branch is SPOC-only). 30 Dec 2026: the same form as the Team Lead's. */}
+          {coord === 'revisions' && isSpoc && project && <RevisionEntryPanel key={id} teamProjects={[project]} spocProject={project} canCreate hideService />}
           {coord === 'revisions' && revisionLogPanel}
 
           {coord === 'reports' && (

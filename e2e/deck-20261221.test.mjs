@@ -142,7 +142,6 @@ test('S16/S17: allotters open on DT Peer Review with no Dashboard item; other re
 
 test('UI source: S1, S4, S5, S7, S8, S13', () => {
   assert.match(src('web/src/components/LeadTeamMembersPanel.jsx'), /Other team members \(all branches\)/);
-  assert.match(src('web/src/components/SpocArchitectRevisionEntry.jsx'), /ALL_SERVICE_NAMES/);
   assert.match(src('web/src/components/ProjectDirectoryPanel.jsx'), /ALL_SERVICE_NAMES/);
   assert.ok(!/leadName|my team lead`/.test(src('web/src/pages/MyWorkPage.jsx')));
   assert.ok(!src('web/src/pages/MyTeamPage.jsx').includes('Team lead: ${'));
