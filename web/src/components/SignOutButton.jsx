@@ -162,7 +162,9 @@ export default function SignOutButton({ user, roleKey, realRole, className = 'na
   function goToEntry() {
     setPendingLogout();
     setOpen(false);
-    navigate(entryPathForRole(roleKey));
+    // 30 Dec 2026: the GBS login has no Update Work Progress; its hours are entered in Daily Work.
+    const daily = roleKey === 'gbs' && queryClient.getQueryData(['bootstrap'])?.nav?.find((n) => n.view === 'gbs-my-work');
+    navigate(daily ? daily.path : entryPathForRole(roleKey));
   }
 
   return (

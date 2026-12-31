@@ -35,7 +35,9 @@ export const ESCALATION_LEVELS = [
   { level: 4, label: 'Executive / Founding Directors', roles: ['executive_director', 'founding_director'] },
 ];
 export const ESCALATION_MANAGEMENT_ROLES = ESCALATION_LEVELS.flatMap((l) => l.roles);
-export const ESCALATION_ROLES = ['coordinator', ...ESCALATION_MANAGEMENT_ROLES];
+// 30 Dec 2026 (client PDF p2): the GBS login raises and tracks escalations as a SPOC does.
+export const ESCALATION_RAISER_ROLES = ['coordinator', 'gbs'];
+export const ESCALATION_ROLES = [...ESCALATION_RAISER_ROLES, ...ESCALATION_MANAGEMENT_ROLES];
 export const levelOfRole = (role) => ESCALATION_LEVELS.find((l) => l.roles.includes(role))?.level ?? 0;
 
 const historySchema = new mongoose.Schema(

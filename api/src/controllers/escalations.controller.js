@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { istDayKey } from '../config/attendance.js';
 import { expandServices } from '../config/services.js';
 import { nextNumber } from '../models/Counter.js';
+import { GbsProject } from '../models/gbs/GbsProject.js';
+import { GbsTask } from '../models/gbs/GbsTask.js';
 import {
   ESCALATION_CATEGORIES, ESCALATION_LEVELS, ESCALATION_PRIORITIES, ESCALATION_STATUSES,
-  Escalation, levelOfRole,
+  ESCALATION_RAISER_ROLES, Escalation, levelOfRole,
 } from '../models/Escalation.js';
 import { notify } from '../models/Notification.js';
 import { Project } from '../models/Project.js';
@@ -15,8 +17,8 @@ import { approverScope, approverUserIdsFor } from '../utils/approverScope.js';
 import { projectScopeIds } from '../utils/projectScope.js';
 
 // 04 Dec 2026: DT-MIS Escalation Management Module.
-//  - Only SPOCs (login role "coordinator") raise escalations, for their allotted
-//    projects / services. No other role can create one.
+//  - Only SPOCs (login role "coordinator") and, from 30 Dec 2026, the GBS login raise
+//    escalations, for their allotted projects / services. No other role can create one.
 //  - Every escalation has one responsible authority (assignedTo) at a level of
 //    SPOC → TL/PTL → ATD/TD → Associate Director → Executive / Founding Directors;
 //    the SPOC may escalate directly to a higher level.
@@ -36,7 +38,17 @@ const AWAITING_ACK = ['Submitted', 'Pending Acknowledgement', 'Forwarded'];
 const DONE = ['Resolved', 'Closed'];
 const id = (v) => String(v?._id ?? v ?? '');
 const issue = (err) => err.issues?.[0]?.message ?? 'Invalid request.';
-const isSpoc = (user) => user?.role === 'coordinator';
+// The person who raises: a SPOC or the GBS login.
+const isSpoc = (user) => ESCALATION_RAISER_ROLES.includes(user?.role);
+// The GBS login's projects are also the Green Building projects it manages or has a task in.
+async function raiserProjectIds(user) {
+  const ids = (await projectScopeIds(user)) ?? [];
+  if (user.role !== 'gbs') return ids;
+  const { employee } = (await User.findById(user.id).select('employee').lean()) ?? {};
+  if (!employee) return ids;
+  const [own, tasks] = await Promise.all([GbsProject.find({ $or: [{ pm: employee }, { sm: employee }] }).select('project').lean(), GbsTask.distinct('project', { assignee: employee })]);
+  return [...new Set([...ids, ...own.map((g) => id(g.project)), ...tasks.map(id)])];
+}
 const isTop = (user) => TOP_ROLES.includes(user?.role);
 
 const createSchema = z.object({
@@ -136,7 +148,7 @@ export async function escalationMeta(req, res) {
 export async function escalationProjects(req, res, next) {
   try {
     if (!isSpoc(req.user)) return res.status(403).json({ message: 'Only SPOCs raise escalations.' });
-    const ids = (await projectScopeIds(req.user)) ?? [];
+    const ids = await raiserProjectIds(req.user);
     const projects = await Project.find({ _id: { $in: ids } }).select('name code jobNumber branch services').sort({ name: 1 }).lean();
     return res.json({ items: projects.map((p) => ({ _id: p._id, name: p.name || p.code, branch: p.branch, services: expandServices(p.services ?? []) })) });
   } catch (err) { return next(err); }
@@ -202,7 +214,7 @@ export async function createEscalation(req, res, next) {
     const parsed = createSchema.safeParse(req.body ?? {});
     if (!parsed.success) return res.status(400).json({ message: issue(parsed.error) });
     const b = parsed.data;
-    const ids = (await projectScopeIds(req.user)) ?? [];
+    const ids = await raiserProjectIds(req.user);
     if (!ids.includes(b.project)) return res.status(404).json({ message: 'Project not found among your allotted projects.' });
     if (b.scope === 'Service' && !b.service) return res.status(400).json({ message: 'Select the service.' });
     const authority = await authorityUser(b.assignedTo);
