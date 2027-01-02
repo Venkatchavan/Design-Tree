@@ -31,6 +31,7 @@ export const workEntrySchema = z
           .object({
             project: objectId,
             hours: z.number().min(0).max(24),
+            taskActivity: z.string().trim().optional(),
           })
           .strict(),
       )

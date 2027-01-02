@@ -46,6 +46,7 @@ const workEntrySchema = new mongoose.Schema(
       {
         project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project' },
         hours: { type: Number, min: 0, max: 24 },
+        taskActivity: { type: String, trim: true },
         _id: false,
       },
     ],

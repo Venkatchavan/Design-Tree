@@ -716,7 +716,7 @@ function WorkingTeamPage({ bootstrap: bootstrapProp, projectId, projectWorkspace
                 <>
                   {Number(e.hours ?? 0)} h
                   {(e.otherHours ?? []).filter((r) => r?.project).map((r) => (
-                    <div key={idOf(r.project)} style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Other: {projLabel(r.project)} · {Number(r.hours ?? 0)} h</div>
+                    <div key={idOf(r.project)} style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Other: {projLabel(r.project)} · {Number(r.hours ?? 0)} h{r.taskActivity ? ` · ${r.taskActivity}` : ''}</div>
                   ))}
                 </>
               ),

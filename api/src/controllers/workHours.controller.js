@@ -54,10 +54,10 @@ export async function listWorkHours(req,res,next) {
     const [work,spoc,workCount,spocCount]=await Promise.all([load(WorkEntry,workFilter),load(SpocEntry,spocFilter),WorkEntry.countDocuments(workFilter),SpocEntry.countDocuments(spocFilter)]);
     const normalize=(e,source)=>{
       const key=`${source}:${e._id}`,service=e.service??e.employee?.department??null;
-      const activities=source==='SpocEntry'?e.areas:[{key:e.category??e.type??'Work',update:e.notes??e.taskActivity??e.deliverable??e.drawing??'',hours:e.hours},...(e.otherHours??[]).map(r=>({key:'Other project',project:r.project,update:r.project?.name??'Saved other project',hours:r.hours}))];
+      const activities=source==='SpocEntry'?e.areas:[{key:e.category??e.type??'Work',update:e.notes??e.taskActivity??e.deliverable??e.drawing??'',hours:e.hours},...(e.otherHours??[]).map(r=>({key:'Other project',project:r.project,update:[r.project?.name??'Saved other project',r.taskActivity].filter(Boolean).join(' · '),hours:r.hours}))];
       const notes=source==='SpocEntry'?(e.areas??[]).map(a=>`${a.key}: ${a.update??''} (${a.hours??0}h)`).join('\n'):e.notes;
       const allocations=[{key,component:'primary',project:e.project,stage:e.stage||null,service,hours:source==='WorkEntry'?e.hours:e.totalHours,activities:source==='WorkEntry'?activities.slice(0,1):activities,notes},
-        ...(source==='WorkEntry'?(e.otherHours??[]).map((r,index)=>({key:`${key}:other:${index}`,component:'other',project:r.project,stage:null,service,hours:r.hours??0,activities:[activities[index+1]],notes:'Saved other-project hours; stage not recorded.'})):[])];
+        ...(source==='WorkEntry'?(e.otherHours??[]).map((r,index)=>({key:`${key}:other:${index}`,component:'other',project:r.project,taskActivity:r.taskActivity,stage:null,service,hours:r.hours??0,activities:[activities[index+1]],notes:r.taskActivity||'Saved other-project hours; stage not recorded.'})):[])];
       const reportAllocations=allocations.filter(allocation=>!req.query.project || String(allocation.project?._id??allocation.project)===String(req.query.project));
       const reportHours=reportAllocations.reduce((sum,allocation)=>addHours(sum,allocation.hours),0);
       // Original project/stage/activities remain source context. Report

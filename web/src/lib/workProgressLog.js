@@ -20,7 +20,7 @@ export function splitEntry(entry) {
     const base = { project: alloc.project, service: alloc.service ?? entry.service ?? '' };
     const acts = (alloc.activities ?? []).filter(Boolean);
     if (alloc.component === 'other') {
-      return [{ ...base, key: `${entry.key}:${i}`, category: 'Other project', description: 'Hours on another project', hours: alloc.hours }];
+      return [{ ...base, key: `${entry.key}:${i}`, category: 'Other project', description: alloc.taskActivity || 'Hours on another project', hours: alloc.hours }];
     }
     if (!acts.length) {
       return [{ ...base, key: `${entry.key}:${i}`, category: entry.category ?? entry.type ?? '—', description: String(alloc.notes ?? '').trim() || '—', hours: alloc.hours }];

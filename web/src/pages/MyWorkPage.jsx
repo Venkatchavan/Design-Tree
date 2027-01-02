@@ -261,9 +261,13 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
       setErr('Select a date.');
       return;
     }
+    if (otherRows.some((r) => r.taskActivity.trim() && !(r.project && Number(r.hours) > 0))) {
+      setErr('Select the project and enter its hours for each other project.');
+      return;
+    }
     const otherHours = otherRows
       .filter((r) => r.project && Number(r.hours) > 0)
-      .map((r) => ({ project: r.project, hours: Number(r.hours) }));
+      .map((r) => ({ project: r.project, hours: Number(r.hours), taskActivity: r.taskActivity.trim() || undefined }));
     const total = h + otherHours.reduce((s, r) => s + r.hours, 0);
     if (extraHoursRequired(total + loggedToday, date) && !extraHoursReason.trim()) {
       setErr(isSundayKey(date)
@@ -412,7 +416,8 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
           <div className="form-row">
             <label className="form-label">Worked on other projects too? Add their hours</label>
             {otherRows.map((r, i) => (
-              <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+              <div key={i} style={{ marginBottom: 16 }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                 <select
                   className="filter-select"
                   style={{ flex: 2 }}
@@ -439,13 +444,23 @@ export function UpdateProgressForm({ ptlProjects, hierarchyProjects = [], allPro
                 <button type="button" className="approve-btn" onClick={() => setOtherRows((rs) => rs.filter((_, j) => j !== i))}>
                   Remove
                 </button>
+                </div>
+                {/* 2 Jan 2027: each other project has its own Task / Activity. */}
+                <label className="form-label" htmlFor={`mw-other-task-${i}`}>Task / Activity</label>
+                <input
+                  id={`mw-other-task-${i}`}
+                  className="form-input"
+                  placeholder="e.g. Column layout detailing"
+                  value={r.taskActivity}
+                  onChange={(e) => setOtherRows((rs) => rs.map((x, j) => (j === i ? { ...x, taskActivity: e.target.value } : x)))}
+                />
               </div>
             ))}
             <button
               type="button"
               className="approve-btn"
               style={{ marginTop: 2 }}
-              onClick={() => setOtherRows((rs) => [...rs, { project: '', hours: '' }])}
+              onClick={() => setOtherRows((rs) => [...rs, { project: '', hours: '', taskActivity: '' }])}
             >
               Add other project hours
             </button>
@@ -1713,7 +1728,7 @@ export default function MyWorkPage({ bootstrap: bootstrapProp, user }) {
                   <>
                     {projLabel(e.project)}
                     {(e.otherHours ?? []).filter((r) => r?.project).map((r, i) => (
-                      <div key={i} style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Other project: {projLabel(r.project)} · {Number(r.hours ?? 0)} h</div>
+                      <div key={i} style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Other project: {projLabel(r.project)} · {Number(r.hours ?? 0)} h{r.taskActivity ? ` · ${r.taskActivity}` : ''}</div>
                     ))}
                   </>
                 ),
