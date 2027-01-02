@@ -56,6 +56,9 @@ test('qaqc: no Transmittal Log in the left nav', async () => {
   assert.ok(views(boot).includes('work-tracking'));
   assert.equal(boot.body.home, 'work-tracking');
   assert.ok(!views(boot).includes('qaqc-tl'), 'engineer is not a TL');
+  // 2 Jan 2027: QA/QC logs its work in Work tracking only; other roles keep the item.
+  assert.ok(!views(boot).includes('update-work-progress'));
+  assert.ok(views(await call('qaqctl', '/api/meta/bootstrap')).includes('update-work-progress'));
 });
 
 test('qaqc_head: Dashboard kept, no Update Work Progress; My team replaces QA/QC Specifications (24 Dec 2026)', async () => {

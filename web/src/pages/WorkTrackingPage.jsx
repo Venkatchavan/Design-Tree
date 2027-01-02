@@ -1776,6 +1776,7 @@ export default function WorkTrackingPage({ bootstrap, user }) {
         active={tab}
         onChange={setTab}
       />
+      {tab === 'work' && variant === 'qaqc' && <PendingLogoutCallout />}
       {tab === 'work' && variant === 'qaqc' && <QaqcLogWork projects={projects} user={user} />}
       {tab === 'work' && variant !== 'qaqc' && <LogWorkTab projects={projects} variant={variant} />}
       {tab === 'revisions' && <RevisionsTab projects={projects} />}

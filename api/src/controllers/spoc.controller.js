@@ -2,6 +2,7 @@ import { addHours } from '../utils/workHours.js';
 import { workDateFilter, dayStart, workDate } from '../utils/workDates.js';
 import { canReadProject, narrowByProject, projectScopeIds } from '../utils/projectScope.js';
 import { Employee } from '../models/Employee.js';
+import { SiteVisit } from '../models/SiteVisit.js';
 import { SpocEntry } from '../models/SpocEntry.js';
 import { User } from '../models/User.js';
 import { WorkEntry } from '../models/WorkEntry.js';
@@ -98,7 +99,7 @@ export async function manHourStatus(req, res, next) {
         .json({ required: true, logged: false, hours: 0 });
     }
     const { start, now } = todayRange();
-    const [entries, spoc] = await Promise.all([
+    const [entries, spoc, visits] = await Promise.all([
       WorkEntry.find({
         employee: me.employee,
         date: { $gte: start, $lte: now },
@@ -107,10 +108,13 @@ export async function manHourStatus(req, res, next) {
         employee: me.employee,
         date: { $gte: start, $lte: now },
       }),
+      // 2 Jan 2027: QA/QC logs its hours in Work tracking (site visits).
+      role === 'qaqc' ? SiteVisit.find({ employee: me.employee, date: { $gte: start, $lte: now } }).select('hoursSpent').lean() : [],
     ]);
     const hours = addHours(
       entries.reduce((sum,e) => addHours(sum,e.hours,...(e.otherHours??[]).map(row=>row.hours)),0),
       spoc.reduce((sum,e) => addHours(sum,e.totalHours),0),
+      visits.reduce((sum,v) => addHours(sum,v.hoursSpent??0),0),
     );
     return res
       .status(200)

@@ -90,3 +90,15 @@ test('S14-S17: source checks', () => {
   assert.match(page, /label: 'Log conveyance'/);
   assert.match(page, /label: 'RFI'/);
 });
+
+// 2 Jan 2027: QA/QC has no Update Work Progress, so the sign-out check counts the hours logged in Work tracking.
+test('sign-out check: hours of a site visit dated today count for a QA/QC login', async () => {
+  const { SiteVisit } = await api('src/models/SiteVisit.js');
+  await SiteVisit.deleteMany({ employee: f.cast.qaeng.employee });
+  const status = async () => (await call('qaeng', '/api/spoc/man-hours/status')).body;
+  assert.deepEqual(await status(), { required: true, logged: false, hours: 0 });
+  assert.equal((await call('qaeng', '/api/qaqc/my/visits', { method: 'POST', body: visitBody({ date: '2026-12-01' }) })).status, 201);
+  assert.equal((await status()).logged, false, 'another day does not count');
+  assert.equal((await call('qaeng', '/api/qaqc/my/visits', { method: 'POST', body: visitBody({ hoursSpent: 2.5 }) })).status, 201);
+  assert.deepEqual(await status(), { required: true, logged: true, hours: 2.5 });
+});

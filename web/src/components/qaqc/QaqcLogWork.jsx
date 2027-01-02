@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { qaqcApi, qaqcFileUrl } from '../../lib/qaqcApi.js';
+import { performLogout, takePendingLogout } from '../../lib/session.js';
 import DataTable from '../DataTable.jsx';
 import KpiCard from '../KpiCard.jsx';
 import KpiDropGrid from '../KpiDropGrid.jsx';
@@ -37,6 +39,7 @@ function formFrom(v) {
 
 function VisitForm({ meta, editing, onDone, onCancel }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const projectsQ = useQuery({ queryKey: ['qaqc', 'my-projects'], queryFn: qaqcApi.myProjects });
   const [form, setForm] = useState(() => (editing ? formFrom(editing) : BLANK));
   const [photos, setPhotos] = useState([]);
@@ -81,6 +84,8 @@ function VisitForm({ meta, editing, onDone, onCancel }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['qaqc'] });
       onDone();
+      // Sign-out was waiting for today's hours: saving them completes it.
+      if (Number(form.hoursSpent) > 0 && form.date === todayISO() && takePendingLogout()) performLogout(queryClient).finally(() => navigate('/'));
     },
     onError: (e) => setErr(e.message),
   });

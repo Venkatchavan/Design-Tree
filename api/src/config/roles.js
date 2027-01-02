@@ -319,10 +319,10 @@ export const NAV_BY_ROLE = {
     { view: 'work-tracking' },
   { view: 'my-meetings' },
   ],
+  // 2 Jan 2027: no Update Work Progress; QA/QC logs its work in Work tracking.
   qaqc: [
     { view: 'dashboard', label: 'Dashboard' },
     { view: 'dashboard', label: 'Projects' },
-    { view: 'update-work-progress' },
     { view: 'leave-travel' },
     { view: 'employee-support' },
     { view: 'work-tracking' },
@@ -485,7 +485,8 @@ export function navFor(role, { spocView = false, traveller = false, dtPeerReview
   if (!qsHead && (isSuperRole(role) || designMgmtHead)) items.push({ view: 'qs-head-dashboard', ...(isSuperRole(role) ? { label: 'QS' } : {}) });
   if (qsHead && !items.some((i) => i.view === 'qs-revisions')) items.splice(1, 0, { view: 'qs-revisions' });
   if (areaSft) {
-    const at = items.findIndex((i) => ['work-progress', 'transmittal', 'update-work-progress'].includes(i.view));
+    // QA/QC has no work item to sit under, so it keeps its place after Projects.
+    const at = items.findIndex((i) => (role === 'qaqc' ? i.label === 'Projects' : ['work-progress', 'transmittal', 'update-work-progress'].includes(i.view)));
     items.splice(at < 0 ? items.length : at + 1, 0, { view: 'area-sft' });
   }
   if (bimLead && !items.some((i) => i.view === 'bim-tl')) items.unshift({ view: 'bim-tl' });

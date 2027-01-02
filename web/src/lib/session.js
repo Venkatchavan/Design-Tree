@@ -82,6 +82,8 @@ export function entryPathForRole(role) {
   if (role === 'engineer_drafter') return '/my-work';
   if (role === 'coordinator') return '/my-coordination';
   if (role === 'superuser') return '/hr';
+  // 2 Jan 2027: QA/QC has no Update Work Progress; its hours are in Work tracking.
+  if (role === 'qaqc') return '/work-tracking';
   return '/work/update';
 }
 
