@@ -62,15 +62,24 @@ export async function buildDirectory(projectId) {
   const groups = new Map();
   const group = service => {
     const key = serviceKey(service);
-    if (!groups.has(key)) groups.set(key, { service, rows: [], seen: new Set() });
+    if (!groups.has(key)) groups.set(key, { service, rows: [], people: new Map() });
     return groups.get(key);
   };
   const add = (g, role, employee, fallback, source, extra = {}) => {
     const row = { ...person(role, employee, fallback), source, ...extra };
-    const dedupe = `${role}|${employee ? id(employee) : row.name.toLowerCase()}`;
-    if (!row.name || g.seen.has(dedupe)) return;
-    g.seen.add(dedupe);
-    g.rows.push(row);
+    if (!row.name) return;
+    // 2 Jan 2027: one row per person and service. The same person can be the nominating Director, the mapped
+    // Team Lead, on the service team and a working member added by the SPOC; they were listed once for each.
+    const key = employee ? id(employee) : row.name.toLowerCase();
+    const listed = g.people.get(key);
+    if (!listed) {
+      g.people.set(key, row);
+      g.rows.push(row);
+      return;
+    }
+    if (role === 'Team lead') listed.role = role;
+    // Keeps the SPOC's Delete button for the working members they added.
+    if (source === 'spoc') Object.assign(listed, { source, ...extra });
   };
   // 21 Dec 2026: people added from the directory are on the service team too; list them once.
   const viaDirectory = new Set((project.directoryMembers ?? []).map(m => `${serviceKey(m.service)}|${id(m.employee)}`));
@@ -82,7 +91,8 @@ export async function buildDirectory(projectId) {
   for (const t of approvedLeads) {
     if (!/lead/i.test(String(t.role ?? '')) && viaDirectory.has(`${serviceKey(t.service)}|${id(t.employee)}`)) continue;
     const g = group(t.service || 'Other');
-    add(g, 'Team lead', lookup(t.employee) ?? byName.get(String(t.name ?? '').toLowerCase()) ?? null, { name: t.name }, 'mapping');
+    // Team members are saved in the same list as the Team Leads, without a lead role.
+    add(g, /lead/i.test(String(t.role ?? '')) ? 'Team lead' : 'Team member', lookup(t.employee) ?? byName.get(String(t.name ?? '').toLowerCase()) ?? null, { name: t.name }, 'mapping');
   }
   for (const team of teams) {
     const g = group(team.service);

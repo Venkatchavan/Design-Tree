@@ -343,6 +343,7 @@ export default function ProjectDetailPage({ bootstrap }) {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       queryClient.invalidateQueries({ queryKey: ['projects-stats'] });
       queryClient.invalidateQueries({ queryKey: ['project-team', id] });
+      queryClient.invalidateQueries({ queryKey: ['project-directory', id] });
       setSpocId('');
       setTeamLeadIds([]);
       setAllocService(SMEPF);

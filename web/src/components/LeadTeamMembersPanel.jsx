@@ -70,7 +70,7 @@ export default function LeadTeamMembersPanel({ teams = [], myEmpId, people = [] 
   const save = useMutation({
     mutationFn: () => projectsApi.saveLeadTeam(idOf(team.allocationProject), { service: team.allocationService || team.service, members: picks }),
     onSuccess: (data) => {
-      for (const key of ['my-teams', 'teams', 'projects', 'project', 'project-team']) queryClient.invalidateQueries({ queryKey: [key] });
+      for (const key of ['my-teams', 'teams', 'projects', 'project', 'project-team', 'project-directory']) queryClient.invalidateQueries({ queryKey: [key] });
       setErr('');
       setMsg(`${data.members ?? picks.length} team member${(data.members ?? picks.length) === 1 ? '' : 's'} saved. Newly added members are notified.`);
     },

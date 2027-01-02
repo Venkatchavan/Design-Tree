@@ -593,7 +593,7 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
       return { removed: picks.length, projects: [...byProject.keys()] };
     },
     onSuccess: (data) => {
-      for (const key of ['projects','teams','my-teams','teams-allocation-projects']) queryClient.invalidateQueries({queryKey:[key]});
+      for (const key of ['projects','teams','my-teams','teams-allocation-projects','project-directory']) queryClient.invalidateQueries({queryKey:[key]});
       for (const pid of data.projects) {
         queryClient.invalidateQueries({ queryKey: ['project-team', pid] });
         queryClient.invalidateQueries({ queryKey: ['project', pid] });
@@ -651,7 +651,7 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
       return { ...res, added, skipped };
     },
     onSuccess: (data, body) => {
-      for (const key of ['projects','teams','my-teams','teams-allocation-projects']) queryClient.invalidateQueries({queryKey:[key]});
+      for (const key of ['projects','teams','my-teams','teams-allocation-projects','project-directory']) queryClient.invalidateQueries({queryKey:[key]});
       queryClient.invalidateQueries({ queryKey: ['project-team', body.project] });
       queryClient.invalidateQueries({ queryKey: ['project', body.project] });
       const wasEditing = !!editing;
@@ -670,7 +670,7 @@ export function TeamAllocationPanel({ projects, employees, readOnly = false, def
   const refreshAllocation = useMutation({
     mutationFn: () => projectsApi.reconcileTeam(project),
     onSuccess: data => {
-      for (const key of ['projects', 'project', 'project-team', 'teams', 'my-teams']) queryClient.invalidateQueries({ queryKey: [key] });
+      for (const key of ['projects', 'project', 'project-team', 'project-directory', 'teams', 'my-teams']) queryClient.invalidateQueries({ queryKey: [key] });
       setErr('');
       setOk(data.allocationWarnings?.length ? data.allocationWarnings.join(' ') : 'Saved team allocations refreshed.');
     },

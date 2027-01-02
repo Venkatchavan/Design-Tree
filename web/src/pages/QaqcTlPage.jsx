@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { qaqcApi } from '../lib/qaqcApi.js';
 import DataTable from '../components/DataTable.jsx';
 import KpiCard from '../components/KpiCard.jsx';
@@ -27,6 +28,29 @@ const TABS = [
   { key: 'inspections', label: 'Inspections' }, { key: 'approvals', label: 'Approvals' }, { key: 'ncr', label: 'NCR management' },
   { key: 'followups', label: 'Pending & follow-ups' }, { key: 'reports', label: 'Reports' },
 ];
+
+// 2 Jan 2027: the card drops down its own list, as on the other dashboards. The detailed table below the
+// cards was off the screen, so a click looked like it did nothing.
+function CardDrop({ card }) {
+  const navigate = useNavigate();
+  const q = useQuery({ queryKey: ['qaqc', 'card', card.key], queryFn: () => qaqcApi.card(card.key) });
+  if (q.isLoading) return <div className="kpi-drop-row">Loading…</div>;
+  if (q.isError) return <div className="kpi-drop-row" role="alert">{q.error.message}</div>;
+  const items = q.data?.items ?? [];
+  if (!items.length) return <div className="kpi-drop-row">{card.kind === 'projects' ? 'No projects' : 'Nothing to show'}</div>;
+  return items.map((item, i) => {
+    const pid = String(item.project?._id ?? item.project ?? item.projectId ?? '');
+    const what = { visits: item.visitId, observations: item.issue, 'follow-ups': item.title }[card.kind];
+    const go = () => { if (pid) navigate(`/projects/${pid}`); };
+    return (
+      <div key={item._id ?? item.key ?? i} className="kpi-drop-row" {...(pid ? { role: 'button', tabIndex: 0 } : {})} onClick={go}
+        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') go(); }}>
+        <span>{item.projectName || 'Unnamed project'}{what && <><br /><small style={{ color: 'var(--ink-muted)' }}>{what}</small></>}</span>
+        <b>{item.projectCode || item.project?.jobNumber || item.project?.code || ''}</b>
+      </div>
+    );
+  });
+}
 
 function CardList({ card }) {
   const q = useQuery({ queryKey: ['qaqc', 'card', card.key], queryFn: () => qaqcApi.card(card.key) });
@@ -101,7 +125,7 @@ function Overview({ goTo }) {
     <>
       <ErrorLine error={q.error} />
       <div className="kpi-grid cols-5">
-        {cards.map((c) => <KpiCard key={c.key} label={c.label} value={c.value} accent={ACCENT[c.key]} open={card?.key === c.key} onClick={() => setCard(card?.key === c.key ? null : c)} />)}
+        {cards.map((c) => <KpiCard key={c.key} label={c.label} value={c.value} accent={ACCENT[c.key]} open={card?.key === c.key} onClick={() => setCard(card?.key === c.key ? null : c)}>{card?.key === c.key && <CardDrop card={c} />}</KpiCard>)}
       </div>
       {q.data?.unallocated > 0 && (
         <Panel title="Projects waiting for allocation">
